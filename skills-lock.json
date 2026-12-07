@@ -1,5 +1,33 @@
 {
   "skills": {
+    "animation-principles": {
+      "commit": "b85e50c4cef5ff17aa2187a10d49d2dae9226c74",
+      "computedHash": "429233e8c4a429b072130b231afb072eace2f5f5e9d6d7c7566ed8c2bd4aec83",
+      "skillPath": "skills/animation-principles/SKILL.md",
+      "source": "iart-ai/motion-design-skills",
+      "sourceType": "github"
+    },
+    "beat-sync-editing": {
+      "commit": "b85e50c4cef5ff17aa2187a10d49d2dae9226c74",
+      "computedHash": "0d5cbde0dd3707e9fd688fdaf407648dbbb5792da3513d5abc6f5dc0a108640b",
+      "skillPath": "skills/beat-sync-editing/SKILL.md",
+      "source": "iart-ai/motion-design-skills",
+      "sourceType": "github"
+    },
+    "color-motion": {
+      "commit": "b85e50c4cef5ff17aa2187a10d49d2dae9226c74",
+      "computedHash": "9a903f9da53b2c5f7128020a7d5ca8aa05b56fce24e9e2a09c10fd3a7f2e788a",
+      "skillPath": "skills/color-motion/SKILL.md",
+      "source": "iart-ai/motion-design-skills",
+      "sourceType": "github"
+    },
+    "gsap-timeline": {
+      "commit": "aed9cfd3277740755f6bfc1155c7aa645403b760",
+      "computedHash": "622140f48b7aa6bcf2f4d4c050b8fa20effa533688a1650854f5ffc1be169a0b",
+      "skillPath": "skills/gsap-timeline/SKILL.md",
+      "source": "greensock/gsap-skills",
+      "sourceType": "github"
+    },
     "hyperframes": {
       "commit": "61bc3520a4f4969e858c80228a3723b253bd712f",
       "computedHash": "6b23f9674c3a397c65a2a7cd27f308baedbcadda17c46d67a3cc4d957cec19d1",
@@ -28,11 +56,25 @@
       "source": "heygen-com/hyperframes",
       "sourceType": "github"
     },
+    "motion-art-direction": {
+      "commit": "b85e50c4cef5ff17aa2187a10d49d2dae9226c74",
+      "computedHash": "4a43cd9cd57b01e77e3c76e63a4722b3c8a74277aae1d9d471a93e7fea8a7038",
+      "skillPath": "skills/motion-art-direction/SKILL.md",
+      "source": "iart-ai/motion-design-skills",
+      "sourceType": "github"
+    },
     "reverse-any-video": {
       "commit": "61bc3520a4f4969e858c80228a3723b253bd712f",
       "computedHash": "629189d5276f0611af7be5de4dca269fe26bac207ed978bb43e2235f5f0fb9ad",
       "skillPath": "skills/reverse-any-video/SKILL.md",
       "source": "heygen-com/hyperframes",
+      "sourceType": "github"
+    },
+    "shot-composition": {
+      "commit": "b85e50c4cef5ff17aa2187a10d49d2dae9226c74",
+      "computedHash": "a2d2e603a077f879bcaacd696e5cef5a4b62b1f0fc4d21ecf5e446466b7bfdb4",
+      "skillPath": "skills/shot-composition/SKILL.md",
+      "source": "iart-ai/motion-design-skills",
       "sourceType": "github"
     },
     "style-sampling": {
