@@ -1,8 +1,8 @@
 node_modules/
 .hyperframes/
 snapshots/
-output.mp4
-output.webm
+out/
+renders/
 .env
 .env.*
 !.env.example
