@@ -9,6 +9,7 @@ Yearly [HyperFrames](https://hyperframes.heygen.com) video repository.
 
 ## Project Structure
 
+- `archive/<year>/` — archived historical rewind MP4s tracked with Git LFS (e.g., `archive/2022/`, `archive/2024/`)
 - `src/<year>/` — source HyperFrames composition project and assets for a given year (e.g., `src/2026/`)
 - `out/<year>/` — rendered video outputs for that year (e.g., `out/2026/`), gitignored
 - `.agents/skills/` (symlinked to `.claude/skills/`) — repository-tracked HyperFrames skills
