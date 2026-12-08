@@ -45,22 +45,32 @@ const detach = ids => {
 	plan.excluded = plan.excluded.filter(id => !ids.includes(id))
 }
 
-// Changes that leave the plan as it was still re-render, but skip the undo stack and the save.
-const mutate = fn => {
-	const before = JSON.stringify(plan)
-	fn()
-	render()
-	if (JSON.stringify(plan) === before) return
-	history.undo.push(before)
+// Each undo step keeps the open frame too, so undoing a frame move shows the frame it put back.
+const snapshot = () => ({ plan: JSON.stringify(plan), frame: ui.frame })
+const remember = step => {
+	history.undo.push(step)
 	if (history.undo.length > 200) history.undo.shift()
 	history.redo = []
+}
+
+// Changes that leave the plan as it was still re-render, but skip the undo stack and the save.
+const mutate = fn => {
+	const before = snapshot()
+	fn()
+	render()
+	if (JSON.stringify(plan) === before.plan) return
+	remember(before)
 	save()
 }
 
 const restore = (from, to) => {
 	if (!from.length) return
-	to.push(JSON.stringify(plan))
-	plan = JSON.parse(from.pop())
+	to.push(snapshot())
+	const step = from.pop()
+	plan = JSON.parse(step.plan)
+	ui.frame = step.frame
+	// A toast like "Placed in frame 12 · ⌘Z to undo" is out of date once undone.
+	$("#toast").classList.remove("show")
 	render()
 	save()
 }
@@ -206,6 +216,7 @@ const render = () => {
 	// Undo or a reload can take away the open frame or the item in the viewer.
 	if (ui.frame >= plan.frames.length) ui.frame = null
 	if (!byId.has(ui.viewer)) ui.viewer = null
+	if (!plan.frames[ui.viewerFrame]) ui.viewerFrame = null
 	const placed = placement()
 	const excluded = new Set(plan.excluded)
 	const filled = plan.frames.filter(f => f.items.length).length
@@ -371,38 +382,40 @@ const renderViewer = () => {
 }
 
 // The big view opens and closes by morphing the thumbnail into place.
-const hero = id =>
-	document.querySelector(`${ui.viewerFrame !== null ? ".slot" : ".tile"}[data-id="${id}"] img`) ??
+const hero = (id, frame) =>
+	document.querySelector(`${frame !== null ? ".slot" : ".tile"}[data-id="${id}"] img`) ??
 	document.querySelector(`.tile[data-id="${id}"] img, .slot[data-id="${id}"] img`)
 const morph = (from, update) => {
 	if (!document.startViewTransition || matchMedia("(prefers-reduced-motion: reduce)").matches) return update()
 	let to
+	// A transition cut short by a quick second key can leave its name behind, and names must be unique.
+	document.querySelectorAll("img[style*='view-transition-name']").forEach(el => (el.style.viewTransitionName = ""))
 	if (from) from.style.viewTransitionName = "hero"
-	document
-		.startViewTransition(async () => {
-			if (from) from.style.viewTransitionName = ""
-			to = update()
-			if (!to) return
-			to.style.viewTransitionName = "hero"
-			await to.decode().catch(() => {})
-		})
-		.finished.finally(() => to && (to.style.viewTransitionName = ""))
+	const t = document.startViewTransition(async () => {
+		if (from) from.style.viewTransitionName = ""
+		to = update()
+		if (!to) return
+		to.style.viewTransitionName = "hero"
+		await to.decode().catch(() => {})
+	})
+	// A skipped transition rejects these, which is expected when keys come quickly.
+	t.ready.catch(() => {})
+	t.finished.catch(() => {}).finally(() => to && (to.style.viewTransitionName = ""))
 }
 // State changes before the transition starts, so a quick second Space always closes what the first opened.
 const openViewer = (id, frame = null) => {
 	ui.viewerFrame = frame
-	const from = hero(id)
+	const from = hero(id, frame)
 	ui.viewer = id
 	morph(from, () => (render(), $("#viewer .stage img")))
 }
 // Closing lands on the item you browsed to: it becomes the selection and scrolls into view.
 const closeViewer = () => {
-	const id = ui.viewer
-	ui.viewer = null
-	if (ui.viewerFrame === null && visible().some(i => i.id === id)) (ui.selected = new Set([id])), (ui.anchor = id)
-	hero(id)?.scrollIntoView({ block: "nearest" })
-	morph($("#viewer .stage img"), () => (render(), hero(id)))
-	ui.viewerFrame = null
+	const [id, frame] = [ui.viewer, ui.viewerFrame]
+	ui.viewer = ui.viewerFrame = null
+	if (frame === null && visible().some(i => i.id === id)) (ui.selected = new Set([id])), (ui.anchor = id)
+	hero(id, frame)?.scrollIntoView({ block: "nearest" })
+	morph($("#viewer .stage img"), () => (render(), hero(id, frame)))
 }
 // After placing or excluding in the viewer, show the next item, or the previous one at the end.
 const step = act => {
@@ -410,6 +423,7 @@ const step = act => {
 	const n = list.indexOf(ui.viewer)
 	act()
 	ui.viewer = list[n + 1] ?? (browsing().includes(ui.viewer) ? ui.viewer : (list[n - 1] ?? null))
+	if (!ui.viewer) ui.viewerFrame = null
 	render()
 }
 
@@ -496,7 +510,7 @@ $("#viewer").addEventListener("click", e => {
 document.addEventListener("input", e => {
 	if (e.target.id === "title" || e.target.id === "notes") {
 		// Typing is one undo step per field focus, not per keystroke.
-		if (!e.target.dataset.dirty) history.undo.push(JSON.stringify(plan)), (history.redo = []), (e.target.dataset.dirty = "1")
+		if (!e.target.dataset.dirty) remember(snapshot()), (e.target.dataset.dirty = "1")
 		plan.frames[ui.frame][e.target.id] = e.target.value
 		if (e.target.id === "title") $(`.card[data-frame="${ui.frame}"] .meta span`).textContent = e.target.value
 		save()
@@ -547,7 +561,8 @@ document.addEventListener("keydown", e => {
 		e.preventDefault()
 		return e.shiftKey ? restore(history.redo, history.undo) : restore(history.undo, history.redo)
 	}
-	if (typing) return e.key === "Escape" && e.target.blur()
+	// Esc leaves a field; Enter also leaves the number boxes, which applies them and gives ⌘Z back to the board.
+	if (typing) return (e.key === "Escape" || (e.key === "Enter" && e.target.type === "number")) && e.target.blur()
 	const target = ui.viewer ? [ui.viewer] : [...ui.selected]
 
 	if (e.target.matches(".send")) {
@@ -562,6 +577,8 @@ document.addEventListener("keydown", e => {
 		if (e.key === "Escape") e.target.blur()
 		return
 	}
+	// ⌘, Ctrl and Option combos belong to the browser, apart from ⌘Z above and ⌘A below.
+	if ((e.metaKey || e.ctrlKey || e.altKey) && !(e.key === "a" && !e.altKey && !ui.viewer)) return
 	// A digit starts typing a frame number, in the viewer's box or the selection bar's.
 	if (/^[0-9]$/.test(e.key) && target.length) return $(ui.viewer ? "#viewer .send" : "#selection .send").focus()
 	if (ui.viewer) {

@@ -496,6 +496,8 @@ input.send {
 	padding: 8px 10px;
 	outline: none;
 	resize: vertical;
+	/* Short windows scroll the frame view instead of squashing the fields. */
+	flex: none;
 }
 #title {
 	font-size: 16px;
