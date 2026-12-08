@@ -83,6 +83,7 @@ Organizing items:
 | --- | --- |
 | Select | Click. ⇧-click selects a range, ⌘-click toggles one item, ⌘A selects everything shown. |
 | Place in a frame | Drag onto a frame card, or type the frame number and press Enter. |
+| Reorder frames | Drag a frame card onto another card's position. The frames in between shift by one. |
 | Reorder inside a frame | Open the frame and drag its items. The order is kept in `frames.json`. |
 | Move to another frame | Drag from a frame's view onto another card, or place it again. An item lives in one frame only. |
 | Unplace | ⌫, the ✕ on an item in a frame view, or drag it back onto the library. |

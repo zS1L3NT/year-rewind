@@ -173,7 +173,7 @@ const render = () => {
 
 	$("#board").innerHTML = plan.frames
 		.map(
-			(f, i) => `${i === target() ? `<div class="cutline">Past the target of ${target()}: cut, merge or move these up</div>` : ""}<div class="card ${f.items.length ? "" : "blank"}" data-frame="${i}">
+			(f, i) => `${i === target() ? `<div class="cutline">Past the target of ${target()}: cut, merge or move these up</div>` : ""}<div class="card ${f.items.length ? "" : "blank"}" data-frame="${i}" draggable="true">
 				<div class="mosaic n${Math.min(f.items.length, 4)}">${f.items
 					.filter(x => byId.has(x.id))
 					.slice(0, 4)
@@ -432,8 +432,16 @@ document.addEventListener("keydown", e => {
 
 // Drag and drop: library → frame card, frame slots → card / other slot / library.
 
-let fromSlot
+let fromSlot, dragFrame = null
 document.addEventListener("dragstart", e => {
+	const card = e.target.closest(".card")
+	if (card) {
+		dragFrame = Number(card.dataset.frame)
+		e.dataTransfer.setData("text/plain", "")
+		e.dataTransfer.effectAllowed = "move"
+		return
+	}
+	dragFrame = null
 	const t = e.target.closest(".tile, .slot")
 	if (!t?.dataset.id) return
 	fromSlot = t.classList.contains("slot")
@@ -448,7 +456,9 @@ document.addEventListener("dragstart", e => {
 	}
 })
 
-const zone = e => e.target.closest(".card, .slot, #slots, #library")
+document.addEventListener("dragend", () => (dragFrame = null))
+
+const zone = e => e.target.closest(dragFrame === null ? ".card, .slot, #slots, #library" : ".card")
 document.addEventListener("dragover", e => {
 	const z = zone(e)
 	if (!z) return
@@ -464,6 +474,12 @@ document.addEventListener("drop", e => {
 	document.querySelectorAll(".over").forEach(x => x.classList.remove("over"))
 	if (!z) return
 	e.preventDefault()
+	if (dragFrame !== null) {
+		// Moves the dragged frame into the drop card's position; the frames between shift by one.
+		const [from, to] = [dragFrame, Number(z.dataset.frame)]
+		if (from !== to) mutate(() => plan.frames.splice(to, 0, ...plan.frames.splice(from, 1)))
+		return
+	}
 	const dropped = JSON.parse(e.dataTransfer.getData("text/plain") || "[]")
 	if (!dropped.length) return
 	if (z.id === "library") return fromSlot && unplace(dropped)
