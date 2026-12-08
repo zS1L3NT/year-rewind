@@ -17,6 +17,9 @@ const load = async () => {
 	byId = new Map(items.map(i => [i.id, i]))
 	plan = state.plan
 	version = state.version
+	// Undo steps from before a reload would overwrite whatever changed on disk.
+	history.undo = []
+	history.redo = []
 	render()
 	status("Saved")
 }
@@ -61,24 +64,38 @@ const restore = (from, to) => {
 	save()
 }
 
-let timer
+let timer, saving = Promise.resolve()
 const save = () => {
 	status("Saving…")
 	clearTimeout(timer)
 	timer = setTimeout(flush, 300)
 }
 
-const flush = async () => {
-	if (!timer) return
-	clearTimeout(timer)
-	timer = null
-	const res = await fetch("/api/plan", { method: "PUT", body: JSON.stringify({ plan, version }) })
-	if (res.status === 409) {
-		toast("frames.json changed on disk, so the board was reloaded from it")
-		await load()
-	} else version = (await res.json()).version
-	status("Saved")
-}
+// Saves run one at a time, so each PUT carries the version the previous one returned.
+const flush = () =>
+	(saving = saving.then(async () => {
+		if (!timer) return
+		clearTimeout(timer)
+		timer = null
+		try {
+			const res = await fetch("/api/plan", { method: "PUT", body: JSON.stringify({ plan, version }) })
+			if (res.status === 409) {
+				toast("frames.json changed on disk, so the board was reloaded from it")
+				return await load()
+			}
+			if (!res.ok) throw new Error(res.statusText)
+			version = (await res.json()).version
+			status("Saved")
+		} catch {
+			status("Not saved: is the server running? Retrying…")
+			timer = setTimeout(flush, 3000)
+		}
+	}))
+
+// A change made just before closing the tab still reaches the server.
+addEventListener("pagehide", () => {
+	if (timer) fetch("/api/plan", { method: "PUT", body: JSON.stringify({ plan, version }), keepalive: true })
+})
 
 // Re-imports the album: new photos arrive, deleted ones leave the library and their frames.
 const sync = async () => {
@@ -91,8 +108,6 @@ const sync = async () => {
 		const lines = r.value.split("\n").map(l => l.trim()).filter(Boolean)
 		if (lines.length) status((last = lines.at(-1)))
 	}
-	history.undo = []
-	history.redo = []
 	await load()
 	toast(last)
 	$("#sync").disabled = false
@@ -100,9 +115,10 @@ const sync = async () => {
 
 // Picks up edits an agent made to frames.json while the tab was in the background.
 addEventListener("focus", async () => {
+	await saving
 	if (timer || $("#sync").disabled) return
 	const state = await (await fetch("/api/state")).json()
-	if (state.version !== version) load()
+	if (state.version !== version && !timer) load()
 })
 
 // Actions
@@ -168,6 +184,9 @@ const badge = i =>
 	(i.favorite ? `<b class="fav">♥</b>` : "")
 
 const render = () => {
+	// Undo or a reload can take away the open frame or the item in the viewer.
+	if (ui.frame >= plan.frames.length) ui.frame = null
+	if (!byId.has(ui.viewer)) ui.viewer = null
 	const placed = placement()
 	const excluded = new Set(plan.excluded)
 	const filled = plan.frames.filter(f => f.items.length).length
@@ -429,7 +448,7 @@ document.addEventListener("input", e => {
 document.addEventListener("focusout", e => delete e.target.dataset?.dirty)
 
 $("#count").addEventListener("change", e => {
-	const n = Math.max(1, Math.floor(Number(e.target.value)) || 1)
+	const n = Math.min(500, Math.max(1, Math.floor(Number(e.target.value)) || 1))
 	const frames = plan.frames
 	if (n === frames.length) return
 	// Shrinking only drops empty frames from the end, so content is never lost.
