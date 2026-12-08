@@ -258,7 +258,7 @@ const renderViewer = () => {
 	$("#viewer").innerHTML = `
 		<div class="stage">${
 			item.kind === "video"
-				? `<video src="${src(item.proxy)}" controls autoplay playsinline></video>`
+				? `<img src="${src(item.view)}" alt="" /><video src="${src(item.proxy)}" controls autoplay playsinline></video>`
 				: `<img src="${src(item.view)}" alt="" />${item.kind === "live" ? `<video class="live" src="${src(item.proxy)}" muted playsinline></video>` : ""}`
 		}</div>
 		<div class="caption">
@@ -272,6 +272,28 @@ const renderViewer = () => {
 			<span class="hint">← → browse · ↵ next empty frame (${pad(nextEmpty() + 1)}) · number + ↵ that frame · Space or Esc close</span>
 		</div>`
 	if (item.kind === "live") playLive()
+}
+
+// The big view opens and closes by morphing the thumbnail into place.
+const hero = id => document.querySelector(`.tile[data-id="${id}"] img, .slot[data-id="${id}"] img`)
+const morph = (from, update) => {
+	if (!document.startViewTransition || matchMedia("(prefers-reduced-motion: reduce)").matches) return update()
+	let to
+	if (from) from.style.viewTransitionName = "hero"
+	document
+		.startViewTransition(async () => {
+			if (from) from.style.viewTransitionName = ""
+			to = update()
+			if (!to) return
+			to.style.viewTransitionName = "hero"
+			await to.decode().catch(() => {})
+		})
+		.finished.finally(() => to && (to.style.viewTransitionName = ""))
+}
+const openViewer = id => morph(hero(id), () => ((ui.viewer = id), render(), $("#viewer .stage img")))
+const closeViewer = () => {
+	const id = ui.viewer
+	morph($("#viewer .stage img"), () => ((ui.viewer = null), render(), hero(id)))
 }
 
 // Events
@@ -337,11 +359,11 @@ document.addEventListener("click", e => {
 
 document.addEventListener("dblclick", e => {
 	const t = e.target.closest(".tile, .slot")
-	if (t?.dataset.id) (ui.viewer = t.dataset.id), render()
+	if (t?.dataset.id) openViewer(t.dataset.id)
 })
 
 $("#viewer").addEventListener("click", e => {
-	if (e.target.id === "viewer") (ui.viewer = null), render()
+	if (e.target.id === "viewer") closeViewer()
 })
 
 document.addEventListener("input", e => {
@@ -420,7 +442,7 @@ document.addEventListener("keydown", e => {
 	if (ui.viewer) {
 		const list = visible().map(i => i.id)
 		const n = list.indexOf(ui.viewer)
-		if (e.key === "Escape" || e.key === " ") e.preventDefault(), (ui.viewer = null)
+		if (e.key === "Escape" || e.key === " ") return e.preventDefault(), closeViewer()
 		else if (e.key === "ArrowRight" && n < list.length - 1) ui.viewer = list[n + 1]
 		else if (e.key === "ArrowLeft" && n > 0) ui.viewer = list[n - 1]
 		else if (e.key.toLowerCase() === "l") return playLive()
@@ -439,7 +461,7 @@ document.addEventListener("keydown", e => {
 	else if (e.key === "Enter" && target.length && !e.target.matches("button")) assign(target, nextEmpty()), ui.selected.clear()
 	else if ((e.key === "Backspace" || e.key === "Delete") && target.length) return unplace(target)
 	else if (e.key === "a" && (e.metaKey || e.ctrlKey)) e.preventDefault(), (ui.selected = new Set(visible().map(i => i.id)))
-	else if (e.key === " " && ui.selected.size === 1) e.preventDefault(), (ui.viewer = [...ui.selected][0])
+	else if (e.key === " " && ui.selected.size === 1) return e.preventDefault(), openViewer([...ui.selected][0])
 	else return
 	render()
 })

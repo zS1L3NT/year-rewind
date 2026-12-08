@@ -56,6 +56,7 @@ A `library.json` item:
 ```
 
 - `id` is the Photos UUID, which stays the same across re-imports.
+- `width` and `height` are what Photos reports, which reflects any crop made in Photos. The original can have a different shape, so measure the original when the exact shape matters.
 - `kind` is `photo`, `live` (a photo with a paired `.mov`) or `video`.
 - `duration`, `motion` and `proxy` exist only for `live` and `video`.
 - Paths are relative to `src/<year>/media/`.
@@ -89,7 +90,7 @@ Organizing items:
 | Move to another frame | Drag from a frame's view onto another card, or place it again. An item lives in one frame only. |
 | Unplace | ⌫, the ✕ on an item in a frame view, or drag it back onto the library. |
 | Exclude from the rewind | X. Excluded items leave the Unplaced list but stay recoverable under Excluded. |
-| Preview | Double-click or Space to open, and Space or Esc to close. ← and → browse. A Live Photo plays once on open, and L replays it. Enter places the item in the next empty frame and moves to the next item. Hovering a Live Photo or video plays it in place. |
+| Preview | Double-click or Space to open (the thumbnail zooms into the big view), and Space or Esc to close. ← and → browse. A Live Photo plays once on open, and L replays it. Enter places the item in the next empty frame and moves to the next item. Hovering a Live Photo or video plays it in place. |
 | Undo or redo | ⌘Z and ⇧⌘Z |
 
 Each frame has a **title** and **notes**. Use the notes for anything steps 3 and 4 should know: the moment that matters, a layout idea, a caption, which clip to favour.

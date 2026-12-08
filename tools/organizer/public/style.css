@@ -243,9 +243,17 @@ section {
 	cursor: pointer;
 	user-select: none;
 }
+/* Images keep their own box (not the tile's) so the big-view morph scales the picture, not the letterbox. */
 .tile img,
+.slot img {
+	position: absolute;
+	inset: 0;
+	margin: auto;
+	max-width: 100%;
+	max-height: 100%;
+	pointer-events: none;
+}
 .tile video,
-.slot img,
 .slot video {
 	position: absolute;
 	inset: 0;
@@ -491,7 +499,13 @@ section {
 	min-height: 0;
 	position: relative;
 }
-.stage img,
+.stage img {
+	position: absolute;
+	inset: 0;
+	margin: auto;
+	max-width: 100%;
+	max-height: 100%;
+}
 .stage video {
 	position: absolute;
 	inset: 0;
@@ -544,4 +558,15 @@ section {
 	font-weight: 600;
 	padding: 6px 10px;
 	border-radius: 6px;
+}
+
+/* Big view morph */
+
+::view-transition-group(hero) {
+	animation-duration: 0.34s;
+	animation-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+::view-transition-old(root),
+::view-transition-new(root) {
+	animation-duration: 0.22s;
 }
