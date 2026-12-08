@@ -326,6 +326,7 @@ section {
 	align-content: start;
 }
 .card {
+	position: relative;
 	cursor: pointer;
 	border-radius: 8px;
 	padding: 4px;
@@ -333,6 +334,22 @@ section {
 }
 .card:hover {
 	background: var(--raised);
+}
+.card.gap-before::before,
+.card.gap-after::before {
+	content: "";
+	position: absolute;
+	top: 0;
+	bottom: 0;
+	width: 4px;
+	border-radius: 2px;
+	background: var(--accent);
+}
+.card.gap-before::before {
+	left: -7px;
+}
+.card.gap-after::before {
+	right: -7px;
 }
 .card.over,
 .slot.over,

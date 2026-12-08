@@ -85,7 +85,8 @@ Organizing items:
 | Select | Click. ⇧-click selects a range, ⌘-click toggles one item, ⌘A selects everything shown. |
 | Place in a frame | Drag onto a frame card, or type the frame number and press Enter. |
 | Place in the next empty frame | Enter, or the **Next empty** button. It fills the first frame with no items, or adds one at the end. |
-| Reorder frames | Drag a frame card onto another card's position. The frames in between shift by one. |
+| Move a frame | Drag its card onto another card. An empty card takes the frame. A filled card swaps with it. Nothing else moves. |
+| Insert a frame between others | Drag its card to the left or right edge of a card, where an orange bar marks the gap. The frames after the gap shift right until the next empty frame absorbs the shift. |
 | Reorder inside a frame | Open the frame and drag its items. The order is kept in `frames.json`. |
 | Move to another frame | Drag from a frame's view onto another card, or place it again. An item lives in one frame only. |
 | Unplace | ⌫, the ✕ on an item in a frame view, or drag it back onto the library. |
@@ -96,6 +97,8 @@ Organizing items:
 Each frame has a **title** and **notes**. Use the notes for anything steps 3 and 4 should know: the moment that matters, a layout idea, a caption, which clip to favour.
 
 The library filters (Unplaced, All, Placed, Excluded, plus photo type) make the main job quick: work through **Unplaced** until it is empty.
+
+Moving a frame always leaves an empty frame where it was, so frames never slide left unexpectedly. Use **Remove empty** to close the gaps.
 
 ### Saving
 

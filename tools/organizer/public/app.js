@@ -94,6 +94,23 @@ const assign = (ids, frame, at) =>
 const unplace = ids => mutate(() => detach(ids))
 const exclude = ids => mutate(() => (detach(ids), plan.excluded.push(...ids)))
 
+// Frames behave like slots: the moved frame leaves an empty frame behind, so nothing else slides left.
+// Onto a card swaps with it (or fills it, when empty). Into a gap inserts there, pushing the following
+// frames right until the first empty frame absorbs the shift.
+const moveFrame = (from, at, where) => {
+	const to = at + (where === "gap-after")
+	if (where === "over" ? from === at : to === from || to === from + 1) return
+	mutate(() => {
+		const frames = plan.frames
+		const moving = frames[from]
+		if (where === "over") return ([frames[from], frames[at]] = [frames[at], moving])
+		frames[from] = { title: "", notes: "", items: [] }
+		const hole = frames.findIndex((f, i) => i >= to && blank(f))
+		if (hole !== -1) frames.splice(hole, 1)
+		frames.splice(to, 0, moving)
+	})
+}
+
 const frameOp = (op, i) =>
 	mutate(() => {
 		const frames = plan.frames
@@ -495,27 +512,34 @@ document.addEventListener("dragstart", e => {
 document.addEventListener("dragend", () => (dragFrame = null))
 
 const zone = e => e.target.closest(dragFrame === null ? ".card, .slot, #slots, #library" : ".card")
+// A frame dragged near a card's left or right edge goes into the gap there; anywhere else lands on the card.
+const spot = (e, z) => {
+	if (dragFrame === null) return "over"
+	const r = z.getBoundingClientRect()
+	const x = (e.clientX - r.left) / r.width
+	return x < 0.25 ? "gap-before" : x > 0.75 ? "gap-after" : "over"
+}
+const marks = ["over", "gap-before", "gap-after"]
+const unmark = () => document.querySelectorAll(".over, .gap-before, .gap-after").forEach(x => x.classList.remove(...marks))
+
 document.addEventListener("dragover", e => {
 	const z = zone(e)
 	if (!z) return
 	e.preventDefault()
-	document.querySelectorAll(".over").forEach(x => x !== z && x.classList.remove("over"))
-	z.classList.add("over")
+	const s = spot(e, z)
+	if (z.classList.contains(s)) return
+	unmark()
+	z.classList.add(s)
 })
 document.addEventListener("dragleave", e => {
-	if (!e.relatedTarget || !zone(e)?.contains(e.relatedTarget)) zone(e)?.classList.remove("over")
+	if (!e.relatedTarget || !zone(e)?.contains(e.relatedTarget)) zone(e)?.classList.remove(...marks)
 })
 document.addEventListener("drop", e => {
 	const z = zone(e)
-	document.querySelectorAll(".over").forEach(x => x.classList.remove("over"))
+	unmark()
 	if (!z) return
 	e.preventDefault()
-	if (dragFrame !== null) {
-		// Moves the dragged frame into the drop card's position; the frames between shift by one.
-		const [from, to] = [dragFrame, Number(z.dataset.frame)]
-		if (from !== to) mutate(() => plan.frames.splice(to, 0, ...plan.frames.splice(from, 1)))
-		return
-	}
+	if (dragFrame !== null) return moveFrame(dragFrame, Number(z.dataset.frame), spot(e, z))
 	const dropped = JSON.parse(e.dataTransfer.getData("text/plain") || "[]")
 	if (!dropped.length) return
 	if (z.id === "library") return fromSlot && unplace(dropped)
