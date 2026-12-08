@@ -1,6 +1,6 @@
 {
 	"album": "2026 Rewind",
-	"importedAt": "2026-12-08T13:59:14.871Z",
+	"importedAt": "2026-12-08T14:04:05.512Z",
 	"items": [
 		{
 			"id": "7F05F972-7E9D-43EB-8960-E3E122202A1A",
@@ -1264,33 +1264,6 @@
 			"motion": "originals/9ECC2F70-0529-4B51-A990-F5414CA31399/IMG_3112.mov",
 			"proxy": "previews/9ECC2F70-0529-4B51-A990-F5414CA31399/motion.mp4",
 			"duration": 2.51
-		},
-		{
-			"id": "2F2FCD24-0811-4BAF-ACD1-E5D140D048AF",
-			"filename": "IMG_0657.PNG",
-			"date": "2026-08-01T10:39:26.000Z",
-			"width": 1179,
-			"height": 2556,
-			"favorite": false,
-			"kind": "photo",
-			"original": "originals/2F2FCD24-0811-4BAF-ACD1-E5D140D048AF/IMG_0657.PNG",
-			"thumb": "previews/2F2FCD24-0811-4BAF-ACD1-E5D140D048AF/thumb.jpg",
-			"view": "previews/2F2FCD24-0811-4BAF-ACD1-E5D140D048AF/view.jpg"
-		},
-		{
-			"id": "CA940628-5A4E-4DCA-8486-9E7290CBA68D",
-			"filename": "IMG_3145.HEIC",
-			"date": "2026-08-01T10:47:51.000Z",
-			"width": 4284,
-			"height": 5712,
-			"favorite": false,
-			"kind": "live",
-			"original": "originals/CA940628-5A4E-4DCA-8486-9E7290CBA68D/IMG_3145.HEIC",
-			"thumb": "previews/CA940628-5A4E-4DCA-8486-9E7290CBA68D/thumb.jpg",
-			"view": "previews/CA940628-5A4E-4DCA-8486-9E7290CBA68D/view.jpg",
-			"motion": "originals/CA940628-5A4E-4DCA-8486-9E7290CBA68D/IMG_3145.mov",
-			"proxy": "previews/CA940628-5A4E-4DCA-8486-9E7290CBA68D/motion.mp4",
-			"duration": 2.18
 		},
 		{
 			"id": "A81E06B5-2C6A-4E14-9851-51BE4DED5D7D",
