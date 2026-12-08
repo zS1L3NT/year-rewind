@@ -243,7 +243,8 @@ const renderDetail = () => {
 
 const renderViewer = () => {
 	$("#viewer").hidden = !ui.viewer
-	if (!ui.viewer) return
+	// Emptying on close stops a playing video's sound and lets the same item reopen fresh.
+	if (!ui.viewer) return ($("#viewer").innerHTML = ""), delete $("#viewer").dataset.id
 	const item = byId.get(ui.viewer)
 	const at = placement().get(item.id)
 	if ($("#viewer").dataset.id === item.id) return
@@ -260,10 +261,11 @@ const renderViewer = () => {
 			<span>${item.width}×${item.height}</span>
 			${item.duration ? `<span>${clock(item.duration)}</span>` : ""}
 			<span>${at !== undefined ? `Frame ${pad(at + 1)}` : plan.excluded.includes(item.id) ? "Excluded" : "Unplaced"}</span>
-			${item.kind === "live" ? `<button data-action="play-live">Play Live <kbd>Space</kbd></button>` : ""}
+			${item.kind === "live" ? `<button data-action="play-live">Play Live <kbd>L</kbd></button>` : ""}
 			<span class="grow"></span>
-			<span class="hint">← → browse · type a frame number + Enter · Esc close</span>
+			<span class="hint">← → browse · type a frame number + Enter · Space or Esc close</span>
 		</div>`
+	if (item.kind === "live") playLive()
 }
 
 // Events
@@ -411,10 +413,10 @@ document.addEventListener("keydown", e => {
 	if (ui.viewer) {
 		const list = visible().map(i => i.id)
 		const n = list.indexOf(ui.viewer)
-		if (e.key === "Escape") ui.viewer = null
+		if (e.key === "Escape" || e.key === " ") e.preventDefault(), (ui.viewer = null)
 		else if (e.key === "ArrowRight" && n < list.length - 1) ui.viewer = list[n + 1]
 		else if (e.key === "ArrowLeft" && n > 0) ui.viewer = list[n - 1]
-		else if (e.key === " ") return e.preventDefault(), playLive()
+		else if (e.key.toLowerCase() === "l") return playLive()
 		else if (e.key.toLowerCase() === "x") return exclude(target)
 		else return
 		return render()
