@@ -46,6 +46,25 @@ const serve = (base: string, rel: string, req: Request) => {
 	})
 }
 
+// Runs import.ts against the album and streams its log, so the page can show progress.
+let syncing = false
+const sync = async () => {
+	const { album } = await Bun.file(join(media, "library.json")).json()
+	const proc = Bun.spawn([process.execPath, join(import.meta.dir, "import.ts"), year, "--album", album], { stdout: "pipe", stderr: "pipe" })
+	syncing = true
+	return new ReadableStream({
+		async start(controller) {
+			for await (const chunk of proc.stdout) controller.enqueue(chunk)
+			if (await proc.exited) {
+				const error = (await new Response(proc.stderr).text()).match(/^error: .*$/m)?.[0] ?? "import.ts failed"
+				controller.enqueue(new TextEncoder().encode(`Sync failed: ${error}\n`))
+			}
+			syncing = false
+			controller.close()
+		}
+	})
+}
+
 const server = Bun.serve({
 	port: Number(values.port),
 	async fetch(req) {
@@ -66,6 +85,10 @@ const server = Bun.serve({
 			await Bun.write(tmp, JSON.stringify(plan, null, "\t") + "\n")
 			renameSync(tmp, planFile)
 			return Response.json({ version: version() })
+		}
+		if (pathname === "/api/sync" && req.method === "POST") {
+			if (syncing) return new Response("Sync failed: a sync is already running\n", { status: 409 })
+			return new Response(await sync(), { headers: { "content-type": "text/plain; charset=utf-8" } })
 		}
 		if (pathname.startsWith("/media/")) return serve(media, pathname.slice(7), req)
 		return serve(pub, pathname === "/" ? "index.html" : pathname.slice(1), req)

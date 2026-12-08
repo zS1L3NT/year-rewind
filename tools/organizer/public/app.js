@@ -62,19 +62,42 @@ let timer
 const save = () => {
 	status("Saving…")
 	clearTimeout(timer)
-	timer = setTimeout(async () => {
-		const res = await fetch("/api/plan", { method: "PUT", body: JSON.stringify({ plan, version }) })
-		if (res.status === 409) {
-			toast("frames.json changed on disk, so the board was reloaded from it")
-			await load()
-		} else version = (await res.json()).version
-		status("Saved")
-	}, 300)
+	timer = setTimeout(flush, 300)
+}
+
+const flush = async () => {
+	if (!timer) return
+	clearTimeout(timer)
+	timer = null
+	const res = await fetch("/api/plan", { method: "PUT", body: JSON.stringify({ plan, version }) })
+	if (res.status === 409) {
+		toast("frames.json changed on disk, so the board was reloaded from it")
+		await load()
+	} else version = (await res.json()).version
+	status("Saved")
+}
+
+// Re-imports the album: new photos arrive, deleted ones leave the library and their frames.
+const sync = async () => {
+	$("#sync").disabled = true
+	await flush()
+	const res = await fetch("/api/sync", { method: "POST" })
+	let last = ""
+	const reader = res.body.pipeThrough(new TextDecoderStream()).getReader()
+	for (let r = await reader.read(); !r.done; r = await reader.read()) {
+		const lines = r.value.split("\n").map(l => l.trim()).filter(Boolean)
+		if (lines.length) status((last = lines.at(-1)))
+	}
+	history.undo = []
+	history.redo = []
+	await load()
+	toast(last)
+	$("#sync").disabled = false
 }
 
 // Picks up edits an agent made to frames.json while the tab was in the background.
 addEventListener("focus", async () => {
-	if (timer && $("#save").textContent !== "Saved") return
+	if (timer || $("#sync").disabled) return
 	const state = await (await fetch("/api/state")).json()
 	if (state.version !== version) load()
 })
@@ -359,6 +382,7 @@ document.addEventListener("click", e => {
 			return mutate(() => (plan.frames = plan.frames.filter(f => !blank(f))))
 		}
 		if (a === "play-live") return playLive()
+		if (a === "sync") return sync()
 	} else if (t.classList.contains("tile")) {
 		const id = t.dataset.id
 		const order = visible().map(i => i.id)

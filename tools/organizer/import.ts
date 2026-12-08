@@ -1,7 +1,8 @@
 // Imports an Apple Photos album into src/<year>/media and builds browser-friendly previews.
 // Usage: bun tools/organizer/import.ts [year] [--album "<name>"]
-// Safe to re-run: already exported items and previews are skipped, new album items are added.
-import { existsSync, mkdirSync, readdirSync } from "node:fs"
+// Re-running syncs with the album: new items are exported, items removed from the album are deleted
+// from media/ and frames.json, and existing exports and previews are reused.
+import { existsSync, mkdirSync, readdirSync, rmSync } from "node:fs"
 import { join, resolve } from "node:path"
 import { parseArgs } from "node:util"
 
@@ -45,6 +46,8 @@ const key = (id: string) => id.split("/")[0]
 console.log(`Reading "${album}" from Apple Photos...`)
 const meta: Omit<Item, "kind" | "original" | "thumb" | "view">[] = JSON.parse(await run(["osascript", "-l", "JavaScript", script, "metadata", album]))
 console.log(`${meta.length} items in album`)
+// An empty result usually means a renamed album, and syncing it would delete every item.
+if (!meta.length) throw new Error(`"${album}" has no items, so nothing was changed`)
 
 const pending = meta.filter(m => {
 	const dir = join(media, "originals", key(m.id))
@@ -121,6 +124,32 @@ await Promise.all(
 )
 
 items.sort((a, b) => a.date.localeCompare(b.date) || a.filename.localeCompare(b.filename))
-await Bun.write(join(media, "library.json"), JSON.stringify({ album, importedAt: new Date().toISOString(), items }, null, "\t") + "\n")
+const libraryFile = join(media, "library.json")
+const before = new Set<string>(existsSync(libraryFile) ? (await Bun.file(libraryFile).json()).items.map((i: Item) => i.id) : [])
+await Bun.write(libraryFile, JSON.stringify({ album, importedAt: new Date().toISOString(), items }, null, "\t") + "\n")
 const count = (kind: Item["kind"]) => items.filter(i => i.kind === kind).length
 console.log(`Wrote media/library.json: ${count("photo")} photos, ${count("live")} live photos, ${count("video")} videos`)
+
+// Items no longer in the album lose their files and their places in frames.json.
+const ids = new Set(items.map(i => i.id))
+for (const folder of ["originals", "previews"]) {
+	for (const id of readdirSync(join(media, folder))) if (!ids.has(id)) rmSync(join(media, folder, id), { recursive: true })
+}
+let unplaced = 0
+const planFile = join(media, "..", "frames.json")
+if (existsSync(planFile)) {
+	const plan = await Bun.file(planFile).json()
+	for (const f of plan.frames) {
+		const kept = f.items.filter((x: { id: string }) => ids.has(x.id))
+		unplaced += f.items.length - kept.length
+		f.items = kept
+	}
+	const excluded = plan.excluded.filter((id: string) => ids.has(id))
+	if (unplaced || excluded.length !== plan.excluded.length) {
+		plan.excluded = excluded
+		await Bun.write(planFile, JSON.stringify(plan, null, "\t") + "\n")
+	}
+}
+const added = items.filter(i => !before.has(i.id)).length
+const removed = [...before].filter(id => !ids.has(id)).length
+console.log(`Synced: ${added} added, ${removed} removed${unplaced ? `, ${unplaced} taken out of frames` : ""}`)

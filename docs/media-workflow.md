@@ -21,7 +21,14 @@ bun tools/organizer/import.ts 2026 --album "Other Album"  # any other album name
 
 The importer drives the Photos app through JXA (`tools/organizer/export.js`), so Photos must be installed and the terminal needs permission to control it (macOS asks the first time). It does not read the Photos database directly: `osxphotos` 0.74.2 cannot read the macOS 27 Photos schema.
 
-It is safe to re-run. Items already exported and previews already built are skipped. New items in the album are added. `library.json` is rewritten from the current album contents, so an item removed from the album disappears from the library. If it was placed in a frame, the organizer shows it as "Missing from library".
+Re-running it syncs with the album, and the organizer's **Sync with Photos** button runs the same thing:
+
+- New album items are exported and get previews. Existing exports and previews are reused, so a sync with no changes takes seconds.
+- Items removed from the album are deleted from `originals/` and `previews/`, and taken out of `frames.json` (frames and `excluded`). Their frames stay, minus those items.
+- If the album comes back empty (usually because it was renamed), the sync stops without changing anything.
+- It ends with a summary line such as `Synced: 3 added, 1 removed, 1 taken out of frames`.
+
+Edits made in Photos (crops, filters, trims) are not carried over: the export always uses the original.
 
 What it writes in `src/<year>/media/`:
 
@@ -99,6 +106,8 @@ Each frame has a **title** and **notes**. Use the notes for anything steps 3 and
 The library filters (Unplaced, All, Placed, Excluded, plus photo type) make the main job quick: work through **Unplaced** until it is empty.
 
 Moving a frame always leaves an empty frame where it was, so frames never slide left unexpectedly. Use **Remove empty** to close the gaps.
+
+**Sync with Photos** in the header re-imports the album (see Step 0), shows its progress, then reloads the board. Undo history is cleared after a sync.
 
 ### Saving
 

@@ -132,7 +132,11 @@ h1 span {
 #save {
 	color: var(--dim);
 	min-width: 60px;
+	max-width: 320px;
 	text-align: right;
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
 }
 
 /* Panels */
