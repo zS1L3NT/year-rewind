@@ -98,7 +98,7 @@ Organizing items:
 | Move to another frame | Drag from a frame's view onto another card, or place it again. An item lives in one frame only. |
 | Unplace | ⌫, the ✕ on an item in a frame view, or drag it back onto the library. |
 | Exclude from the rewind | X. Excluded items leave the Unplaced list but stay recoverable under Excluded. |
-| Preview | Double-click or Space to open (the thumbnail zooms into the big view), and Space or Esc to close. ← and → browse. A Live Photo plays once on open, and L replays it. Enter places the item in the next empty frame and moves to the next item. Hovering a Live Photo or video plays it in place. |
+| Preview | Double-click or Space to open (the thumbnail zooms into the big view). Space, Esc, ✕ or a click beside the picture closes it, and the item you end on becomes the selection. ← and → browse the library as filtered, or the frame's items when opened from a frame. A Live Photo plays once on open, and L replays it. Enter places the item in the next empty frame, a typed number and Enter places it in that frame, and X excludes it; each then moves to the next item. Hovering a Live Photo or video plays it in place. |
 | Undo or redo | ⌘Z and ⇧⌘Z |
 
 Each frame has a **title** and **notes**. Use the notes for anything steps 3 and 4 should know: the moment that matters, a layout idea, a caption, which clip to favour.

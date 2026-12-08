@@ -203,7 +203,7 @@ section {
 #selection b {
 	color: var(--accent);
 }
-#send {
+input.send {
 	width: 56px;
 	margin-left: 4px;
 	background: var(--panel);
@@ -338,6 +338,16 @@ section {
 }
 .card:hover {
 	background: var(--raised);
+}
+/* Where a placement just landed. */
+.card.flash {
+	animation: flash 1.2s ease-out;
+}
+@keyframes flash {
+	from {
+		background: var(--accent-soft);
+		border-color: var(--accent);
+	}
 }
 .card.gap-before::before,
 .card.gap-after::before {
@@ -543,13 +553,34 @@ section {
 }
 .caption {
 	display: flex;
-	gap: 16px;
+	flex-wrap: wrap;
+	gap: 6px 16px;
 	align-items: center;
 	padding-top: 14px;
 	color: var(--dim);
+	white-space: nowrap;
 }
 .caption b {
 	color: var(--text);
+}
+.caption .where.on {
+	color: var(--accent);
+}
+#viewer .close {
+	position: absolute;
+	top: 12px;
+	right: 12px;
+	z-index: 1;
+	width: 32px;
+	height: 32px;
+	padding: 0;
+	border-radius: 50%;
+	background: rgb(255 255 255 / 0.08);
+}
+@media (max-width: 1100px) {
+	.caption .hint {
+		display: none;
+	}
 }
 
 #toast {
@@ -590,4 +621,8 @@ section {
 ::view-transition-old(root),
 ::view-transition-new(root) {
 	animation-duration: 0.22s;
+}
+/* Keeps the toast above the viewer's caption. */
+body:has(#viewer:not([hidden])) #toast {
+	bottom: 72px;
 }

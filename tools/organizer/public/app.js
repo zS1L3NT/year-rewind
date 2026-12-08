@@ -5,7 +5,8 @@ const clock = s => `${Math.floor(s / 60)}:${pad(Math.round(s % 60))}`
 const src = rel => `/media/${rel.split("/").map(encodeURIComponent).join("/")}`
 
 let year, items, byId, plan, version
-const ui = { filter: "unplaced", kind: "all", selected: new Set(), anchor: null, frame: null, viewer: null }
+// viewerFrame is the frame the viewer was opened from, so arrows walk that frame instead of the library.
+const ui = { filter: "unplaced", kind: "all", selected: new Set(), anchor: null, frame: null, viewer: null, viewerFrame: null }
 const history = { undo: [], redo: [] }
 
 // Plan state
@@ -134,7 +135,21 @@ const assign = (ids, frame, at) =>
 	})
 
 const unplace = ids => mutate(() => detach(ids))
-const exclude = ids => mutate(() => (detach(ids), plan.excluded.push(...ids)))
+const exclude = ids => {
+	mutate(() => (detach(ids), plan.excluded.push(...ids)))
+	toast(`Excluded${ids.length > 1 ? ` ${ids.length} items` : ""} · ⌘Z to undo`)
+}
+
+// Places items and says where they went, since the frame is often scrolled out of view.
+const place = (ids, frame) => {
+	ui.selected.clear()
+	assign(ids, frame)
+	toast(`${ids.length > 1 ? `${ids.length} items` : "Placed"} in frame ${pad(frame + 1)} · ⌘Z to undo`)
+	const card = $(`.card[data-frame="${frame}"]`)
+	if (!card || ui.viewer) return
+	card.scrollIntoView({ block: "nearest", behavior: "smooth" })
+	card.classList.add("flash")
+}
 
 // Frames behave like slots: the moved frame leaves an empty frame behind, so nothing else slides left.
 // Onto a card swaps with it (or fills it, when empty). Into a gap inserts there, pushing the following
@@ -264,7 +279,7 @@ const renderSelection = () => {
 	document.querySelectorAll(".tile").forEach(t => t.classList.toggle("sel", ui.selected.has(t.dataset.id)))
 	$("#selection").innerHTML = ui.selected.size
 		? `<b>${ui.selected.size} selected</b>
-			<label>Send to frame <input id="send" inputmode="numeric" placeholder="#" size="3" /></label>
+			<label>Send to frame <input class="send" inputmode="numeric" placeholder="#" size="3" /></label>
 			<button data-action="next-empty">Next empty: ${pad(nextEmpty() + 1)} <kbd>↵</kbd></button>
 			<button data-action="exclude">Exclude <kbd>X</kbd></button>
 			<button data-action="unplace">Unplace <kbd>⌫</kbd></button>
@@ -313,35 +328,47 @@ const renderDetail = () => {
 	}
 }
 
+// The items ← and → walk: the frame the viewer came from, or the library as filtered.
+const browsing = () =>
+	plan.frames[ui.viewerFrame] ? plan.frames[ui.viewerFrame].items.map(x => x.id).filter(id => byId.has(id)) : visible().map(i => i.id)
+
 const renderViewer = () => {
-	$("#viewer").hidden = !ui.viewer
+	const v = $("#viewer")
+	v.hidden = !ui.viewer
 	// Emptying on close stops a playing video's sound and lets the same item reopen fresh.
-	if (!ui.viewer) return ($("#viewer").innerHTML = ""), delete $("#viewer").dataset.id
+	if (!ui.viewer) return (v.innerHTML = ""), delete v.dataset.id
 	const item = byId.get(ui.viewer)
+	if (v.dataset.id !== item.id) {
+		v.dataset.id = item.id
+		v.innerHTML = `
+			<button class="close" data-action="close-viewer" title="Close (Space or Esc)">✕</button>
+			<div class="stage">${
+				item.kind === "video"
+					? `<img src="${src(item.view)}" alt="" /><video src="${src(item.proxy)}" controls autoplay playsinline></video>`
+					: `<img src="${src(item.view)}" alt="" />${item.kind === "live" ? `<video class="live" src="${src(item.proxy)}" muted playsinline></video>` : ""}`
+			}</div>
+			<div class="caption"></div>`
+		if (item.kind === "live") playLive()
+	}
 	const at = placement().get(item.id)
-	if ($("#viewer").dataset.id === item.id) return
-	$("#viewer").dataset.id = item.id
-	$("#viewer").innerHTML = `
-		<div class="stage">${
-			item.kind === "video"
-				? `<img src="${src(item.view)}" alt="" /><video src="${src(item.proxy)}" controls autoplay playsinline></video>`
-				: `<img src="${src(item.view)}" alt="" />${item.kind === "live" ? `<video class="live" src="${src(item.proxy)}" muted playsinline></video>` : ""}`
-		}</div>
-		<div class="caption">
-			<b>${esc(item.filename)}</b>
-			<span>${new Date(item.date).toLocaleString()}</span>
-			<span>${item.width}×${item.height}</span>
-			${item.duration ? `<span>${clock(item.duration)}</span>` : ""}
-			<span>${at !== undefined ? `Frame ${pad(at + 1)}` : plan.excluded.includes(item.id) ? "Excluded" : "Unplaced"}</span>
-			${item.kind === "live" ? `<button data-action="play-live">Play Live <kbd>L</kbd></button>` : ""}
-			<span class="grow"></span>
-			<span class="hint">← → browse · ↵ next empty frame (${pad(nextEmpty() + 1)}) · number + ↵ that frame · Space or Esc close</span>
-		</div>`
-	if (item.kind === "live") playLive()
+	const list = browsing()
+	const n = list.indexOf(item.id)
+	v.querySelector(".caption").innerHTML = `
+		<b>${esc(item.filename)}</b>
+		<span>${new Date(item.date).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" })}</span>
+		<span>${item.width}×${item.height}${item.duration ? ` · ${clock(item.duration)}` : ""}</span>
+		${n !== -1 ? `<span>${n + 1} / ${list.length}${ui.viewerFrame !== null ? ` in frame ${pad(ui.viewerFrame + 1)}` : ""}</span>` : ""}
+		<span class="where ${at === undefined ? "" : "on"}">${at !== undefined ? `In frame ${pad(at + 1)}` : plan.excluded.includes(item.id) ? "Excluded" : "Unplaced"}</span>
+		${item.kind === "live" ? `<button data-action="play-live">Play Live <kbd>L</kbd></button>` : ""}
+		<span class="grow"></span>
+		<label>Frame <input class="send" inputmode="numeric" placeholder="${pad(nextEmpty() + 1)}" size="3" /></label>
+		<span class="hint">← → browse · ↵ next empty · X exclude · Space close</span>`
 }
 
 // The big view opens and closes by morphing the thumbnail into place.
-const hero = id => document.querySelector(`.tile[data-id="${id}"] img, .slot[data-id="${id}"] img`)
+const hero = id =>
+	document.querySelector(`${ui.viewerFrame !== null ? ".slot" : ".tile"}[data-id="${id}"] img`) ??
+	document.querySelector(`.tile[data-id="${id}"] img, .slot[data-id="${id}"] img`)
 const morph = (from, update) => {
 	if (!document.startViewTransition || matchMedia("(prefers-reduced-motion: reduce)").matches) return update()
 	let to
@@ -356,10 +383,29 @@ const morph = (from, update) => {
 		})
 		.finished.finally(() => to && (to.style.viewTransitionName = ""))
 }
-const openViewer = id => morph(hero(id), () => ((ui.viewer = id), render(), $("#viewer .stage img")))
+// State changes before the transition starts, so a quick second Space always closes what the first opened.
+const openViewer = (id, frame = null) => {
+	ui.viewerFrame = frame
+	const from = hero(id)
+	ui.viewer = id
+	morph(from, () => (render(), $("#viewer .stage img")))
+}
+// Closing lands on the item you browsed to: it becomes the selection and scrolls into view.
 const closeViewer = () => {
 	const id = ui.viewer
-	morph($("#viewer .stage img"), () => ((ui.viewer = null), render(), hero(id)))
+	ui.viewer = null
+	if (ui.viewerFrame === null && visible().some(i => i.id === id)) (ui.selected = new Set([id])), (ui.anchor = id)
+	hero(id)?.scrollIntoView({ block: "nearest" })
+	morph($("#viewer .stage img"), () => (render(), hero(id)))
+	ui.viewerFrame = null
+}
+// After placing or excluding in the viewer, show the next item, or the previous one at the end.
+const step = act => {
+	const list = browsing()
+	const n = list.indexOf(ui.viewer)
+	act()
+	ui.viewer = list[n + 1] ?? (browsing().includes(ui.viewer) ? ui.viewer : (list[n - 1] ?? null))
+	render()
 }
 
 // Events
@@ -370,10 +416,12 @@ const ids = el => {
 }
 
 const status = text => ($("#save").textContent = text)
+let toastTimer
 const toast = text => {
 	$("#toast").textContent = text
 	$("#toast").classList.add("show")
-	setTimeout(() => $("#toast").classList.remove("show"), 4000)
+	clearTimeout(toastTimer)
+	toastTimer = setTimeout(() => $("#toast").classList.remove("show"), 4000)
 }
 
 document.addEventListener("click", e => {
@@ -388,7 +436,7 @@ document.addEventListener("click", e => {
 		return frameOp(t.dataset.op, ui.frame)
 	} else if (t.dataset.action) {
 		const a = t.dataset.action
-		if (a === "next-empty") return assign([...ui.selected], nextEmpty()), ui.selected.clear(), render()
+		if (a === "next-empty") return place([...ui.selected], nextEmpty())
 		if (a === "exclude") return exclude([...ui.selected])
 		if (a === "unplace") return unplace([...ui.selected])
 		if (a === "clear") ui.selected.clear()
@@ -408,6 +456,7 @@ document.addEventListener("click", e => {
 			return mutate(() => (plan.frames = plan.frames.filter(f => !blank(f))))
 		}
 		if (a === "play-live") return playLive()
+		if (a === "close-viewer") return closeViewer()
 		if (a === "sync") return sync()
 	} else if (t.classList.contains("tile")) {
 		const id = t.dataset.id
@@ -428,11 +477,15 @@ document.addEventListener("click", e => {
 
 document.addEventListener("dblclick", e => {
 	const t = e.target.closest(".tile, .slot")
-	if (t?.dataset.id) openViewer(t.dataset.id)
+	if (t?.dataset.id) openViewer(t.dataset.id, t.classList.contains("slot") ? ui.frame : null)
 })
 
+// Clicking anywhere but the picture or a control closes the viewer. Videos fill the whole stage, so the
+// still's box (same aspect ratio) tells the picture apart from the letterbox around it.
 $("#viewer").addEventListener("click", e => {
-	if (e.target.id === "viewer") closeViewer()
+	if (e.target.closest("button, label")) return
+	const r = $("#viewer .stage img")?.getBoundingClientRect()
+	if (!r || e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) closeViewer()
 })
 
 document.addEventListener("input", e => {
@@ -469,7 +522,7 @@ const playLive = () => {
 	if (!v) return
 	v.currentTime = 0
 	v.classList.add("on")
-	v.play()
+	v.play().catch(() => {})
 	v.onended = () => v.classList.remove("on")
 }
 
@@ -484,7 +537,7 @@ document.addEventListener("mouseover", e => {
 })
 
 document.addEventListener("keydown", e => {
-	const typing = e.target.matches("input:not(#send), textarea")
+	const typing = e.target.matches("input:not(.send), textarea")
 	if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "z" && !e.target.matches("input, textarea")) {
 		e.preventDefault()
 		return e.shiftKey ? restore(history.redo, history.undo) : restore(history.undo, history.redo)
@@ -492,47 +545,36 @@ document.addEventListener("keydown", e => {
 	if (typing) return e.key === "Escape" && e.target.blur()
 	const target = ui.viewer ? [ui.viewer] : [...ui.selected]
 
-	if (e.target.id === "send") {
+	if (e.target.matches(".send")) {
 		if (e.key === "Enter") {
 			const n = e.target.value ? Number(e.target.value) : nextEmpty() + 1
 			// Up to one past the end, so a typo like 800 can't add hundreds of frames.
 			if (!Number.isInteger(n) || n < 1 || n > plan.frames.length + 1)
 				return toast(`Type a frame from 1 to ${plan.frames.length + 1}. Add frames first to go further.`)
-			assign(target, n - 1), ui.selected.clear(), render()
+			if (ui.viewer) return step(() => place(target, n - 1))
+			place(target, n - 1)
 		}
 		if (e.key === "Escape") e.target.blur()
 		return
 	}
-	if (/^[0-9]$/.test(e.key) && target.length) {
-		if (ui.viewer) {
-			// The viewer has no input, so it borrows a floating one for the frame number.
-			ui.viewer = null
-			ui.selected = new Set(target)
-			render()
-		}
-		$("#send").focus()
-		return
-	}
+	// A digit starts typing a frame number, in the viewer's box or the selection bar's.
+	if (/^[0-9]$/.test(e.key) && target.length) return $(ui.viewer ? "#viewer .send" : "#selection .send").focus()
 	if (ui.viewer) {
-		const list = visible().map(i => i.id)
+		const list = browsing()
 		const n = list.indexOf(ui.viewer)
 		if (e.key === "Escape" || e.key === " ") return e.preventDefault(), closeViewer()
 		else if (e.key === "ArrowRight" && n < list.length - 1) ui.viewer = list[n + 1]
 		else if (e.key === "ArrowLeft" && n > 0) ui.viewer = list[n - 1]
 		else if (e.key.toLowerCase() === "l") return playLive()
-		else if (e.key === "Enter") {
-			// Places the item and advances, as when sorting the Unplaced list one by one.
-			e.preventDefault()
-			assign(target, nextEmpty())
-			ui.viewer = list[n + 1] ?? (visible().some(i => i.id === ui.viewer) ? ui.viewer : list[n - 1] ?? null)
-		}
-		else if (e.key.toLowerCase() === "x") return exclude(target)
+		// Enter and X act and advance, as when sorting the Unplaced list one by one.
+		else if (e.key === "Enter") return e.preventDefault(), step(() => place(target, nextEmpty()))
+		else if (e.key.toLowerCase() === "x") return step(() => exclude(target))
 		else return
 		return render()
 	}
 	if (e.key === "Escape") ui.frame !== null && !ui.selected.size ? (ui.frame = null) : ui.selected.clear()
 	else if (e.key.toLowerCase() === "x" && target.length) return exclude(target)
-	else if (e.key === "Enter" && target.length && !e.target.matches("button")) assign(target, nextEmpty()), ui.selected.clear()
+	else if (e.key === "Enter" && target.length && !e.target.matches("button")) return place(target, nextEmpty())
 	else if ((e.key === "Backspace" || e.key === "Delete") && target.length) return unplace(target)
 	else if (e.key === "a" && (e.metaKey || e.ctrlKey)) e.preventDefault(), (ui.selected = new Set(visible().map(i => i.id)))
 	else if (e.key === " " && ui.selected.size === 1 && !e.target.matches("button, input")) return e.preventDefault(), openViewer([...ui.selected][0])
@@ -600,7 +642,7 @@ document.addEventListener("drop", e => {
 	const dropped = JSON.parse(e.dataTransfer.getData("text/plain") || "[]")
 	if (!dropped.length) return
 	if (z.id === "library") return fromSlot && unplace(dropped)
-	if (z.classList.contains("card")) return assign(dropped, Number(z.dataset.frame)), ui.selected.clear(), render()
+	if (z.classList.contains("card")) return place(dropped, Number(z.dataset.frame))
 
 	// Dropping on a slot inserts before it, counting only the items that stay in this frame.
 	const frame = plan.frames[ui.frame]
