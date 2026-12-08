@@ -95,7 +95,7 @@ Organizing items:
 | Move a frame | Drag its card onto another card. An empty card takes the frame. A filled card swaps with it. Nothing else moves. |
 | Insert a frame between others | Drag its card to the left or right edge of a card, where an orange bar marks the gap. The frames after the gap shift right until the next empty frame absorbs the shift. |
 | Reorder inside a frame | Open the frame and drag its items. The order is kept in `frames.json`. |
-| Move to another frame | Find it in the library under All or Placed, then place it again. An item lives in one frame only. |
+| Move to another frame | Double-click it in the frame view, type the new frame number and press Enter. Or find it in the library under All or Placed and place it again. An item lives in one frame only. |
 | Unplace | ⌫, the ✕ on an item in a frame view, or drag it back onto the library. |
 | Exclude from the rewind | X. Excluded items leave the Unplaced list but stay recoverable under Excluded. |
 | Open a frame | Click its card. ← and → step to the neighbouring frames, and Esc goes back to the board. |

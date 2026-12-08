@@ -191,7 +191,8 @@ const frameOp = (op, i) =>
 		if (op === "delete") frames.splice(i, 1)
 		if (op === "earlier") ui.frame = Math.max(0, i - 1)
 		if (op === "later") ui.frame = Math.min(frames.length - 1, i + 1)
-		if (op === "delete") ui.frame = null
+		// Deleting keeps you in the frame view, on the frame that took its place.
+		if (op === "delete") ui.frame = frames.length ? Math.min(i, frames.length - 1) : null
 	})
 
 // Rendering
@@ -288,6 +289,7 @@ const render = () => {
 
 	renderDetail()
 	renderViewer()
+	keepView()
 }
 
 // Selection changes only repaint highlights, so the tile under the cursor survives for double-click.
@@ -534,7 +536,8 @@ $("#count").addEventListener("change", e => {
 })
 $("#target").addEventListener("change", e => mutate(() => (plan.target = Math.max(1, Math.floor(Number(e.target.value)) || 1))))
 
-$("#size").addEventListener("input", e => document.documentElement.style.setProperty("--tile", `${e.target.value}px`))
+const resize = px => document.documentElement.style.setProperty("--tile", `${px}px`)
+$("#size").addEventListener("input", e => (resize(e.target.value), keepView()))
 
 const playLive = () => {
 	const v = $("#viewer video.live")
@@ -677,5 +680,17 @@ document.addEventListener("drop", e => {
 	ui.selected.clear()
 	render()
 })
+
+// The filter, tile size and open frame survive a reload. Storage can be unavailable, so it is best effort.
+const keepView = () => {
+	try {
+		localStorage.setItem("organizer-view", JSON.stringify({ filter: ui.filter, kind: ui.kind, frame: ui.frame, size: $("#size").value }))
+	} catch {}
+}
+try {
+	const saved = JSON.parse(localStorage.getItem("organizer-view") ?? "{}")
+	Object.assign(ui, { filter: saved.filter ?? ui.filter, kind: saved.kind ?? ui.kind, frame: saved.frame ?? null })
+	if (saved.size) ($("#size").value = saved.size), resize(saved.size)
+} catch {}
 
 load()
