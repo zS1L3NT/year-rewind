@@ -1,6 +1,6 @@
 {
 	"album": "2026 Rewind",
-	"importedAt": "2026-12-08T13:31:53.829Z",
+	"importedAt": "2026-12-08T13:59:14.871Z",
 	"items": [
 		{
 			"id": "7F05F972-7E9D-43EB-8960-E3E122202A1A",
@@ -262,6 +262,21 @@
 			"motion": "originals/0CD5FD91-2E30-4692-A662-216BCEB5ED9C/IMG_9542.mov",
 			"proxy": "previews/0CD5FD91-2E30-4692-A662-216BCEB5ED9C/motion.mp4",
 			"duration": 2.88
+		},
+		{
+			"id": "EAC00341-68F9-4533-93A2-D24FE762AF4D",
+			"filename": "IMG_9652.HEIC",
+			"date": "2026-02-07T02:25:22.000Z",
+			"width": 4284,
+			"height": 5712,
+			"favorite": false,
+			"kind": "live",
+			"original": "originals/EAC00341-68F9-4533-93A2-D24FE762AF4D/IMG_9652.HEIC",
+			"thumb": "previews/EAC00341-68F9-4533-93A2-D24FE762AF4D/thumb.jpg",
+			"view": "previews/EAC00341-68F9-4533-93A2-D24FE762AF4D/view.jpg",
+			"motion": "originals/EAC00341-68F9-4533-93A2-D24FE762AF4D/IMG_9652.mov",
+			"proxy": "previews/EAC00341-68F9-4533-93A2-D24FE762AF4D/motion.mp4",
+			"duration": 1.88
 		},
 		{
 			"id": "C7A01E22-53B6-4A81-8B5F-BD3048656EB9",
