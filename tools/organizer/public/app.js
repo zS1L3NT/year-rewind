@@ -23,6 +23,11 @@ const load = async () => {
 
 const blank = f => !f.items.length && !f.title && !f.notes
 const target = () => plan.target ?? 80
+// Enter's destination: the first frame with no items, or a new frame at the end.
+const nextEmpty = () => {
+	const i = plan.frames.findIndex(f => !f.items.length)
+	return i === -1 ? plan.frames.length : i
+}
 
 const placement = () => {
 	const map = new Map()
@@ -194,6 +199,7 @@ const renderSelection = () => {
 	$("#selection").innerHTML = ui.selected.size
 		? `<b>${ui.selected.size} selected</b>
 			<label>Send to frame <input id="send" inputmode="numeric" placeholder="#" size="3" /></label>
+			<button data-action="next-empty">Next empty: ${pad(nextEmpty() + 1)} <kbd>↵</kbd></button>
 			<button data-action="exclude">Exclude <kbd>X</kbd></button>
 			<button data-action="unplace">Unplace <kbd>⌫</kbd></button>
 			<button data-action="clear">Clear <kbd>Esc</kbd></button>`
@@ -263,7 +269,7 @@ const renderViewer = () => {
 			<span>${at !== undefined ? `Frame ${pad(at + 1)}` : plan.excluded.includes(item.id) ? "Excluded" : "Unplaced"}</span>
 			${item.kind === "live" ? `<button data-action="play-live">Play Live <kbd>L</kbd></button>` : ""}
 			<span class="grow"></span>
-			<span class="hint">← → browse · type a frame number + Enter · Space or Esc close</span>
+			<span class="hint">← → browse · ↵ next empty frame (${pad(nextEmpty() + 1)}) · number + ↵ that frame · Space or Esc close</span>
 		</div>`
 	if (item.kind === "live") playLive()
 }
@@ -294,6 +300,7 @@ document.addEventListener("click", e => {
 		return frameOp(t.dataset.op, ui.frame)
 	} else if (t.dataset.action) {
 		const a = t.dataset.action
+		if (a === "next-empty") return assign([...ui.selected], nextEmpty()), ui.selected.clear(), render()
 		if (a === "exclude") return exclude([...ui.selected])
 		if (a === "unplace") return unplace([...ui.selected])
 		if (a === "clear") ui.selected.clear()
@@ -394,7 +401,7 @@ document.addEventListener("keydown", e => {
 
 	if (e.target.id === "send") {
 		if (e.key === "Enter") {
-			const n = Number(e.target.value)
+			const n = e.target.value ? Number(e.target.value) : nextEmpty() + 1
 			if (n >= 1) assign(target, n - 1), ui.selected.clear(), render()
 		}
 		if (e.key === "Escape") e.target.blur()
@@ -417,12 +424,19 @@ document.addEventListener("keydown", e => {
 		else if (e.key === "ArrowRight" && n < list.length - 1) ui.viewer = list[n + 1]
 		else if (e.key === "ArrowLeft" && n > 0) ui.viewer = list[n - 1]
 		else if (e.key.toLowerCase() === "l") return playLive()
+		else if (e.key === "Enter") {
+			// Places the item and advances, as when sorting the Unplaced list one by one.
+			e.preventDefault()
+			assign(target, nextEmpty())
+			ui.viewer = list[n + 1] ?? (visible().some(i => i.id === ui.viewer) ? ui.viewer : list[n - 1] ?? null)
+		}
 		else if (e.key.toLowerCase() === "x") return exclude(target)
 		else return
 		return render()
 	}
 	if (e.key === "Escape") ui.frame !== null && !ui.selected.size ? (ui.frame = null) : ui.selected.clear()
 	else if (e.key.toLowerCase() === "x" && target.length) return exclude(target)
+	else if (e.key === "Enter" && target.length && !e.target.matches("button")) assign(target, nextEmpty()), ui.selected.clear()
 	else if ((e.key === "Backspace" || e.key === "Delete") && target.length) return unplace(target)
 	else if (e.key === "a" && (e.metaKey || e.ctrlKey)) e.preventDefault(), (ui.selected = new Set(visible().map(i => i.id)))
 	else if (e.key === " " && ui.selected.size === 1) e.preventDefault(), (ui.viewer = [...ui.selected][0])

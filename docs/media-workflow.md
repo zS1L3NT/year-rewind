@@ -83,12 +83,13 @@ Organizing items:
 | --- | --- |
 | Select | Click. ⇧-click selects a range, ⌘-click toggles one item, ⌘A selects everything shown. |
 | Place in a frame | Drag onto a frame card, or type the frame number and press Enter. |
+| Place in the next empty frame | Enter, or the **Next empty** button. It fills the first frame with no items, or adds one at the end. |
 | Reorder frames | Drag a frame card onto another card's position. The frames in between shift by one. |
 | Reorder inside a frame | Open the frame and drag its items. The order is kept in `frames.json`. |
 | Move to another frame | Drag from a frame's view onto another card, or place it again. An item lives in one frame only. |
 | Unplace | ⌫, the ✕ on an item in a frame view, or drag it back onto the library. |
 | Exclude from the rewind | X. Excluded items leave the Unplaced list but stay recoverable under Excluded. |
-| Preview | Double-click or Space to open, and Space or Esc to close. ← and → browse. A Live Photo plays once on open, and L replays it. Hovering a Live Photo or video plays it in place. |
+| Preview | Double-click or Space to open, and Space or Esc to close. ← and → browse. A Live Photo plays once on open, and L replays it. Enter places the item in the next empty frame and moves to the next item. Hovering a Live Photo or video plays it in place. |
 | Undo or redo | ⌘Z and ⇧⌘Z |
 
 Each frame has a **title** and **notes**. Use the notes for anything steps 3 and 4 should know: the moment that matters, a layout idea, a caption, which clip to favour.
