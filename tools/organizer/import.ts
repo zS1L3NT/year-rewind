@@ -1,0 +1,126 @@
+// Imports an Apple Photos album into src/<year>/media and builds browser-friendly previews.
+// Usage: bun tools/organizer/import.ts [year] [--album "<name>"]
+// Safe to re-run: already exported items and previews are skipped, new album items are added.
+import { existsSync, mkdirSync, readdirSync } from "node:fs"
+import { join, resolve } from "node:path"
+import { parseArgs } from "node:util"
+
+const { values, positionals } = parseArgs({
+	args: Bun.argv.slice(2),
+	options: { album: { type: "string" } },
+	allowPositionals: true
+})
+const year = positionals[0] ?? String(new Date().getFullYear())
+const album = values.album ?? `${year} Rewind`
+const root = resolve(import.meta.dir, "../..")
+const media = join(root, "src", year, "media")
+const script = join(import.meta.dir, "export.js")
+
+type Item = {
+	id: string
+	filename: string
+	date: string
+	width: number
+	height: number
+	favorite: boolean
+	kind: "photo" | "live" | "video"
+	duration?: number
+	original: string
+	motion?: string
+	thumb: string
+	view: string
+	proxy?: string
+}
+
+const run = async (cmd: string[]) => {
+	const proc = Bun.spawn(cmd, { stdout: "pipe", stderr: "pipe" })
+	const [out, err, code] = await Promise.all([new Response(proc.stdout).text(), new Response(proc.stderr).text(), proc.exited])
+	if (code !== 0) throw new Error(`${cmd[0]} exited ${code}: ${err.trim()}`)
+	return out
+}
+
+// Photos ids look like "7F05F972-...-E3E122202A1A/L0/001"; the UUID alone names folders.
+const key = (id: string) => id.split("/")[0]
+
+console.log(`Reading "${album}" from Apple Photos...`)
+const meta: Omit<Item, "kind" | "original" | "thumb" | "view">[] = JSON.parse(await run(["osascript", "-l", "JavaScript", script, "metadata", album]))
+console.log(`${meta.length} items in album`)
+
+const pending = meta.filter(m => {
+	const dir = join(media, "originals", key(m.id))
+	return !existsSync(dir) || readdirSync(dir).length === 0
+})
+if (pending.length) {
+	console.log(`Exporting ${pending.length} originals (iCloud downloads can take a while)...`)
+	for (let i = 0; i < pending.length; i += 20) {
+		const jobs = pending.slice(i, i + 20).map(m => {
+			const dir = join(media, "originals", key(m.id))
+			mkdirSync(dir, { recursive: true })
+			return { id: m.id, dir }
+		})
+		await run(["osascript", "-l", "JavaScript", script, "export", JSON.stringify(jobs)])
+		console.log(`  ${Math.min(i + 20, pending.length)}/${pending.length}`)
+	}
+}
+
+const isVideo = (name: string) => /\.(mov|mp4|m4v)$/i.test(name)
+const probe = async (file: string) =>
+	Number(await run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", file]))
+const sips = (src: string, out: string, size: number) =>
+	run(["sips", "-s", "format", "jpeg", "-s", "formatOptions", "82", "-Z", String(size), src, "--out", out])
+const frame = (src: string, out: string, size: number) =>
+	run(["ffmpeg", "-y", "-v", "error", "-i", src, "-frames:v", "1", "-vf", `scale=${size}:${size}:force_original_aspect_ratio=decrease`, "-q:v", "3", out])
+// H.264 proxy so any browser can play and scrub it; HEVC originals stay untouched for the final render.
+const transcode = (src: string, out: string) =>
+	run([
+		"ffmpeg", "-y", "-v", "error", "-i", src,
+		"-vf", "scale=1280:1280:force_original_aspect_ratio=decrease:force_divisible_by=2,format=yuv420p",
+		"-c:v", "libx264", "-preset", "veryfast", "-crf", "24", "-c:a", "aac", "-b:a", "128k", "-movflags", "+faststart", out
+	])
+
+console.log("Building previews...")
+let done = 0
+const items: Item[] = []
+const queue = [...meta]
+await Promise.all(
+	Array.from({ length: 4 }, async () => {
+		for (let m = queue.shift(); m; m = queue.shift()) {
+			const id = key(m.id)
+			const dir = join(media, "originals", id)
+			const files = readdirSync(dir)
+			const original = files.find(f => f.toLowerCase() === m.filename.toLowerCase()) ?? files.find(f => !isVideo(f)) ?? files[0]
+			const motion = isVideo(original) ? original : files.find(isVideo)
+			const kind = isVideo(original) ? "video" : motion ? "live" : "photo"
+			const previews = join(media, "previews", id)
+			mkdirSync(previews, { recursive: true })
+
+			const item: Item = {
+				...m,
+				id,
+				kind,
+				original: `originals/${id}/${original}`,
+				thumb: `previews/${id}/thumb.jpg`,
+				view: `previews/${id}/view.jpg`
+			}
+			const path = (rel: string) => join(media, rel)
+			if (motion) {
+				item.motion = `originals/${id}/${motion}`
+				item.proxy = `previews/${id}/motion.mp4`
+				item.duration = Math.round((await probe(path(item.motion))) * 100) / 100
+				if (!existsSync(path(item.proxy))) await transcode(path(item.motion), path(item.proxy))
+			}
+			for (const [rel, size] of [[item.thumb, 480], [item.view, 1600]] as const) {
+				if (existsSync(path(rel))) continue
+				if (kind === "video") await frame(path(item.original), path(rel), size)
+				else await sips(path(item.original), path(rel), size)
+			}
+			items.push(item)
+			if (++done % 20 === 0 || done === meta.length) console.log(`  ${done}/${meta.length}`)
+		}
+	})
+)
+
+items.sort((a, b) => a.date.localeCompare(b.date) || a.filename.localeCompare(b.filename))
+await Bun.write(join(media, "library.json"), JSON.stringify({ album, importedAt: new Date().toISOString(), items }, null, "\t") + "\n")
+const count = (kind: Item["kind"]) => items.filter(i => i.kind === kind).length
+console.log(`Wrote media/library.json: ${count("photo")} photos, ${count("live")} live photos, ${count("video")} videos`)

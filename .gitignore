@@ -8,3 +8,7 @@ renders/
 !.env.example
 .DS_Store
 Thumbs.db
+
+# Apple Photos imports (regenerate with tools/organizer/import.ts)
+src/*/media/originals/
+src/*/media/previews/

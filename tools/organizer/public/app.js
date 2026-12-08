@@ -1,0 +1,478 @@
+const $ = s => document.querySelector(s)
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c])
+const pad = n => String(n).padStart(2, "0")
+const clock = s => `${Math.floor(s / 60)}:${pad(Math.round(s % 60))}`
+const src = rel => `/media/${rel.split("/").map(encodeURIComponent).join("/")}`
+
+let year, items, byId, plan, version
+const ui = { filter: "unplaced", kind: "all", selected: new Set(), anchor: null, frame: null, viewer: null }
+const history = { undo: [], redo: [] }
+
+// Plan state
+
+const load = async () => {
+	const state = await (await fetch("/api/state")).json()
+	year = state.year
+	items = state.library.items
+	byId = new Map(items.map(i => [i.id, i]))
+	plan = state.plan
+	version = state.version
+	render()
+	status("Saved")
+}
+
+const blank = f => !f.items.length && !f.title && !f.notes
+const target = () => plan.target ?? 80
+
+const placement = () => {
+	const map = new Map()
+	plan.frames.forEach((f, i) => f.items.forEach(x => map.set(x.id, i)))
+	return map
+}
+
+// Removes ids from every frame and the excluded list, so each item lives in one place.
+const detach = ids => {
+	for (const f of plan.frames) f.items = f.items.filter(x => !ids.includes(x.id))
+	plan.excluded = plan.excluded.filter(id => !ids.includes(id))
+}
+
+const mutate = fn => {
+	history.undo.push(JSON.stringify(plan))
+	if (history.undo.length > 200) history.undo.shift()
+	history.redo = []
+	fn()
+	render()
+	save()
+}
+
+const restore = (from, to) => {
+	if (!from.length) return
+	to.push(JSON.stringify(plan))
+	plan = JSON.parse(from.pop())
+	render()
+	save()
+}
+
+let timer
+const save = () => {
+	status("Saving…")
+	clearTimeout(timer)
+	timer = setTimeout(async () => {
+		const res = await fetch("/api/plan", { method: "PUT", body: JSON.stringify({ plan, version }) })
+		if (res.status === 409) {
+			toast("frames.json changed on disk, so the board was reloaded from it")
+			await load()
+		} else version = (await res.json()).version
+		status("Saved")
+	}, 300)
+}
+
+// Picks up edits an agent made to frames.json while the tab was in the background.
+addEventListener("focus", async () => {
+	if (timer && $("#save").textContent !== "Saved") return
+	const state = await (await fetch("/api/state")).json()
+	if (state.version !== version) load()
+})
+
+// Actions
+
+const assign = (ids, frame, at) =>
+	mutate(() => {
+		while (plan.frames.length <= frame) plan.frames.push({ title: "", notes: "", items: [] })
+		// Moving keeps the item object, so step 3 fields like trim and crop survive.
+		const existing = new Map(plan.frames.flatMap(f => f.items).map(x => [x.id, x]))
+		detach(ids)
+		const list = plan.frames[frame].items
+		list.splice(at ?? list.length, 0, ...ids.map(id => existing.get(id) ?? { id }))
+	})
+
+const unplace = ids => mutate(() => detach(ids))
+const exclude = ids => mutate(() => (detach(ids), plan.excluded.push(...ids)))
+
+const frameOp = (op, i) =>
+	mutate(() => {
+		const frames = plan.frames
+		if (op === "earlier" && i > 0) [frames[i - 1], frames[i]] = [frames[i], frames[i - 1]]
+		if (op === "later" && i < frames.length - 1) [frames[i + 1], frames[i]] = [frames[i], frames[i + 1]]
+		if (op === "insert") frames.splice(i + 1, 0, { title: "", notes: "", items: [] })
+		if (op === "delete") frames.splice(i, 1)
+		if (op === "earlier") ui.frame = Math.max(0, i - 1)
+		if (op === "later") ui.frame = Math.min(frames.length - 1, i + 1)
+		if (op === "delete") ui.frame = null
+	})
+
+// Rendering
+
+const visible = () => {
+	const placed = placement()
+	const excluded = new Set(plan.excluded)
+	return items.filter(i => {
+		if (ui.kind !== "all" && i.kind !== ui.kind) return false
+		if (ui.filter === "unplaced") return !placed.has(i.id) && !excluded.has(i.id)
+		if (ui.filter === "placed") return placed.has(i.id)
+		if (ui.filter === "excluded") return excluded.has(i.id)
+		return true
+	})
+}
+
+const badge = i =>
+	(i.kind === "live" ? `<b class="badge">LIVE</b>` : i.kind === "video" ? `<b class="badge">▶ ${clock(i.duration)}</b>` : "") +
+	(i.favorite ? `<b class="fav">♥</b>` : "")
+
+const render = () => {
+	const placed = placement()
+	const excluded = new Set(plan.excluded)
+	const filled = plan.frames.filter(f => f.items.length).length
+	const unplaced = items.length - placed.size - excluded.size
+
+	$("#year").textContent = year
+	document.title = `Rewind ${year} Organizer`
+	const gap = filled - target()
+	$("#stats").innerHTML = `
+		<span><b>${filled}</b>/${plan.frames.length} frames filled</span>
+		<span class="${gap > 0 ? "warn" : ""}">${gap > 0 ? `<b>${gap}</b> to cut` : gap < 0 ? `<b>${-gap}</b> to fill` : "on target"}</span>
+		<span><b>${placed.size}</b>/${items.length} placed</span>
+		<span><b>${unplaced}</b> unplaced</span>
+		<span><b>${excluded.size}</b> excluded</span>`
+	$("#count").value = plan.frames.length
+	$("#target").value = target()
+
+	const counts = {
+		unplaced,
+		all: items.length,
+		placed: placed.size,
+		excluded: excluded.size
+	}
+	$("#filter").innerHTML = Object.entries(counts)
+		.map(([k, n]) => `<button data-filter="${k}" class="${ui.filter === k ? "on" : ""}">${k[0].toUpperCase() + k.slice(1)} <small>${n}</small></button>`)
+		.join("")
+	$("#kind").innerHTML = ["all", "photo", "live", "video"]
+		.map(k => `<button data-kind="${k}" class="${ui.kind === k ? "on" : ""}">${{ all: "Any", photo: "Photos", live: "Live", video: "Videos" }[k]}</button>`)
+		.join("")
+
+	const list = visible()
+	ui.selected = new Set([...ui.selected].filter(id => byId.has(id)))
+	const months = Map.groupBy(list, i => new Date(i.date).toLocaleString("en", { month: "long", year: "numeric" }))
+	$("#grid").innerHTML = list.length
+		? [...months]
+				.map(
+					([month, group]) => `<h2>${month} <small>${group.length}</small></h2><div class="tiles">${group
+						.map(i => {
+							const at = placed.get(i.id)
+							return `<div class="tile ${ui.selected.has(i.id) ? "sel" : ""} ${excluded.has(i.id) ? "out" : ""}" data-id="${i.id}" draggable="true">
+								<img src="${src(i.thumb)}" loading="lazy" alt="" />${badge(i)}
+								${at !== undefined ? `<b class="chip">${pad(at + 1)}</b>` : ""}
+							</div>`
+						})
+						.join("")}</div>`
+				)
+				.join("")
+		: `<p class="empty">Nothing here.</p>`
+
+	renderSelection()
+
+	$("#board").innerHTML = plan.frames
+		.map(
+			(f, i) => `${i === target() ? `<div class="cutline">Past the target of ${target()}: cut, merge or move these up</div>` : ""}<div class="card ${f.items.length ? "" : "blank"}" data-frame="${i}">
+				<div class="mosaic n${Math.min(f.items.length, 4)}">${f.items
+					.filter(x => byId.has(x.id))
+					.slice(0, 4)
+					.map(x => `<img src="${src(byId.get(x.id).thumb)}" alt="" />`)
+					.join("")}</div>
+				<div class="meta"><b>${pad(i + 1)}</b><span>${esc(f.title)}</span>${f.items.length ? `<small>${f.items.length}</small>` : ""}</div>
+			</div>`
+		)
+		.join("")
+
+	renderDetail()
+	renderViewer()
+}
+
+// Selection changes only repaint highlights, so the tile under the cursor survives for double-click.
+const renderSelection = () => {
+	document.querySelectorAll(".tile").forEach(t => t.classList.toggle("sel", ui.selected.has(t.dataset.id)))
+	$("#selection").innerHTML = ui.selected.size
+		? `<b>${ui.selected.size} selected</b>
+			<label>Send to frame <input id="send" inputmode="numeric" placeholder="#" size="3" /></label>
+			<button data-action="exclude">Exclude <kbd>X</kbd></button>
+			<button data-action="unplace">Unplace <kbd>⌫</kbd></button>
+			<button data-action="clear">Clear <kbd>Esc</kbd></button>`
+		: `<span class="hint">Click, ⇧-click or ⌘-click to select. Drag onto a frame, or type its number and press Enter. Double-click to view.</span>`
+}
+
+const renderDetail = () => {
+	const i = ui.frame
+	$("#detail").hidden = i === null
+	$("#board").hidden = i !== null
+	if (i === null) return
+	const f = plan.frames[i]
+	const focused = document.activeElement?.id
+	$("#detail").innerHTML = `
+		<div class="bar">
+			<button data-action="back">← All frames</button>
+			<button data-action="prev" ${i === 0 ? "disabled" : ""}>‹</button>
+			<b>Frame ${pad(i + 1)} <small>of ${plan.frames.length}</small></b>
+			<button data-action="next" ${i === plan.frames.length - 1 ? "disabled" : ""}>›</button>
+			<span class="grow"></span>
+			<button data-op="earlier" title="Swap with the previous frame">Move earlier</button>
+			<button data-op="later" title="Swap with the next frame">Move later</button>
+			<button data-op="insert">Insert frame after</button>
+			<button data-op="delete" class="danger">Delete frame</button>
+		</div>
+		<input id="title" placeholder="Title, e.g. Japan trip" value="${esc(f.title)}" />
+		<textarea id="notes" rows="3" placeholder="Notes for later: layout idea, mood, which moment matters, captions…">${esc(f.notes)}</textarea>
+		<div id="slots" data-frame="${i}">${
+			f.items
+				.map((x, n) => {
+					const item = byId.get(x.id)
+					return item
+						? `<div class="slot" data-id="${x.id}" data-index="${n}" draggable="true">
+							<img src="${src(item.thumb)}" alt="" />${badge(item)}<b class="chip">${n + 1}</b>
+							<button data-unplace="${x.id}" title="Back to unplaced">✕</button>
+						</div>`
+						: `<div class="slot missing" data-index="${n}">Missing from library<br /><small>${x.id}</small></div>`
+				})
+				.join("") || `<p class="empty">Drop photos and videos here.</p>`
+		}</div>`
+	if (focused === "title" || focused === "notes") {
+		const el = $(`#${focused}`)
+		el.focus()
+		el.setSelectionRange(el.value.length, el.value.length)
+	}
+}
+
+const renderViewer = () => {
+	$("#viewer").hidden = !ui.viewer
+	if (!ui.viewer) return
+	const item = byId.get(ui.viewer)
+	const at = placement().get(item.id)
+	if ($("#viewer").dataset.id === item.id) return
+	$("#viewer").dataset.id = item.id
+	$("#viewer").innerHTML = `
+		<div class="stage">${
+			item.kind === "video"
+				? `<video src="${src(item.proxy)}" controls autoplay playsinline></video>`
+				: `<img src="${src(item.view)}" alt="" />${item.kind === "live" ? `<video class="live" src="${src(item.proxy)}" muted playsinline></video>` : ""}`
+		}</div>
+		<div class="caption">
+			<b>${esc(item.filename)}</b>
+			<span>${new Date(item.date).toLocaleString()}</span>
+			<span>${item.width}×${item.height}</span>
+			${item.duration ? `<span>${clock(item.duration)}</span>` : ""}
+			<span>${at !== undefined ? `Frame ${pad(at + 1)}` : plan.excluded.includes(item.id) ? "Excluded" : "Unplaced"}</span>
+			${item.kind === "live" ? `<button data-action="play-live">Play Live <kbd>Space</kbd></button>` : ""}
+			<span class="grow"></span>
+			<span class="hint">← → browse · type a frame number + Enter · Esc close</span>
+		</div>`
+}
+
+// Events
+
+const ids = el => {
+	const id = el.dataset.id
+	return ui.selected.has(id) ? [...ui.selected] : [id]
+}
+
+const status = text => ($("#save").textContent = text)
+const toast = text => {
+	$("#toast").textContent = text
+	$("#toast").classList.add("show")
+	setTimeout(() => $("#toast").classList.remove("show"), 4000)
+}
+
+document.addEventListener("click", e => {
+	const t = e.target.closest("button, .tile, .card, .slot")
+	if (!t) return
+
+	if (t.dataset.filter) (ui.filter = t.dataset.filter), ui.selected.clear()
+	else if (t.dataset.kind) ui.kind = t.dataset.kind
+	else if (t.dataset.unplace) return unplace([t.dataset.unplace])
+	else if (t.dataset.op) {
+		if (t.dataset.op === "delete" && plan.frames[ui.frame].items.length && !confirm("Delete this frame? Its items go back to unplaced.")) return
+		return frameOp(t.dataset.op, ui.frame)
+	} else if (t.dataset.action) {
+		const a = t.dataset.action
+		if (a === "exclude") return exclude([...ui.selected])
+		if (a === "unplace") return unplace([...ui.selected])
+		if (a === "clear") ui.selected.clear()
+		if (a === "back") ui.frame = null
+		if (a === "prev") ui.frame--
+		if (a === "next") ui.frame++
+		if (a === "add-frame") return mutate(() => plan.frames.push({ title: "", notes: "", items: [] }))
+		if (a === "remove-frame") {
+			if (!blank(plan.frames.at(-1) ?? {})) return toast("The last frame has content. Delete it from its frame view instead.")
+			return mutate(() => plan.frames.pop())
+		}
+		if (a === "prune") {
+			const n = plan.frames.filter(blank).length
+			if (!n) return toast("No empty frames to remove.")
+			if (!confirm(`Remove ${n} empty frames? The rest keep their order.`)) return
+			ui.frame = null
+			return mutate(() => (plan.frames = plan.frames.filter(f => !blank(f))))
+		}
+		if (a === "play-live") return playLive()
+	} else if (t.classList.contains("tile")) {
+		const id = t.dataset.id
+		const order = visible().map(i => i.id)
+		if (e.shiftKey && ui.anchor) {
+			const [a, b] = [order.indexOf(ui.anchor), order.indexOf(id)].sort((x, y) => x - y)
+			order.slice(a, b + 1).forEach(x => ui.selected.add(x))
+		} else if (e.metaKey || e.ctrlKey) ui.selected.has(id) ? ui.selected.delete(id) : ui.selected.add(id)
+		else ui.selected = ui.selected.size === 1 && ui.selected.has(id) ? new Set() : new Set([id])
+		ui.anchor = id
+		return renderSelection()
+	} else if (t.classList.contains("card")) ui.frame = Number(t.dataset.frame)
+	else return
+	render()
+})
+
+document.addEventListener("dblclick", e => {
+	const t = e.target.closest(".tile, .slot")
+	if (t?.dataset.id) (ui.viewer = t.dataset.id), render()
+})
+
+$("#viewer").addEventListener("click", e => {
+	if (e.target.id === "viewer") (ui.viewer = null), render()
+})
+
+document.addEventListener("input", e => {
+	if (e.target.id === "title" || e.target.id === "notes") {
+		// Typing is one undo step per field focus, not per keystroke.
+		if (!e.target.dataset.dirty) history.undo.push(JSON.stringify(plan)), (history.redo = []), (e.target.dataset.dirty = "1")
+		plan.frames[ui.frame][e.target.id] = e.target.value
+		if (e.target.id === "title") $(`.card[data-frame="${ui.frame}"] .meta span`).textContent = e.target.value
+		save()
+	}
+})
+
+$("#count").addEventListener("change", e => {
+	const n = Math.max(1, Math.floor(Number(e.target.value)) || 1)
+	const frames = plan.frames
+	if (n === frames.length) return
+	// Shrinking only drops empty frames from the end, so content is never lost.
+	const keep = Math.max(n, frames.findLastIndex(f => !blank(f)) + 1)
+	if (keep > n) toast(`Frame ${keep} has content, so the board stops at ${keep}. Use Remove empty or delete frames first.`)
+	mutate(() => {
+		while (frames.length < n) frames.push({ title: "", notes: "", items: [] })
+		frames.length = Math.max(keep, Math.min(frames.length, n))
+		if (ui.frame >= frames.length) ui.frame = null
+	})
+})
+$("#target").addEventListener("change", e => mutate(() => (plan.target = Math.max(1, Math.floor(Number(e.target.value)) || 1))))
+
+$("#size").addEventListener("input", e => document.documentElement.style.setProperty("--tile", `${e.target.value}px`))
+
+const playLive = () => {
+	const v = $("#viewer video.live")
+	if (!v) return
+	v.currentTime = 0
+	v.classList.add("on")
+	v.play()
+	v.onended = () => v.classList.remove("on")
+}
+
+// Hovering a Live Photo or video plays its motion in place.
+document.addEventListener("mouseover", e => {
+	const t = e.target.closest(".tile, .slot")
+	const item = t && byId.get(t.dataset.id)
+	if (!item?.proxy || t.querySelector("video")) return
+	const v = Object.assign(document.createElement("video"), { src: src(item.proxy), muted: true, autoplay: true, loop: true, playsInline: true })
+	t.prepend(v)
+	t.addEventListener("mouseleave", () => v.remove(), { once: true })
+})
+
+document.addEventListener("keydown", e => {
+	const typing = e.target.matches("input:not(#send), textarea")
+	if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "z" && !typing) {
+		e.preventDefault()
+		return e.shiftKey ? restore(history.redo, history.undo) : restore(history.undo, history.redo)
+	}
+	if (typing) return
+	const target = ui.viewer ? [ui.viewer] : [...ui.selected]
+
+	if (e.target.id === "send") {
+		if (e.key === "Enter") {
+			const n = Number(e.target.value)
+			if (n >= 1) assign(target, n - 1), ui.selected.clear(), render()
+		}
+		if (e.key === "Escape") e.target.blur()
+		return
+	}
+	if (/^[0-9]$/.test(e.key) && target.length) {
+		if (ui.viewer) {
+			// The viewer has no input, so it borrows a floating one for the frame number.
+			ui.viewer = null
+			ui.selected = new Set(target)
+			render()
+		}
+		$("#send").focus()
+		return
+	}
+	if (ui.viewer) {
+		const list = visible().map(i => i.id)
+		const n = list.indexOf(ui.viewer)
+		if (e.key === "Escape") ui.viewer = null
+		else if (e.key === "ArrowRight" && n < list.length - 1) ui.viewer = list[n + 1]
+		else if (e.key === "ArrowLeft" && n > 0) ui.viewer = list[n - 1]
+		else if (e.key === " ") return e.preventDefault(), playLive()
+		else if (e.key.toLowerCase() === "x") return exclude(target)
+		else return
+		return render()
+	}
+	if (e.key === "Escape") ui.frame !== null && !ui.selected.size ? (ui.frame = null) : ui.selected.clear()
+	else if (e.key.toLowerCase() === "x" && target.length) return exclude(target)
+	else if ((e.key === "Backspace" || e.key === "Delete") && target.length) return unplace(target)
+	else if (e.key === "a" && (e.metaKey || e.ctrlKey)) e.preventDefault(), (ui.selected = new Set(visible().map(i => i.id)))
+	else if (e.key === " " && ui.selected.size === 1) e.preventDefault(), (ui.viewer = [...ui.selected][0])
+	else return
+	render()
+})
+
+// Drag and drop: library → frame card, frame slots → card / other slot / library.
+
+let fromSlot
+document.addEventListener("dragstart", e => {
+	const t = e.target.closest(".tile, .slot")
+	if (!t?.dataset.id) return
+	fromSlot = t.classList.contains("slot")
+	const dragged = t.classList.contains("tile") ? ids(t) : [t.dataset.id]
+	e.dataTransfer.setData("text/plain", JSON.stringify(dragged))
+	e.dataTransfer.effectAllowed = "move"
+	if (dragged.length > 1) {
+		const ghost = Object.assign(document.createElement("div"), { className: "ghost", textContent: `${dragged.length} items` })
+		document.body.append(ghost)
+		e.dataTransfer.setDragImage(ghost, 20, 20)
+		setTimeout(() => ghost.remove())
+	}
+})
+
+const zone = e => e.target.closest(".card, .slot, #slots, #library")
+document.addEventListener("dragover", e => {
+	const z = zone(e)
+	if (!z) return
+	e.preventDefault()
+	document.querySelectorAll(".over").forEach(x => x !== z && x.classList.remove("over"))
+	z.classList.add("over")
+})
+document.addEventListener("dragleave", e => {
+	if (!e.relatedTarget || !zone(e)?.contains(e.relatedTarget)) zone(e)?.classList.remove("over")
+})
+document.addEventListener("drop", e => {
+	const z = zone(e)
+	document.querySelectorAll(".over").forEach(x => x.classList.remove("over"))
+	if (!z) return
+	e.preventDefault()
+	const dropped = JSON.parse(e.dataTransfer.getData("text/plain") || "[]")
+	if (!dropped.length) return
+	if (z.id === "library") return fromSlot && unplace(dropped)
+	if (z.classList.contains("card")) return assign(dropped, Number(z.dataset.frame)), ui.selected.clear(), render()
+
+	// Dropping on a slot inserts before it, counting only the items that stay in this frame.
+	const frame = plan.frames[ui.frame]
+	const before = z.classList.contains("slot") ? frame.items.slice(0, Number(z.dataset.index)).filter(x => !dropped.includes(x.id)).length : undefined
+	assign(dropped, ui.frame, before)
+	ui.selected.clear()
+	render()
+})
+
+load()

@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<title>Rewind Organizer</title>
+		<link rel="stylesheet" href="style.css" />
+	</head>
+	<body>
+		<header>
+			<h1>Rewind <span id="year"></span></h1>
+			<div id="stats"></div>
+			<div id="frame-count">
+				<button data-action="remove-frame" title="Remove the last empty frame">−</button>
+				<label><input id="count" type="number" min="1" title="Number of frames on the board" /> frames</label>
+				<button data-action="add-frame" title="Add a frame at the end">+</button>
+				<button data-action="prune" title="Delete every frame with no items, title or notes">Remove empty</button>
+				<label title="How many frames the final rewind should have">Target <input id="target" type="number" min="1" /></label>
+			</div>
+			<div id="save"></div>
+		</header>
+
+		<main>
+			<section id="library">
+				<div class="toolbar">
+					<div class="segmented" id="filter"></div>
+					<div class="segmented" id="kind"></div>
+					<input type="range" id="size" min="80" max="220" value="128" title="Thumbnail size" />
+				</div>
+				<div id="selection"></div>
+				<div id="grid"></div>
+			</section>
+
+			<section id="frames">
+				<div id="board"></div>
+				<div id="detail" hidden></div>
+			</section>
+		</main>
+
+		<div id="viewer" hidden></div>
+		<div id="toast"></div>
+		<script type="module" src="app.js"></script>
+	</body>
+</html>

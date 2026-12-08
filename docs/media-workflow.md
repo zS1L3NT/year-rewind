@@ -1,0 +1,147 @@
+# Media Workflow
+
+How a year's photos and videos get from Apple Photos into the rewind's frames. The rewind has a fixed number of main frames (80 for 2026). One frame can hold several photos or videos.
+
+| Step | What happens | Done by | Output |
+| --- | --- | --- | --- |
+| 0. Import | Export the album's originals from Apple Photos and build previews | `tools/organizer/import.ts` | `src/<year>/media/` |
+| 1. Count frames | Set how many frames the rewind has | Organizer UI | `frames.json` frame list |
+| 2. Organize | Put each item into a frame, in order, or exclude it | Organizer UI | `frames.json` items |
+| 3. Trim and crop | Pick the part of each video or Live Photo to use, and the crop of each photo | AI, with the user | `trim` and `crop` on frame items |
+| 4. Compose | Decide how several items share one frame | AI, with the user | `layout` on frames |
+
+Steps 0 to 2 have tooling. Steps 3 and 4 are done by an AI agent working from `frames.json`, with no dedicated scripts yet.
+
+## Step 0: Import From Apple Photos
+
+```bash
+bun tools/organizer/import.ts 2026                        # reads the "2026 Rewind" album
+bun tools/organizer/import.ts 2026 --album "Other Album"  # any other album name
+```
+
+The importer drives the Photos app through JXA (`tools/organizer/export.js`), so Photos must be installed and the terminal needs permission to control it (macOS asks the first time). It does not read the Photos database directly: `osxphotos` 0.74.2 cannot read the macOS 27 Photos schema.
+
+It is safe to re-run. Items already exported and previews already built are skipped. New items in the album are added. `library.json` is rewritten from the current album contents, so an item removed from the album disappears from the library. If it was placed in a frame, the organizer shows it as "Missing from library".
+
+What it writes in `src/<year>/media/`:
+
+| Path | Contents | In git |
+| --- | --- | --- |
+| `library.json` | One entry per album item (see below) | Yes |
+| `originals/<uuid>/` | Untouched originals. A Live Photo has its image and its `.mov`. | No |
+| `previews/<uuid>/thumb.jpg` | 480 px thumbnail | No |
+| `previews/<uuid>/view.jpg` | 1600 px preview | No |
+| `previews/<uuid>/motion.mp4` | H.264 proxy of a video or Live Photo motion, at most 1280 px | No |
+
+Each item is exported into its own `<uuid>` folder because filenames repeat across devices (two `IMG_4422.HEIC` can exist) and because it keeps a Live Photo's image and motion together. Originals and previews are gitignored. Re-import them on another machine.
+
+A `library.json` item:
+
+```json
+{
+	"id": "7F05F972-7E9D-43EB-8960-E3E122202A1A",
+	"filename": "IMG_9169.HEIC",
+	"date": "2025-12-31T15:49:55.000Z",
+	"width": 3024,
+	"height": 4032,
+	"favorite": true,
+	"kind": "live",
+	"duration": 2.87,
+	"original": "originals/7F05F972-.../IMG_9169.HEIC",
+	"motion": "originals/7F05F972-.../IMG_9169.mov",
+	"thumb": "previews/7F05F972-.../thumb.jpg",
+	"view": "previews/7F05F972-.../view.jpg",
+	"proxy": "previews/7F05F972-.../motion.mp4"
+}
+```
+
+- `id` is the Photos UUID, which stays the same across re-imports.
+- `kind` is `photo`, `live` (a photo with a paired `.mov`) or `video`.
+- `duration`, `motion` and `proxy` exist only for `live` and `video`.
+- Paths are relative to `src/<year>/media/`.
+- Use `original` and `motion` for the final render. The proxies are for previewing only: they are smaller and lose HDR.
+
+## Steps 1 and 2: The Organizer
+
+```bash
+bun tools/organizer/server.ts 2026    # http://localhost:4180, --port to change
+```
+
+The left panel is the library, grouped by month. The right panel is the frame board, with one card per frame in story order. Its 3:4 cards match the 1080×1440 composition.
+
+Counting frames:
+
+- The header shows how many frames are filled, and how far that is from the **target**: "N to fill" or "N to cut". It also shows how many items are placed, unplaced and excluded.
+- The board can hold more frames than the target, so you can sort generously and reduce later. Type any number into the frames box, or use `−` and `+`. Frames past the target sit below a dashed **cut line**.
+- Shrinking the frames box only removes empty frames from the end, so nothing placed is ever dropped. **Remove empty** deletes every frame with no items, title or notes and closes the gaps.
+- **Target** sets how many frames the final rewind needs (80 for 2026).
+- In a frame's view, **Insert frame after**, **Move earlier**, **Move later** and **Delete frame** reshape the story. Deleting a frame sends its items back to unplaced. Placing an item in a frame number past the end adds frames up to it.
+
+Organizing items:
+
+| Action | How |
+| --- | --- |
+| Select | Click. ⇧-click selects a range, ⌘-click toggles one item, ⌘A selects everything shown. |
+| Place in a frame | Drag onto a frame card, or type the frame number and press Enter. |
+| Reorder inside a frame | Open the frame and drag its items. The order is kept in `frames.json`. |
+| Move to another frame | Drag from a frame's view onto another card, or place it again. An item lives in one frame only. |
+| Unplace | ⌫, the ✕ on an item in a frame view, or drag it back onto the library. |
+| Exclude from the rewind | X. Excluded items leave the Unplaced list but stay recoverable under Excluded. |
+| Preview | Double-click or Space. ← and → browse, and Space plays a Live Photo. Hovering a Live Photo or video plays it in place. |
+| Undo or redo | ⌘Z and ⇧⌘Z |
+
+Each frame has a **title** and **notes**. Use the notes for anything steps 3 and 4 should know: the moment that matters, a layout idea, a caption, which clip to favour.
+
+The library filters (Unplaced, All, Placed, Excluded, plus photo type) make the main job quick: work through **Unplaced** until it is empty.
+
+### Saving
+
+Every change saves to `src/<year>/frames.json` within half a second, and the header shows the save state. The server rejects a save if `frames.json` changed on disk since the page loaded. The page then reloads from disk and says so. This lets an agent edit `frames.json` while the organizer is open without either side silently overwriting the other. The page also reloads when its window regains focus after an outside edit.
+
+## `frames.json`
+
+`src/<year>/frames.json` is the source of truth for steps 1 to 4 and is tracked in git. The server creates it with 80 empty frames the first time it starts.
+
+```json
+{
+	"version": 1,
+	"target": 80,
+	"frames": [
+		{
+			"title": "New Year",
+			"notes": "fireworks first, then the group shot",
+			"items": [{ "id": "7F05F972-7E9D-43EB-8960-E3E122202A1A" }, { "id": "EC80DD5E-9FA9-45F9-981E-F622A1AC3CED" }]
+		}
+	],
+	"excluded": ["52B0C861-F2E1-4855-8393-36622B1205D6"]
+}
+```
+
+- The frame number is the frame's position in `frames`, starting at 1 in the UI.
+- `target` is the number of frames the final rewind should have. `frames` may be longer while sorting. Steps 3 and 4 assume the board has been cut down to `target`.
+- `items` are in display order. Each `id` refers to a `library.json` item.
+- An id appears at most once across all frames and `excluded`.
+- Items are objects, not bare ids, so steps 3 and 4 can add per-placement fields. The organizer keeps fields it does not know about.
+
+## Step 3: Trim and Crop (AI)
+
+No script yet. An agent reads `frames.json` and `library.json`, inspects the media, proposes cuts, and writes them back after the user agrees. Suggested fields on a frame item:
+
+```json
+{ "id": "…", "trim": { "start": 1.2, "end": 3.8 }, "crop": { "x": 0.1, "y": 0, "w": 0.8, "h": 1 } }
+```
+
+- `trim` is in seconds of the original `motion` file, for `video` and `live` items. Leave it out to use the whole clip. For a Live Photo, `"still": true` means use the image and ignore the motion.
+- `crop` is a fraction of the original's width and height, so it does not depend on the preview size.
+- To inspect media, read the frame's `notes`, run `ffprobe` on the originals, and pull stills with `ffmpeg -ss <seconds> -i <file> -frames:v 1 <out>.jpg`.
+- Rendered cuts go to `src/<year>/assets/frames/<NN>/` with `ffmpeg`, from `original` and `motion` and never from the proxies.
+
+## Step 4: Compose Frames (AI)
+
+No script yet. For each frame with several items, an agent proposes how they share the 1080×1440 canvas (for example a split, a stack, a polaroid scatter, a sequence, or picture-in-picture) using the frame's notes, the items' aspect ratios and the chosen draft theme in `src/<year>/drafts/`. The decision is stored on the frame:
+
+```json
+{ "title": "…", "notes": "…", "items": [], "layout": { "kind": "split-vertical", "description": "two clips stacked, top plays first" } }
+```
+
+`layout.kind` is a free-form short name and `layout.description` is the plan in words. The HyperFrames composition reads these when the frames are built. Use the `/hyperframes` skill and the motion skills listed in `AGENTS.md`.
