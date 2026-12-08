@@ -41,12 +41,15 @@ const detach = ids => {
 	plan.excluded = plan.excluded.filter(id => !ids.includes(id))
 }
 
+// Changes that leave the plan as it was still re-render, but skip the undo stack and the save.
 const mutate = fn => {
-	history.undo.push(JSON.stringify(plan))
-	if (history.undo.length > 200) history.undo.shift()
-	history.redo = []
+	const before = JSON.stringify(plan)
 	fn()
 	render()
+	if (JSON.stringify(plan) === before) return
+	history.undo.push(before)
+	if (history.undo.length > 200) history.undo.shift()
+	history.redo = []
 	save()
 }
 
@@ -182,11 +185,12 @@ const render = () => {
 	$("#count").value = plan.frames.length
 	$("#target").value = target()
 
+	const kind = items.filter(i => ui.kind === "all" || i.kind === ui.kind)
 	const counts = {
-		unplaced,
-		all: items.length,
-		placed: placed.size,
-		excluded: excluded.size
+		unplaced: kind.filter(i => !placed.has(i.id) && !excluded.has(i.id)).length,
+		all: kind.length,
+		placed: kind.filter(i => placed.has(i.id)).length,
+		excluded: kind.filter(i => excluded.has(i.id)).length
 	}
 	$("#filter").innerHTML = Object.entries(counts)
 		.map(([k, n]) => `<button data-filter="${k}" class="${ui.filter === k ? "on" : ""}">${k[0].toUpperCase() + k.slice(1)} <small>${n}</small></button>`)
@@ -196,7 +200,10 @@ const render = () => {
 		.join("")
 
 	const list = visible()
-	ui.selected = new Set([...ui.selected].filter(id => byId.has(id)))
+	// Only what is on screen stays selected, so keys never act on items you can't see.
+	const shown = new Set(list.map(i => i.id))
+	ui.selected = new Set([...ui.selected].filter(id => shown.has(id)))
+	if (!shown.has(ui.anchor)) ui.anchor = null
 	const months = Map.groupBy(list, i => new Date(i.date).toLocaleString("en", { month: "long", year: "numeric" }))
 	$("#grid").innerHTML = list.length
 		? [...months]
@@ -386,7 +393,9 @@ document.addEventListener("click", e => {
 	} else if (t.classList.contains("tile")) {
 		const id = t.dataset.id
 		const order = visible().map(i => i.id)
-		if (e.shiftKey && ui.anchor) {
+		// The second click of a double-click keeps the item selected for the viewer.
+		if (e.detail > 1) ui.selected = new Set([id])
+		else if (e.shiftKey && ui.anchor) {
 			const [a, b] = [order.indexOf(ui.anchor), order.indexOf(id)].sort((x, y) => x - y)
 			order.slice(a, b + 1).forEach(x => ui.selected.add(x))
 		} else if (e.metaKey || e.ctrlKey) ui.selected.has(id) ? ui.selected.delete(id) : ui.selected.add(id)
@@ -416,6 +425,8 @@ document.addEventListener("input", e => {
 		save()
 	}
 })
+
+document.addEventListener("focusout", e => delete e.target.dataset?.dirty)
 
 $("#count").addEventListener("change", e => {
 	const n = Math.max(1, Math.floor(Number(e.target.value)) || 1)
@@ -455,17 +466,20 @@ document.addEventListener("mouseover", e => {
 
 document.addEventListener("keydown", e => {
 	const typing = e.target.matches("input:not(#send), textarea")
-	if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "z" && !typing) {
+	if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "z" && !e.target.matches("input, textarea")) {
 		e.preventDefault()
 		return e.shiftKey ? restore(history.redo, history.undo) : restore(history.undo, history.redo)
 	}
-	if (typing) return
+	if (typing) return e.key === "Escape" && e.target.blur()
 	const target = ui.viewer ? [ui.viewer] : [...ui.selected]
 
 	if (e.target.id === "send") {
 		if (e.key === "Enter") {
 			const n = e.target.value ? Number(e.target.value) : nextEmpty() + 1
-			if (n >= 1) assign(target, n - 1), ui.selected.clear(), render()
+			// Up to one past the end, so a typo like 800 can't add hundreds of frames.
+			if (!Number.isInteger(n) || n < 1 || n > plan.frames.length + 1)
+				return toast(`Type a frame from 1 to ${plan.frames.length + 1}. Add frames first to go further.`)
+			assign(target, n - 1), ui.selected.clear(), render()
 		}
 		if (e.key === "Escape") e.target.blur()
 		return
@@ -502,7 +516,7 @@ document.addEventListener("keydown", e => {
 	else if (e.key === "Enter" && target.length && !e.target.matches("button")) assign(target, nextEmpty()), ui.selected.clear()
 	else if ((e.key === "Backspace" || e.key === "Delete") && target.length) return unplace(target)
 	else if (e.key === "a" && (e.metaKey || e.ctrlKey)) e.preventDefault(), (ui.selected = new Set(visible().map(i => i.id)))
-	else if (e.key === " " && ui.selected.size === 1) return e.preventDefault(), openViewer([...ui.selected][0])
+	else if (e.key === " " && ui.selected.size === 1 && !e.target.matches("button, input")) return e.preventDefault(), openViewer([...ui.selected][0])
 	else return
 	render()
 })
