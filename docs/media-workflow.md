@@ -90,14 +90,15 @@ Organizing items:
 | Action | How |
 | --- | --- |
 | Select | Click. ⇧-click selects a range, ⌘-click toggles one item, ⌘A selects everything shown. |
-| Place in a frame | Drag onto a frame card, or type the frame number and press Enter. |
-| Place in the next empty frame | Enter, or the **Next empty** button. It fills the first frame with no items, or adds one at the end. |
+| Place in a frame | Drag onto a frame card, or type the frame number and press Enter. A toast names the frame, and the card flashes. |
+| Place in the next empty frame | Enter, or the **Next empty** button. It fills the first frame with no items, or adds one at the end. That card has an orange outline on the board. |
 | Move a frame | Drag its card onto another card. An empty card takes the frame. A filled card swaps with it. Nothing else moves. |
 | Insert a frame between others | Drag its card to the left or right edge of a card, where an orange bar marks the gap. The frames after the gap shift right until the next empty frame absorbs the shift. |
 | Reorder inside a frame | Open the frame and drag its items. The order is kept in `frames.json`. |
-| Move to another frame | Drag from a frame's view onto another card, or place it again. An item lives in one frame only. |
+| Move to another frame | Find it in the library under All or Placed, then place it again. An item lives in one frame only. |
 | Unplace | ⌫, the ✕ on an item in a frame view, or drag it back onto the library. |
 | Exclude from the rewind | X. Excluded items leave the Unplaced list but stay recoverable under Excluded. |
+| Open a frame | Click its card. ← and → step to the neighbouring frames, and Esc goes back to the board. |
 | Preview | Double-click or Space to open (the thumbnail zooms into the big view). Space, Esc, ✕ or a click beside the picture closes it, and the item you end on becomes the selection. ← and → browse the library as filtered, or the frame's items when opened from a frame. A Live Photo plays once on open, and L replays it. Enter places the item in the next empty frame, a typed number and Enter places it in that frame, and X excludes it; each then moves to the next item. Hovering a Live Photo or video plays it in place. |
 | Undo or redo | ⌘Z and ⇧⌘Z |
 

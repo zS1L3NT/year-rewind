@@ -154,9 +154,13 @@ const place = (ids, frame) => {
 // Frames behave like slots: the moved frame leaves an empty frame behind, so nothing else slides left.
 // Onto a card swaps with it (or fills it, when empty). Into a gap inserts there, pushing the following
 // frames right until the first empty frame absorbs the shift.
+const noMove = (from, at, where) => {
+	const to = at + (where === "gap-after")
+	return where === "over" ? from === at : to === from || to === from + 1
+}
 const moveFrame = (from, at, where) => {
 	const to = at + (where === "gap-after")
-	if (where === "over" ? from === at : to === from || to === from + 1) return
+	if (noMove(from, at, where)) return
 	mutate(() => {
 		const frames = plan.frames
 		const moving = frames[from]
@@ -257,17 +261,18 @@ const render = () => {
 
 	renderSelection()
 
+	const next = nextEmpty()
 	$("#board").innerHTML = plan.frames
-		.map(
-			(f, i) => `${i === target() ? `<div class="cutline">Past the target of ${target()}: cut, merge or move these up</div>` : ""}<div class="card ${f.items.length ? "" : "blank"}" data-frame="${i}" draggable="true">
-				<div class="mosaic n${Math.min(f.items.length, 4)}">${f.items
-					.filter(x => byId.has(x.id))
+		.map((f, i) => {
+			const shown = f.items.filter(x => byId.has(x.id))
+			return `${i === target() ? `<div class="cutline">Past the target of ${target()}: cut, merge or move these up</div>` : ""}<div class="card ${f.items.length ? "" : "blank"} ${i === next ? "next" : ""}" data-frame="${i}" draggable="true" title="${esc(f.title || `Frame ${pad(i + 1)}`)}${i === next ? " · next empty, where Enter places" : ""}">
+				<div class="mosaic n${Math.min(shown.length, 4)}">${shown
 					.slice(0, 4)
 					.map(x => `<img src="${src(byId.get(x.id).thumb)}" alt="" />`)
-					.join("")}</div>
+					.join("")}${shown.length > 4 ? `<b class="more">+${shown.length - 4}</b>` : ""}</div>
 				<div class="meta"><b>${pad(i + 1)}</b><span>${esc(f.title)}</span>${f.items.length ? `<small>${f.items.length}</small>` : ""}</div>
 			</div>`
-		)
+		})
 		.join("")
 
 	renderDetail()
@@ -296,15 +301,15 @@ const renderDetail = () => {
 	const focused = document.activeElement?.id
 	$("#detail").innerHTML = `
 		<div class="bar">
-			<button data-action="back">← All frames</button>
-			<button data-action="prev" ${i === 0 ? "disabled" : ""}>‹</button>
+			<button data-action="back" title="Back to the board (Esc)">← Frames</button>
+			<button data-action="prev" title="Previous frame (←)" ${i === 0 ? "disabled" : ""}>‹</button>
 			<b>Frame ${pad(i + 1)} <small>of ${plan.frames.length}</small></b>
-			<button data-action="next" ${i === plan.frames.length - 1 ? "disabled" : ""}>›</button>
+			<button data-action="next" title="Next frame (→)" ${i === plan.frames.length - 1 ? "disabled" : ""}>›</button>
 			<span class="grow"></span>
-			<button data-op="earlier" title="Swap with the previous frame">Move earlier</button>
-			<button data-op="later" title="Swap with the next frame">Move later</button>
-			<button data-op="insert">Insert frame after</button>
-			<button data-op="delete" class="danger">Delete frame</button>
+			<button data-op="earlier" title="Swap with the previous frame" ${i === 0 ? "disabled" : ""}>Earlier</button>
+			<button data-op="later" title="Swap with the next frame" ${i === plan.frames.length - 1 ? "disabled" : ""}>Later</button>
+			<button data-op="insert" title="Insert an empty frame after this one">+ Insert</button>
+			<button data-op="delete" class="danger" title="Delete this frame; its items go back to unplaced">Delete</button>
 		</div>
 		<input id="title" placeholder="Title, e.g. Japan trip" value="${esc(f.title)}" />
 		<textarea id="notes" rows="3" placeholder="Notes for later: layout idea, mood, which moment matters, captions…">${esc(f.notes)}</textarea>
@@ -573,6 +578,9 @@ document.addEventListener("keydown", e => {
 		return render()
 	}
 	if (e.key === "Escape") ui.frame !== null && !ui.selected.size ? (ui.frame = null) : ui.selected.clear()
+	// ← and → step through frames while one is open.
+	else if (e.key === "ArrowLeft" && ui.frame > 0) ui.frame--
+	else if (e.key === "ArrowRight" && ui.frame !== null && ui.frame < plan.frames.length - 1) ui.frame++
 	else if (e.key.toLowerCase() === "x" && target.length) return exclude(target)
 	else if (e.key === "Enter" && target.length && !e.target.matches("button")) return place(target, nextEmpty())
 	else if ((e.key === "Backspace" || e.key === "Delete") && target.length) return unplace(target)
@@ -608,7 +616,7 @@ document.addEventListener("dragstart", e => {
 	}
 })
 
-document.addEventListener("dragend", () => (dragFrame = null))
+document.addEventListener("dragend", () => ((dragFrame = null), unmark()))
 
 const zone = e => e.target.closest(dragFrame === null ? ".card, .slot, #slots, #library" : ".card")
 // A frame dragged near a card's left or right edge goes into the gap there; anywhere else lands on the card.
@@ -628,7 +636,8 @@ document.addEventListener("dragover", e => {
 	const s = spot(e, z)
 	if (z.classList.contains(s)) return
 	unmark()
-	z.classList.add(s)
+	// No mark where dropping would change nothing, like the gaps either side of the dragged card.
+	if (dragFrame === null || !noMove(dragFrame, Number(z.dataset.frame), s)) z.classList.add(s)
 })
 document.addEventListener("dragleave", e => {
 	if (!e.relatedTarget || !zone(e)?.contains(e.relatedTarget)) zone(e)?.classList.remove(...marks)
