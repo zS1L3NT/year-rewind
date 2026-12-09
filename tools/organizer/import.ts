@@ -139,7 +139,7 @@ let unplaced = 0
 const planFile = join(media, "..", "frames.json")
 if (existsSync(planFile)) {
 	const plan = await Bun.file(planFile).json()
-	for (const f of plan.frames) {
+	for (const f of [...plan.frames, ...(plan.burst ? [plan.burst] : [])]) {
 		const kept = f.items.filter((x: { id: string }) => ids.has(x.id))
 		unplaced += f.items.length - kept.length
 		f.items = kept

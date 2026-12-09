@@ -356,6 +356,27 @@ input.send {
 .card:hover {
 	background: var(--raised);
 }
+/* The burst runs across the top of the board, as one strip in timeline order. */
+.card.burst {
+	grid-column: 1 / -1;
+}
+.strip {
+	display: flex;
+	align-items: center;
+	gap: 2px;
+	height: 72px;
+	overflow: hidden;
+	border-radius: 5px;
+	background: var(--bg);
+}
+.card.burst.blank .strip {
+	justify-content: center;
+	border: 1px dashed var(--line);
+}
+.strip img {
+	height: 100%;
+	flex: none;
+}
 .card.next.blank .mosaic {
 	border-color: var(--accent);
 	background: var(--accent-soft);
@@ -671,4 +692,8 @@ body:has(#viewer:not([hidden])) #toast {
 #selection .hint {
 	overflow: hidden;
 	text-overflow: ellipsis;
+}
+
+.chip.burst {
+	background: #64d2ff;
 }

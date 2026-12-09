@@ -17,6 +17,7 @@ const load = async () => {
 	items = state.library.items
 	byId = new Map(items.map(i => [i.id, i]))
 	plan = state.plan
+	plan.burst ??= { notes: "", items: [] }
 	version = state.version
 	// Undo steps from before a reload would overwrite whatever changed on disk.
 	history.undo = []
@@ -24,6 +25,14 @@ const load = async () => {
 	render()
 	status("Saved")
 }
+
+// The burst is the fast timeline: one ordered run of shots, apart from the frames. Code that takes a frame
+// index also takes BURST, and section() resolves either to its { notes, items }.
+const BURST = "burst"
+const section = k => (k === BURST ? plan.burst : plan.frames[k])
+const frameKey = v => (v === BURST ? v : Number(v))
+const label = k => (k === BURST ? "B" : pad(k + 1))
+const named = k => (k === BURST ? "the burst" : `frame ${pad(k + 1)}`)
 
 const blank = f => !f.items.length && !f.title && !f.notes
 const target = () => plan.target ?? 80
@@ -36,12 +45,13 @@ const nextEmpty = () => {
 const placement = () => {
 	const map = new Map()
 	plan.frames.forEach((f, i) => f.items.forEach(x => map.set(x.id, i)))
+	plan.burst.items.forEach(x => map.set(x.id, BURST))
 	return map
 }
 
-// Removes ids from every frame and the excluded list, so each item lives in one place.
+// Removes ids from every frame, the burst and the excluded list, so each item lives in one place.
 const detach = ids => {
-	for (const f of plan.frames) f.items = f.items.filter(x => !ids.includes(x.id))
+	for (const f of [...plan.frames, plan.burst]) f.items = f.items.filter(x => !ids.includes(x.id))
 	plan.excluded = plan.excluded.filter(id => !ids.includes(id))
 }
 
@@ -136,11 +146,11 @@ addEventListener("focus", async () => {
 
 const assign = (ids, frame, at) =>
 	mutate(() => {
-		while (plan.frames.length <= frame) plan.frames.push({ title: "", notes: "", items: [] })
+		while (frame !== BURST && plan.frames.length <= frame) plan.frames.push({ title: "", notes: "", items: [] })
 		// Moving keeps the item object, so step 3 fields like trim and crop survive.
-		const existing = new Map(plan.frames.flatMap(f => f.items).map(x => [x.id, x]))
+		const existing = new Map([...plan.frames, plan.burst].flatMap(f => f.items).map(x => [x.id, x]))
 		detach(ids)
-		const list = plan.frames[frame].items
+		const list = section(frame).items
 		list.splice(at ?? list.length, 0, ...ids.map(id => existing.get(id) ?? { id }))
 	})
 
@@ -154,7 +164,7 @@ const exclude = ids => {
 const place = (ids, frame) => {
 	ui.selected.clear()
 	assign(ids, frame)
-	toast(`${ids.length > 1 ? `${ids.length} items` : "Placed"} in frame ${pad(frame + 1)} · ⌘Z to undo`)
+	toast(`${ids.length > 1 ? `${ids.length} items` : "Placed"} in ${named(frame)} · ⌘Z to undo`)
 	const card = $(`.card[data-frame="${frame}"]`)
 	if (!card || ui.viewer) return
 	card.scrollIntoView({ block: "nearest", behavior: "smooth" })
@@ -217,7 +227,7 @@ const render = () => {
 	// Undo or a reload can take away the open frame or the item in the viewer.
 	if (ui.frame >= plan.frames.length) ui.frame = null
 	if (!byId.has(ui.viewer)) ui.viewer = null
-	if (!plan.frames[ui.viewerFrame]) ui.viewerFrame = null
+	if (!section(ui.viewerFrame)) ui.viewerFrame = null
 	const placed = placement()
 	const excluded = new Set(plan.excluded)
 	const filled = plan.frames.filter(f => f.items.length).length
@@ -230,6 +240,7 @@ const render = () => {
 		<span><b>${filled}</b>/${plan.frames.length} frames filled</span>
 		<span class="${gap > 0 ? "warn" : ""}">${gap > 0 ? `<b>${gap}</b> to cut` : gap < 0 ? `<b>${-gap}</b> to fill` : "on target"}</span>
 		<span><b>${placed.size}</b>/${items.length} placed</span>
+		<span><b>${plan.burst.items.length}</b> in burst</span>
 		<span><b>${unplaced}</b> unplaced</span>
 		<span><b>${excluded.size}</b> excluded</span>`
 	$("#count").value = plan.frames.length
@@ -263,7 +274,7 @@ const render = () => {
 							const at = placed.get(i.id)
 							return `<div class="tile ${ui.selected.has(i.id) ? "sel" : ""} ${excluded.has(i.id) ? "out" : ""}" data-id="${i.id}" draggable="true">
 								<img src="${src(i.thumb)}" loading="lazy" alt="" />${badge(i)}
-								${at !== undefined ? `<b class="chip">${pad(at + 1)}</b>` : ""}
+								${at !== undefined ? `<b class="chip ${at === BURST ? "burst" : ""}">${label(at)}</b>` : ""}
 							</div>`
 						})
 						.join("")}</div>`
@@ -274,7 +285,13 @@ const render = () => {
 	renderSelection()
 
 	const next = nextEmpty()
-	$("#board").innerHTML = plan.frames
+	const burst = plan.burst.items.filter(x => byId.has(x.id))
+	$("#board").innerHTML = `<div class="card burst ${burst.length ? "" : "blank"}" data-frame="${BURST}" title="Burst: shots shown in quick succession, in order">
+			<div class="strip">${
+				burst.map(x => `<img src="${src(byId.get(x.id).thumb)}" alt="" />`).join("") || `<span class="hint">Drop burst shots here, or select and press B</span>`
+			}</div>
+			<div class="meta"><b>Burst</b><span>Fast timeline</span>${burst.length ? `<small>${burst.length}</small>` : ""}</div>
+		</div>` + plan.frames
 		.map((f, i) => {
 			const shown = f.items.filter(x => byId.has(x.id))
 			return `${i === target() ? `<div class="cutline">Past the target of ${target()}: cut, merge or move these up</div>` : ""}<div class="card ${f.items.length ? "" : "blank"} ${i === next ? "next" : ""}" data-frame="${i}" draggable="true" title="${esc(f.title || `Frame ${pad(i + 1)}`)}${i === next ? " · next empty, where Enter places" : ""}">
@@ -299,10 +316,11 @@ const renderSelection = () => {
 		? `<b>${ui.selected.size} selected</b>
 			<label>Send to frame <input class="send" inputmode="numeric" placeholder="#" size="3" /></label>
 			<button data-action="next-empty">Next empty: ${pad(nextEmpty() + 1)} <kbd>↵</kbd></button>
+			<button data-action="burst" title="Add to the end of the burst timeline">Burst <kbd>B</kbd></button>
 			<button data-action="exclude">Exclude <kbd>X</kbd></button>
 			<button data-action="unplace">Unplace <kbd>⌫</kbd></button>
 			<button data-action="clear">Clear <kbd>Esc</kbd></button>`
-		: `<span class="hint">Click, ⇧-click or ⌘-click to select. Drag onto a frame, or type its number and press Enter. Double-click to view.</span>`
+		: `<span class="hint">Click, ⇧-click or ⌘-click to select. Drag onto a frame, or type its number and press Enter. B adds to the burst. Double-click to view.</span>`
 }
 
 const renderDetail = () => {
@@ -310,10 +328,17 @@ const renderDetail = () => {
 	$("#detail").hidden = i === null
 	$("#board").hidden = i !== null
 	if (i === null) return
-	const f = plan.frames[i]
+	const f = section(i)
 	const focused = document.activeElement?.id
 	$("#detail").innerHTML = `
-		<div class="bar">
+		${
+			i === BURST
+				? `<div class="bar">
+			<button data-action="back" title="Back to the board (Esc)">← Frames</button>
+			<b>Burst <small>${f.items.length} shots, shown fast in this order</small></b>
+		</div>
+		<textarea id="notes" rows="3" placeholder="Notes for later: pace, beat, which shots lead…">${esc(f.notes)}</textarea>`
+				: `<div class="bar">
 			<button data-action="back" title="Back to the board (Esc)">← Frames</button>
 			<button data-action="prev" title="Previous frame (←)" ${i === 0 ? "disabled" : ""}>‹</button>
 			<b>Frame ${pad(i + 1)} <small>of ${plan.frames.length}</small></b>
@@ -325,7 +350,8 @@ const renderDetail = () => {
 			<button data-op="delete" class="danger" title="Delete this frame; its items go back to unplaced">Delete</button>
 		</div>
 		<input id="title" placeholder="Title, e.g. Japan trip" value="${esc(f.title)}" />
-		<textarea id="notes" rows="3" placeholder="Notes for later: layout idea, mood, which moment matters, captions…">${esc(f.notes)}</textarea>
+		<textarea id="notes" rows="3" placeholder="Notes for later: layout idea, mood, which moment matters, captions…">${esc(f.notes)}</textarea>`
+		}
 		<div id="slots" data-frame="${i}">${
 			f.items
 				.map((x, n) => {
@@ -348,7 +374,7 @@ const renderDetail = () => {
 
 // The items ← and → walk: the frame the viewer came from, or the library as filtered.
 const browsing = () =>
-	plan.frames[ui.viewerFrame] ? plan.frames[ui.viewerFrame].items.map(x => x.id).filter(id => byId.has(id)) : visible().map(i => i.id)
+	section(ui.viewerFrame) ? section(ui.viewerFrame).items.map(x => x.id).filter(id => byId.has(id)) : visible().map(i => i.id)
 
 const renderViewer = () => {
 	const v = $("#viewer")
@@ -375,12 +401,12 @@ const renderViewer = () => {
 		<b>${esc(item.filename)}</b>
 		<span>${new Date(item.date).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" })}</span>
 		<span>${item.width}×${item.height}${item.duration ? ` · ${clock(item.duration)}` : ""}</span>
-		${n !== -1 ? `<span>${n + 1} / ${list.length}${ui.viewerFrame !== null ? ` in frame ${pad(ui.viewerFrame + 1)}` : ""}</span>` : ""}
-		<span class="where ${at === undefined ? "" : "on"}">${at !== undefined ? `In frame ${pad(at + 1)}` : plan.excluded.includes(item.id) ? "Excluded" : "Unplaced"}</span>
+		${n !== -1 ? `<span>${n + 1} / ${list.length}${ui.viewerFrame !== null ? ` in ${named(ui.viewerFrame)}` : ""}</span>` : ""}
+		<span class="where ${at === undefined ? "" : "on"}">${at !== undefined ? `In ${named(at)}` : plan.excluded.includes(item.id) ? "Excluded" : "Unplaced"}</span>
 		${item.kind === "live" ? `<button data-action="play-live">Play Live <kbd>L</kbd></button>` : ""}
 		<span class="grow"></span>
 		<label>Frame <input class="send" inputmode="numeric" placeholder="${pad(nextEmpty() + 1)}" size="3" /></label>
-		<span class="hint">← → browse · ↵ next empty · X exclude · Space close</span>`
+		<span class="hint">← → browse · ↵ next empty · B burst · X exclude · Space close</span>`
 }
 
 // The big view opens and closes by morphing the thumbnail into place.
@@ -458,6 +484,7 @@ document.addEventListener("click", e => {
 	} else if (t.dataset.action) {
 		const a = t.dataset.action
 		if (a === "next-empty") return place([...ui.selected], nextEmpty())
+		if (a === "burst") return place([...ui.selected], BURST)
 		if (a === "exclude") return exclude([...ui.selected])
 		if (a === "unplace") return unplace([...ui.selected])
 		if (a === "clear") ui.selected.clear()
@@ -491,7 +518,7 @@ document.addEventListener("click", e => {
 		else ui.selected = ui.selected.size === 1 && ui.selected.has(id) ? new Set() : new Set([id])
 		ui.anchor = id
 		return renderSelection()
-	} else if (t.classList.contains("card")) ui.frame = Number(t.dataset.frame)
+	} else if (t.classList.contains("card")) ui.frame = frameKey(t.dataset.frame)
 	else return
 	render()
 })
@@ -513,7 +540,7 @@ document.addEventListener("input", e => {
 	if (e.target.id === "title" || e.target.id === "notes") {
 		// Typing is one undo step per field focus, not per keystroke.
 		if (!e.target.dataset.dirty) remember(snapshot()), (e.target.dataset.dirty = "1")
-		plan.frames[ui.frame][e.target.id] = e.target.value
+		section(ui.frame)[e.target.id] = e.target.value
 		if (e.target.id === "title") $(`.card[data-frame="${ui.frame}"] .meta span`).textContent = e.target.value
 		save()
 	}
@@ -593,6 +620,7 @@ document.addEventListener("keydown", e => {
 		else if (e.key.toLowerCase() === "l") return playLive()
 		// Enter and X act and advance, as when sorting the Unplaced list one by one.
 		else if (e.key === "Enter") return e.preventDefault(), step(() => place(target, nextEmpty()))
+		else if (e.key.toLowerCase() === "b") return step(() => place(target, BURST))
 		else if (e.key.toLowerCase() === "x") return step(() => exclude(target))
 		else return
 		return render()
@@ -603,6 +631,7 @@ document.addEventListener("keydown", e => {
 	else if (e.key === "ArrowRight" && ui.frame !== null && ui.frame < plan.frames.length - 1) ui.frame++
 	else if (e.key.toLowerCase() === "x" && target.length) return exclude(target)
 	else if (e.key === "Enter" && target.length && !e.target.matches("button")) return place(target, nextEmpty())
+	else if (e.key.toLowerCase() === "b" && target.length) return place(target, BURST)
 	else if ((e.key === "Backspace" || e.key === "Delete") && target.length) return unplace(target)
 	else if (e.key === "a" && (e.metaKey || e.ctrlKey)) e.preventDefault(), (ui.selected = new Set(visible().map(i => i.id)))
 	else if (e.key === " " && ui.selected.size === 1 && !e.target.matches("button, input")) return e.preventDefault(), openViewer([...ui.selected][0])
@@ -638,7 +667,8 @@ document.addEventListener("dragstart", e => {
 
 document.addEventListener("dragend", () => ((dragFrame = null), unmark()))
 
-const zone = e => e.target.closest(dragFrame === null ? ".card, .slot, #slots, #library" : ".card")
+// The burst card takes dropped items but not frames: it is not a frame and never moves.
+const zone = e => e.target.closest(dragFrame === null ? ".card, .slot, #slots, #library" : ".card:not(.burst)")
 // A frame dragged near a card's left or right edge goes into the gap there; anywhere else lands on the card.
 const spot = (e, z) => {
 	if (dragFrame === null) return "over"
@@ -671,10 +701,10 @@ document.addEventListener("drop", e => {
 	const dropped = JSON.parse(e.dataTransfer.getData("text/plain") || "[]")
 	if (!dropped.length) return
 	if (z.id === "library") return fromSlot && unplace(dropped)
-	if (z.classList.contains("card")) return place(dropped, Number(z.dataset.frame))
+	if (z.classList.contains("card")) return place(dropped, frameKey(z.dataset.frame))
 
 	// Dropping on a slot inserts before it, counting only the items that stay in this frame.
-	const frame = plan.frames[ui.frame]
+	const frame = section(ui.frame)
 	const before = z.classList.contains("slot") ? frame.items.slice(0, Number(z.dataset.index)).filter(x => !dropped.includes(x.id)).length : undefined
 	assign(dropped, ui.frame, before)
 	ui.selected.clear()

@@ -6,7 +6,7 @@ How a year's photos and videos get from Apple Photos into the rewind's frames. T
 | --- | --- | --- | --- |
 | 0. Import | Export the album's originals from Apple Photos and build previews | `tools/organizer/import.ts` | `src/<year>/media/` |
 | 1. Count frames | Set how many frames the rewind has | Organizer UI | `frames.json` frame list |
-| 2. Organize | Put each item into a frame, in order, or exclude it | Organizer UI | `frames.json` items |
+| 2. Organize | Put each item into a frame or the burst, in order, or exclude it | Organizer UI | `frames.json` items and `burst` |
 | 3. Trim and crop | Pick the part of each video or Live Photo to use, and the crop of each photo | AI, with the user | `trim` and `crop` on frame items |
 | 4. Compose | Decide how several items share one frame | AI, with the user | `layout` on frames |
 
@@ -24,7 +24,7 @@ The importer drives the Photos app through JXA (`tools/organizer/export.js`), so
 Re-running it syncs with the album, and the organizer's **Sync with Photos** button runs the same thing:
 
 - New album items are exported and get previews. Existing exports and previews are reused, so a sync with no changes takes seconds.
-- Items removed from the album are deleted from `originals/` and `previews/`, and taken out of `frames.json` (frames and `excluded`). Their frames stay, minus those items.
+- Items removed from the album are deleted from `originals/` and `previews/`, and taken out of `frames.json` (frames, `burst` and `excluded`). Their frames stay, minus those items.
 - If the album comes back empty (usually because it was renamed), the sync stops without changing anything.
 - It ends with a summary line such as `Synced: 3 added, 1 removed, 1 taken out of frames`.
 
@@ -79,7 +79,7 @@ The left panel is the library, grouped by month. The right panel is the frame bo
 
 Counting frames:
 
-- The header shows how many frames are filled, and how far that is from the **target**: "N to fill" or "N to cut". It also shows how many items are placed, unplaced and excluded.
+- The header shows how many frames are filled, and how far that is from the **target**: "N to fill" or "N to cut". It also shows how many items are placed, in the burst, unplaced and excluded.
 - The board can hold more frames than the target, so you can sort generously and reduce later. Type any number into the frames box, or use `−` and `+`. Frames past the target sit below a dashed **cut line**.
 - Shrinking the frames box only removes empty frames from the end, so nothing placed is ever dropped. **Remove empty** deletes every frame with no items, title or notes and closes the gaps.
 - **Target** sets how many frames the final rewind needs (80 for 2026).
@@ -94,9 +94,10 @@ Organizing items:
 | Place in the next empty frame | Enter, or the **Next empty** button. It fills the first frame with no items, or adds one at the end. That card has an orange outline on the board. |
 | Move a frame | Drag its card onto another card. An empty card takes the frame. A filled card swaps with it. Nothing else moves. |
 | Insert a frame between others | Drag its card to the left or right edge of a card, where an orange bar marks the gap. The frames after the gap shift right until the next empty frame absorbs the shift. |
+| Add to the burst | B, the **Burst** button, or drag onto the Burst strip at the top of the board. Shots join the end of the burst. Click the strip to open it and drag shots to reorder. In the viewer, B adds the item and moves to the next one. |
 | Reorder inside a frame | Open the frame and drag its items. The order is kept in `frames.json`. |
 | Move to another frame | Double-click it in the frame view, type the new frame number and press Enter. Or find it in the library under All or Placed and place it again. An item lives in one frame only. |
-| Unplace | ⌫, the ✕ on an item in a frame view, or drag it back onto the library. |
+| Unplace | ⌫, the ✕ on an item in a frame or burst view, or drag it back onto the library. |
 | Exclude from the rewind | X. Excluded items leave the Unplaced list but stay recoverable under Excluded. |
 | Open a frame | Click its card. ← and → step to the neighbouring frames, and Esc goes back to the board. |
 | Preview | Double-click or Space to open (the thumbnail zooms into the big view). Space, Esc, ✕ or a click beside the picture closes it, and the item you end on becomes the selection. ← and → browse the library as filtered, or the frame's items when opened from a frame. A Live Photo plays once on open, and L replays it. Enter places the item in the next empty frame, a typed number and Enter places it in that frame, and X excludes it; each then moves to the next item. Hovering a Live Photo or video plays it in place. |
@@ -116,7 +117,7 @@ Every change saves to `src/<year>/frames.json` within half a second, and the hea
 
 ## `frames.json`
 
-`src/<year>/frames.json` is the source of truth for steps 1 to 4 and is tracked in git. The server creates it with 80 empty frames the first time it starts.
+`src/<year>/frames.json` is the source of truth for steps 1 to 4 and is tracked in git. The server creates it with 80 empty frames and an empty burst the first time it starts.
 
 ```json
 {
@@ -129,6 +130,10 @@ Every change saves to `src/<year>/frames.json` within half a second, and the hea
 			"items": [{ "id": "7F05F972-7E9D-43EB-8960-E3E122202A1A" }, { "id": "EC80DD5E-9FA9-45F9-981E-F622A1AC3CED" }]
 		}
 	],
+	"burst": {
+		"notes": "on the drop, one shot per half-beat",
+		"items": [{ "id": "C2E716A0-5B1D-4E4F-9C55-0D3B8F1E2A77" }]
+	},
 	"excluded": ["52B0C861-F2E1-4855-8393-36622B1205D6"]
 }
 ```
@@ -136,12 +141,13 @@ Every change saves to `src/<year>/frames.json` within half a second, and the hea
 - The frame number is the frame's position in `frames`, starting at 1 in the UI.
 - `target` is the number of frames the final rewind should have. `frames` may be longer while sorting. Steps 3 and 4 assume the board has been cut down to `target`.
 - `items` are in display order. Each `id` refers to a `library.json` item.
-- An id appears at most once across all frames and `excluded`.
+- `burst` is the fast timeline: a run of shots shown in quick succession, one at a time, in `items` order, apart from the 80 frames (the rapid-fire drafts in `src/<year>/drafts/` show the idea). It is not a frame and does not count toward `target`. Older plans without it get an empty one when the organizer loads them.
+- An id appears at most once across all frames, `burst` and `excluded`.
 - Items are objects, not bare ids, so steps 3 and 4 can add per-placement fields. The organizer keeps fields it does not know about.
 
 ## Step 3: Trim and Crop (AI)
 
-No script yet. An agent reads `frames.json` and `library.json`, inspects the media, proposes cuts, and writes them back after the user agrees. Suggested fields on a frame item:
+No script yet. An agent reads `frames.json` and `library.json`, inspects the media, proposes cuts, and writes them back after the user agrees. Suggested fields on a frame or burst item:
 
 ```json
 { "id": "…", "trim": { "start": 1.2, "end": 3.8 }, "crop": { "x": 0.1, "y": 0, "w": 0.8, "h": 1 } }

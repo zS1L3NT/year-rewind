@@ -21,7 +21,7 @@ if (!existsSync(join(media, "library.json"))) {
 }
 if (!existsSync(planFile)) {
 	const frames = Array.from({ length: 80 }, () => ({ title: "", notes: "", items: [] }))
-	await Bun.write(planFile, JSON.stringify({ version: 1, target: 80, frames, excluded: [] }, null, "\t") + "\n")
+	await Bun.write(planFile, JSON.stringify({ version: 1, target: 80, frames, burst: { notes: "", items: [] }, excluded: [] }, null, "\t") + "\n")
 }
 
 // mtime acts as a version so the UI never overwrites edits an agent made to frames.json on disk.
