@@ -1,6 +1,6 @@
 {
 	"album": "2026 Rewind",
-	"importedAt": "2026-12-09T09:06:31.811Z",
+	"importedAt": "2026-12-09T09:14:45.361Z",
 	"items": [
 		{
 			"id": "7F05F972-7E9D-43EB-8960-E3E122202A1A",
@@ -727,21 +727,6 @@
 			"motion": "originals/C001CB63-062F-40AE-A17E-43A7838274E3/IMG_0843.mov",
 			"proxy": "previews/C001CB63-062F-40AE-A17E-43A7838274E3/motion.mp4",
 			"duration": 0.66
-		},
-		{
-			"id": "51FE9596-C7F7-47A4-B02C-C9E436B4339D",
-			"filename": "IMG_0877.HEIC",
-			"date": "2026-05-05T10:42:17.000Z",
-			"width": 4284,
-			"height": 5712,
-			"favorite": false,
-			"kind": "live",
-			"original": "originals/51FE9596-C7F7-47A4-B02C-C9E436B4339D/IMG_0877.HEIC",
-			"thumb": "previews/51FE9596-C7F7-47A4-B02C-C9E436B4339D/thumb.jpg",
-			"view": "previews/51FE9596-C7F7-47A4-B02C-C9E436B4339D/view.jpg",
-			"motion": "originals/51FE9596-C7F7-47A4-B02C-C9E436B4339D/IMG_0877.mov",
-			"proxy": "previews/51FE9596-C7F7-47A4-B02C-C9E436B4339D/motion.mp4",
-			"duration": 2.81
 		},
 		{
 			"id": "6B671D53-E8A1-4C6D-9469-881344ED199B",
@@ -1965,18 +1950,6 @@
 			"duration": 2.12
 		},
 		{
-			"id": "87F6F0D0-C56F-41C2-9C25-ED144613238F",
-			"filename": "2A814827-B044-42F7-84F1-137006F1B4B4.jpg",
-			"date": "2026-08-23T03:20:00.000Z",
-			"width": 1170,
-			"height": 1560,
-			"favorite": false,
-			"kind": "photo",
-			"original": "originals/87F6F0D0-C56F-41C2-9C25-ED144613238F/2A814827-B044-42F7-84F1-137006F1B4B4.jpg",
-			"thumb": "previews/87F6F0D0-C56F-41C2-9C25-ED144613238F/thumb.jpg",
-			"view": "previews/87F6F0D0-C56F-41C2-9C25-ED144613238F/view.jpg"
-		},
-		{
 			"id": "5B11483F-4F78-4DDF-881E-952108DAD00A",
 			"filename": "IMG_4196.HEIC",
 			"date": "2026-08-23T03:42:37.000Z",
@@ -2479,21 +2452,6 @@
 			"motion": "originals/02EA35F0-C707-4372-849F-78042E7A83E8/IMG_4792.MOV",
 			"proxy": "previews/02EA35F0-C707-4372-849F-78042E7A83E8/motion.mp4",
 			"duration": 17.41
-		},
-		{
-			"id": "EF805D02-717B-40C5-AD06-11DF67758AEE",
-			"filename": "IMG_4803.HEIC",
-			"date": "2026-10-27T10:19:13.000Z",
-			"width": 3024,
-			"height": 4032,
-			"favorite": true,
-			"kind": "live",
-			"original": "originals/EF805D02-717B-40C5-AD06-11DF67758AEE/IMG_4803.HEIC",
-			"thumb": "previews/EF805D02-717B-40C5-AD06-11DF67758AEE/thumb.jpg",
-			"view": "previews/EF805D02-717B-40C5-AD06-11DF67758AEE/view.jpg",
-			"motion": "originals/EF805D02-717B-40C5-AD06-11DF67758AEE/IMG_4803.mov",
-			"proxy": "previews/EF805D02-717B-40C5-AD06-11DF67758AEE/motion.mp4",
-			"duration": 1.57
 		},
 		{
 			"id": "C7B80A30-9ED7-4A19-9AFC-4A9230EC25D4",
