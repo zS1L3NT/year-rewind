@@ -49,6 +49,12 @@ const placement = () => {
 	return map
 }
 
+// An item's entry in its frame or the burst, where per-placement fields like trim and still live.
+const entry = id => {
+	const at = placement().get(id)
+	return at === undefined ? null : section(at).items.find(x => x.id === id)
+}
+
 // Removes ids from every frame, the burst and the excluded list, so each item lives in one place.
 const detach = ids => {
 	for (const f of [...plan.frames, plan.burst]) f.items = f.items.filter(x => !ids.includes(x.id))
@@ -219,6 +225,14 @@ const visible = () => {
 	})
 }
 
+// What a placement uses of its motion: the still, or a clip shorter than the whole.
+const clipBadge = (item, x) =>
+	item.kind === "live" && x.still
+		? `<b class="clip">STILL</b>`
+		: x.trim
+			? `<b class="clip">✂ ${(x.trim.end - x.trim.start).toFixed(1)}s</b>`
+			: ""
+
 const badge = i =>
 	(i.kind === "live" ? `<b class="badge">LIVE</b>` : i.kind === "video" ? `<b class="badge">▶ ${clock(i.duration)}</b>` : "") +
 	(i.favorite ? `<b class="fav">♥</b>` : "")
@@ -358,7 +372,7 @@ const renderDetail = () => {
 					const item = byId.get(x.id)
 					return item
 						? `<div class="slot" data-id="${x.id}" data-index="${n}" draggable="true">
-							<img src="${src(item.thumb)}" alt="" />${badge(item)}<b class="chip">${n + 1}</b>
+							<img src="${src(item.thumb)}" alt="" />${badge(item)}<b class="chip">${n + 1}</b>${clipBadge(item, x)}
 							<button data-unplace="${x.id}" title="Back to unplaced">✕</button>
 						</div>`
 						: `<div class="slot missing" data-index="${n}">Missing from library<br /><small>${x.id}</small></div>`
@@ -388,11 +402,12 @@ const renderViewer = () => {
 			<button class="close" data-action="close-viewer" title="Close (Space or Esc)">✕</button>
 			<div class="stage">${
 				item.kind === "video"
-					? `<img src="${src(item.view)}" alt="" /><video src="${src(item.proxy)}" controls autoplay playsinline></video>`
+					? `<img src="${src(item.view)}" alt="" /><video src="${src(item.proxy)}" autoplay playsinline></video>`
 					: `<img src="${src(item.view)}" alt="" />${item.kind === "live" ? `<video class="live" src="${src(item.proxy)}" muted playsinline></video>` : ""}`
 			}</div>
+			${item.proxy ? trimPanel(item) : ""}
 			<div class="caption"></div>`
-		if (item.kind === "live") playLive()
+		if (item.proxy) openClip(item)
 	}
 	const at = placement().get(item.id)
 	const list = browsing()
@@ -403,10 +418,192 @@ const renderViewer = () => {
 		<span>${item.width}×${item.height}${item.duration ? ` · ${clock(item.duration)}` : ""}</span>
 		${n !== -1 ? `<span>${n + 1} / ${list.length}${ui.viewerFrame !== null ? ` in ${named(ui.viewerFrame)}` : ""}</span>` : ""}
 		<span class="where ${at === undefined ? "" : "on"}">${at !== undefined ? `In ${named(at)}` : plan.excluded.includes(item.id) ? "Excluded" : "Unplaced"}</span>
-		${item.kind === "live" ? `<button data-action="play-live">Play Live <kbd>L</kbd></button>` : ""}
 		<span class="grow"></span>
 		<label>Frame <input class="send" inputmode="numeric" placeholder="${pad(nextEmpty() + 1)}" size="3" /></label>
-		<span class="hint">← → browse · ↵ next empty · B burst · X exclude · Space close</span>`
+		<span class="hint">← → browse · ↵ next empty · B burst · X exclude · I O K clip · Space close</span>`
+	renderTrim()
+}
+
+// Clip editor: the strip under the big view picks the part of a video or Live Photo's motion to use,
+// and for a Live Photo whether to use the motion at all. Edits land on the item's entry in its frame
+// or the burst, as trim { start, end } in seconds of the motion and still: true.
+
+const MIN_CLIP = 0.2
+let clip = null
+const seconds = t => `${t.toFixed(1)}s`
+
+const trimPanel = item => `
+	<div class="trim">
+		${
+			item.kind === "live"
+				? `<div class="segmented modes">
+			<button data-mode="live" title="Use the motion (S)">Live</button><button data-mode="still" title="Use the still photo (S)">Still</button>
+		</div>`
+				: ""
+		}
+		<button class="play" data-action="toggle-play" title="Play or pause (K)">▶</button>
+		<div class="track">
+			<canvas></canvas>
+			<div class="shade left"></div><div class="shade right"></div>
+			<div class="range"><i class="handle in" title="Drag to set the start (I)"></i><i class="handle out" title="Drag to set the end (O)"></i></div>
+			<div class="playhead"></div>
+		</div>
+		<span class="times"></span>
+		<button data-action="reset-trim" title="Use the whole clip">Reset</button>
+		<span class="note"></span>
+	</div>`
+
+const stageVideo = () => $("#viewer .stage video")
+
+const openClip = item => {
+	const c = (clip = { id: item.id, duration: item.duration, start: 0, end: item.duration, drag: null, moving: undefined })
+	const track = $("#viewer .track")
+	track.addEventListener("pointerdown", e => grab(e, c, track))
+	if (item.kind === "video") stageVideo().loop = true
+	filmstrip(c, track.querySelector("canvas"), src(item.proxy))
+	const tick = () => {
+		if (clip !== c || !stageVideo()) return
+		const v = stageVideo()
+		// Playback loops inside the clip, so what you see is what the rewind gets.
+		if (c.moving && !c.drag && !v.paused && (v.currentTime >= c.end - 0.03 || v.currentTime < c.start - 0.25)) v.currentTime = c.start
+		track.style.setProperty("--p", v.currentTime / c.duration)
+		$("#viewer .play").textContent = v.paused ? "▶" : "❚❚"
+		requestAnimationFrame(tick)
+	}
+	requestAnimationFrame(tick)
+}
+
+// Draws frames from the proxy across the track, so the handles have something to aim at.
+const filmstrip = async (c, canvas, url) => {
+	const v = Object.assign(document.createElement("video"), { src: url, muted: true, preload: "auto", playsInline: true })
+	await new Promise(r => v.addEventListener("loadeddata", r, { once: true }))
+	const dpr = devicePixelRatio || 1
+	canvas.width = canvas.clientWidth * dpr
+	canvas.height = canvas.clientHeight * dpr
+	const ctx = canvas.getContext("2d")
+	const n = Math.max(1, Math.round(canvas.width / ((canvas.height * v.videoWidth) / v.videoHeight)))
+	const w = canvas.width / n
+	for (let i = 0; i < n && clip === c; i++) {
+		v.currentTime = ((i + 0.5) / n) * v.duration
+		await new Promise(r => v.addEventListener("seeked", r, { once: true }))
+		const scale = Math.max(w / v.videoWidth, canvas.height / v.videoHeight)
+		const [dw, dh] = [v.videoWidth * scale, v.videoHeight * scale]
+		ctx.save()
+		ctx.beginPath()
+		ctx.rect(i * w, 0, w, canvas.height)
+		ctx.clip()
+		ctx.drawImage(v, i * w + (w - dw) / 2, (canvas.height - dh) / 2, dw, dh)
+		ctx.restore()
+	}
+	v.removeAttribute("src")
+	v.load()
+}
+
+// Dragging a handle sets that end and scrubs to it; pressing anywhere else on the track scrubs.
+const grab = (e, c, track) => {
+	const v = stageVideo()
+	if (!v || e.button !== 0) return
+	e.preventDefault()
+	const r = track.getBoundingClientRect()
+	const at = x => Math.min(c.duration, Math.max(0, ((x - r.left) / r.width) * c.duration))
+	const handle = e.target.closest(".handle")
+	c.drag = handle ? (handle.classList.contains("in") ? "in" : "out") : "seek"
+	const wasPlaying = !v.paused
+	if (handle) v.pause()
+	const move = ev => {
+		const t = at(ev.clientX)
+		if (c.drag === "in") v.currentTime = c.start = Math.min(t, c.end - MIN_CLIP)
+		else if (c.drag === "out") v.currentTime = c.end = Math.max(t, c.start + MIN_CLIP)
+		else v.currentTime = Math.min(Math.max(t, c.start), c.end)
+		renderTrim()
+	}
+	const up = () => {
+		track.removeEventListener("pointermove", move)
+		const drag = c.drag
+		c.drag = null
+		if (drag === "seek") return
+		setTrim(c.start, c.end)
+		v.currentTime = c.start
+		if (wasPlaying || c.moving) v.play().catch(() => {})
+	}
+	track.setPointerCapture(e.pointerId)
+	track.addEventListener("pointermove", move)
+	track.addEventListener("pointerup", up, { once: true })
+	track.addEventListener("pointercancel", up, { once: true })
+	move(e)
+}
+
+// Edits the viewed item's entry; an unplaced item has none, since trim belongs to a placement.
+const editEntry = fn => {
+	if (!entry(ui.viewer)) return toast("Place it in a frame or the burst first, then clip it.")
+	mutate(() => fn(entry(ui.viewer)))
+}
+const setTrim = (start, end) =>
+	editEntry(x => {
+		const [a, b] = [Math.round(start * 100) / 100, Math.round(end * 100) / 100]
+		if (a <= 0.05 && b >= clip.duration - 0.05) delete x.trim
+		else x.trim = { start: a, end: b }
+	})
+const setStill = still => editEntry(x => (still ? (x.still = true) : delete x.still))
+
+const renderTrim = () => {
+	const panel = $("#viewer .trim")
+	if (!panel || clip?.id !== ui.viewer) return
+	const item = byId.get(clip.id)
+	const x = entry(clip.id)
+	// A video always uses its motion. A Live Photo does unless it is set to still, or not placed yet,
+	// so triage still shows the photo first.
+	const moving = item.kind === "video" || Boolean(x && !x.still)
+	if (!clip.drag) {
+		clip.start = x?.trim?.start ?? 0
+		clip.end = x?.trim?.end ?? clip.duration
+	}
+	panel.classList.toggle("locked", !x)
+	panel.classList.toggle("still", !moving)
+	panel.querySelectorAll("[data-mode]").forEach(b => {
+		b.classList.toggle("on", (b.dataset.mode === "still") === !moving)
+		b.disabled = !x
+	})
+	const track = panel.querySelector(".track")
+	track.style.setProperty("--a", clip.start / clip.duration)
+	track.style.setProperty("--b", clip.end / clip.duration)
+	panel.querySelector(".times").textContent = x
+		? `${seconds(clip.start)} – ${seconds(clip.end)} · ${seconds(clip.end - clip.start)} of ${seconds(clip.duration)}`
+		: seconds(clip.duration)
+	panel.querySelector(".note").textContent = !x
+		? `Place it in a frame or the burst to ${item.kind === "live" ? "choose still or live and " : ""}clip it`
+		: moving
+			? ""
+			: "Using the still photo"
+	const v = stageVideo()
+	if (item.kind === "live" && moving !== clip.moving) {
+		v.onended = null
+		v.loop = moving
+		if (moving) v.classList.add("on"), (v.currentTime = clip.start), v.play().catch(() => {})
+		else if (clip.moving) v.pause(), v.classList.remove("on")
+		// Unplaced, it behaves like before: the photo, with the motion played once on open.
+		else if (!x) playLive()
+	}
+	clip.moving = moving
+}
+
+const togglePlay = () => {
+	const v = stageVideo()
+	if (!v) return
+	if (!v.paused) return v.pause()
+	if (byId.get(ui.viewer).kind === "live" && !clip?.moving) return playLive()
+	if (v.currentTime >= clip.end - 0.05) v.currentTime = clip.start
+	v.play().catch(() => {})
+}
+// I and O set the start or end at the playhead.
+const markClip = side => {
+	const v = stageVideo()
+	if (!v || !clip) return
+	if (!entry(ui.viewer)) return toast("Place it in a frame or the burst first, then clip it.")
+	if (!clip.moving) return toast("It uses the still photo. Press S to use the Live motion and clip it.")
+	const t = v.currentTime
+	if (side === "in" ? t > clip.end - MIN_CLIP : t < clip.start + MIN_CLIP) return toast("The clip must keep at least 0.2s.")
+	side === "in" ? setTrim(t, clip.end) : setTrim(clip.start, t)
 }
 
 // The big view opens and closes by morphing the thumbnail into place.
@@ -478,6 +675,7 @@ document.addEventListener("click", e => {
 	if (t.dataset.filter) (ui.filter = t.dataset.filter), ui.selected.clear()
 	else if (t.dataset.kind) ui.kind = t.dataset.kind
 	else if (t.dataset.unplace) return unplace([t.dataset.unplace])
+	else if (t.dataset.mode) return setStill(t.dataset.mode === "still")
 	else if (t.dataset.op) {
 		if (t.dataset.op === "delete" && plan.frames[ui.frame].items.length && !confirm("Delete this frame? Its items go back to unplaced.")) return
 		return frameOp(t.dataset.op, ui.frame)
@@ -504,6 +702,8 @@ document.addEventListener("click", e => {
 			return mutate(() => (plan.frames = plan.frames.filter(f => !blank(f))))
 		}
 		if (a === "play-live") return playLive()
+		if (a === "toggle-play") return togglePlay()
+		if (a === "reset-trim") return editEntry(x => delete x.trim)
 		if (a === "close-viewer") return closeViewer()
 		if (a === "sync") return sync()
 	} else if (t.classList.contains("tile")) {
@@ -531,7 +731,7 @@ document.addEventListener("dblclick", e => {
 // Clicking anywhere but the picture or a control closes the viewer. Videos fill the whole stage, so the
 // still's box (same aspect ratio) tells the picture apart from the letterbox around it.
 $("#viewer").addEventListener("click", e => {
-	if (e.target.closest("button, label")) return
+	if (e.target.closest("button, label, .trim")) return
 	const r = $("#viewer .stage img")?.getBoundingClientRect()
 	if (!r || e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) closeViewer()
 })
@@ -569,6 +769,7 @@ $("#size").addEventListener("input", e => (resize(e.target.value), keepView()))
 const playLive = () => {
 	const v = $("#viewer video.live")
 	if (!v) return
+	if (clip?.moving) return (v.currentTime = clip.start), v.play().catch(() => {})
 	v.currentTime = 0
 	v.classList.add("on")
 	v.play().catch(() => {})
@@ -580,7 +781,14 @@ document.addEventListener("mouseover", e => {
 	const t = e.target.closest(".tile, .slot")
 	const item = t && byId.get(t.dataset.id)
 	if (!item?.proxy || t.querySelector("video")) return
+	// A placement set to the still doesn't move, and a clipped one loops just its clip.
+	const x = entry(item.id)
+	if (x?.still) return
 	const v = Object.assign(document.createElement("video"), { src: src(item.proxy), muted: true, autoplay: true, loop: true, playsInline: true })
+	if (x?.trim) {
+		v.addEventListener("loadedmetadata", () => (v.currentTime = x.trim.start), { once: true })
+		v.ontimeupdate = () => (v.currentTime >= x.trim.end || v.currentTime < x.trim.start - 0.25) && (v.currentTime = x.trim.start)
+	}
 	t.prepend(v)
 	t.addEventListener("mouseleave", () => v.remove(), { once: true })
 })
@@ -618,6 +826,10 @@ document.addEventListener("keydown", e => {
 		else if (e.key === "ArrowRight" && n < list.length - 1) ui.viewer = list[n + 1]
 		else if (e.key === "ArrowLeft" && n > 0) ui.viewer = list[n - 1]
 		else if (e.key.toLowerCase() === "l") return playLive()
+		else if (e.key.toLowerCase() === "k") return togglePlay()
+		else if (e.key.toLowerCase() === "i") return markClip("in")
+		else if (e.key.toLowerCase() === "o") return markClip("out")
+		else if (e.key.toLowerCase() === "s" && byId.get(ui.viewer).kind === "live") return setStill(!entry(ui.viewer)?.still)
 		// Enter and X act and advance, as when sorting the Unplaced list one by one.
 		else if (e.key === "Enter") return e.preventDefault(), step(() => place(target, nextEmpty()))
 		else if (e.key.toLowerCase() === "b") return step(() => place(target, BURST))

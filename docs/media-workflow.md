@@ -7,10 +7,10 @@ How a year's photos and videos get from Apple Photos into the rewind's frames. T
 | 0. Import | Export the album's originals from Apple Photos and build previews | `tools/organizer/import.ts` | `src/<year>/media/` |
 | 1. Count frames | Set how many frames the rewind has | Organizer UI | `frames.json` frame list |
 | 2. Organize | Put each item into a frame or the burst, in order, or exclude it | Organizer UI | `frames.json` items and `burst` |
-| 3. Trim and crop | Pick the part of each video or Live Photo to use, and the crop of each photo | AI, with the user | `trim` and `crop` on frame items |
+| 3. Trim and crop | Pick the part of each video or Live Photo to use, whether a Live Photo uses its still or its motion, and the crop of each photo | Organizer UI (clip, still or live), AI with the user (crop) | `trim`, `still` and `crop` on frame items |
 | 4. Compose | Decide how several items share one frame | AI, with the user | `layout` on frames |
 
-Steps 0 to 2 have tooling. Steps 3 and 4 are done by an AI agent working from `frames.json`, with no dedicated scripts yet.
+Steps 0 to 2, and the clip part of step 3, have tooling. Cropping and step 4 are done by an AI agent working from `frames.json`, with no dedicated scripts yet.
 
 ## Step 0: Import From Apple Photos
 
@@ -101,6 +101,8 @@ Organizing items:
 | Exclude from the rewind | X. Excluded items leave the Unplaced list but stay recoverable under Excluded. |
 | Open a frame | Click its card. ← and → step to the neighbouring frames, and Esc goes back to the board. |
 | Preview | Double-click or Space to open (the thumbnail zooms into the big view). Space, Esc, ✕ or a click beside the picture closes it, and the item you end on becomes the selection. ← and → browse the library as filtered, or the frame's items when opened from a frame. A Live Photo plays once on open, and L replays it. Enter places the item in the next empty frame, a typed number and Enter places it in that frame, and X excludes it; each then moves to the next item. Hovering a Live Photo or video plays it in place. |
+| Clip a video or Live Photo | Open a placed item in the viewer. Drag the orange handles on the strip under it, or press I and O to set the start and end at the playhead. K plays or pauses, playback loops inside the clip, and Reset uses the whole clip. Clicking the strip outside the handles scrubs. A clipped item shows ✂ and its length in the frame view. |
+| Still or Live | For a placed Live Photo, the **Live / Still** switch in the viewer, or S. Still uses the photo and hides the clip strip; the frame view marks it STILL. Unplaced Live Photos show the photo and play their motion once, as before. |
 | Undo or redo | ⌘Z and ⇧⌘Z |
 
 Each frame has a **title** and **notes**. Use the notes for anything steps 3 and 4 should know: the moment that matters, a layout idea, a caption, which clip to favour.
@@ -145,15 +147,16 @@ Every change saves to `src/<year>/frames.json` within half a second, and the hea
 - An id appears at most once across all frames, `burst` and `excluded`.
 - Items are objects, not bare ids, so steps 3 and 4 can add per-placement fields. The organizer keeps fields it does not know about.
 
-## Step 3: Trim and Crop (AI)
+## Step 3: Trim and Crop
 
-No script yet. An agent reads `frames.json` and `library.json`, inspects the media, proposes cuts, and writes them back after the user agrees. Suggested fields on a frame or burst item:
+Clipping and the still-or-live choice are made in the organizer's viewer (see the controls above). Cropping has no UI yet: an agent reads `frames.json` and `library.json`, inspects the media, proposes crops, and writes them back after the user agrees. An agent can also propose clips the same way. The fields on a frame or burst item:
 
 ```json
 { "id": "…", "trim": { "start": 1.2, "end": 3.8 }, "crop": { "x": 0.1, "y": 0, "w": 0.8, "h": 1 } }
 ```
 
-- `trim` is in seconds of the original `motion` file, for `video` and `live` items. Leave it out to use the whole clip. For a Live Photo, `"still": true` means use the image and ignore the motion.
+- `trim` is in seconds of the original `motion` file, for `video` and `live` items. Leave it out to use the whole clip. The organizer sets it from the H.264 proxy, which keeps the original's timing, rounds to 0.01 s, keeps at least 0.2 s, and removes it when the clip is the whole file.
+- For a Live Photo, `"still": true` means use the image and ignore the motion (and any `trim`). Without it, a Live Photo uses its motion.
 - `crop` is a fraction of the original's width and height, so it does not depend on the preview size.
 - To inspect media, read the frame's `notes`, run `ffprobe` on the originals, and pull stills with `ffmpeg -ss <seconds> -i <file> -frames:v 1 <out>.jpg`.
 - Rendered cuts go to `src/<year>/assets/frames/<NN>/` with `ffmpeg`, from `original` and `motion` and never from the proxies.
