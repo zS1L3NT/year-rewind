@@ -1,42 +1,857 @@
 <!doctype html>
+<!--
+  2026 YEAR REWIND — APPLE PHOTOS + iOS 26 LIQUID GLASS (PRODUCTION FORMAT)
+  =========================================================================
+  Canvas: 1080x1920 (9:16 portrait for full-screen Instagram Reels, 60fps)
+  Audio:  "Everything Goes On" — Porter Robinson (157 BPM, 40.20s, 108 exact beat cuts)
+  Data:   Media slots & metadata live in manifest.js (window.REWIND_DATA).
+          6-band 60fps Mel audio spectrum lives in spectrum_6band.js (window.AUDIO_SPECTRUM);
+          regenerate with `uv run --with librosa --with numpy --with scipy python3 src/2026/scripts/extract_spectrum.py`.
+
+  FOUR-ACT TIMELINE MAP
+  ---------------------
+  Act 1 · Intro (0.000s -> 3.233s)
+    - Opens on the 5-column Apple Photos Library grid behind the darkened "2026 / 1,248 MEMORIES" cover.
+    - Holds briefly (0.00s -> 0.18s), then scrolls via TWO decelerating human thumb flicks (power3.out):
+      a long initial sweep (0.18s -> 1.20s) immediately followed by a shorter 0.80s scroll (1.20s -> 2.00s).
+    - At 1.76s -> 1.84s ("side"): iOS 26 Liquid Glass tab bar switches Library -> Collections.
+    - At 2.62s (Whisper vocal onset of "SAID"): intro cover fades out, "2026 Rewind" album zooms
+      full-screen (2.62s -> 3.23s), and Main Timeline chrome glides in DURING the zoom (2.74s -> 3.22s).
+
+  Act 2 · Main Chronological Timeline (3.233s -> 33.800s, 80 beats, ~0.382s/beat)
+    - 100% full-screen (inset: 0) whole-frame cuts on every beat (photos, Live Photos/videos, and full-frame collages).
+    - Top Liquid Glass capsule: 6-bar real Mel-frequency audio spectrum (spectrum_6band.js), location/date, "'26".
+    - Right Year Scrubber (#monthRail): tracks each frame's real calendar date (capturedAt -> dayOfYear / 365).
+    - Bottom Liquid Glass Filmstrip (#dockGroup): 81 thumbs (0 = intro frame, 1..80 = main beats),
+      clamped left -> dead-center -> right, animated with pure GPU transforms + clip-path (zero layout reflow).
+
+  Act 3 · Transition + Rapid-Fire Burst (33.800s -> 38.367s, 24 half-beats, ~0.191s/half-beat)
+    - Beat 80 hero photo stays visible underneath with a slow push-in while Main Timeline chrome glides
+      away over 8 rapid frames (1.53s, 33.80s -> 35.33s).
+    - 24 large Liquid Glass cards (580x760) burst across the full 1080x1920 frame.
+    - Giant "2026" linearly fades in dead-center across the entire burst (0% -> 100%, ease: "none").
+
+  Act 4 · Closing Stack Finale (38.367s -> 40.200s, 4 beats)
+    - Burst cards STAY in place as the textured backdrop (never slide them off-screen).
+    - 4 centered, alternatingly rotated, progressively LARGER Liquid Glass frames stack directly over
+      the burst behind "2026" + "@ZEC.HAR.IAH".
+
+  NON-REGRESSION INVARIANTS (DO NOT BREAK)
+  ----------------------------------------
+  1. Single-source active tab highlight: ONLY #tabSliderPill darkens the active tab. Never add a dark
+     background to .tab-item or .tab-item.active, or both tabs will appear darkened at once.
+  2. Z-index ladder (low -> high):
+     15 collectionsScreen · 24 libraryScreen · 26 lib-header · 28 heroAlbumCard · 29 ios-tab-bar ·
+     30 introCoverOverlay · 32 photoStage · 40 chromeVignette · 45..68 burstCards (cards 0..7 are 45..52,
+     below the exiting chrome at 60) · 60 timeline chrome · 72..75 closingFrames · 80 finaleYearOverlay.
+  3. Whole-frame cuts only in Act 2: no partial half-frame swaps, no corner viewfinder brackets,
+     no flickering LIVE badge, and no black letterbox mattes.
+  4. Deterministic seeking: never use tl.call() or async fetch(); read tl.time() in onUpdate and
+     load synchronous scripts that live INSIDE src/2026/ (HyperFrames blocks external symlinked .js).
+-->
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=1080, height=1440" />
+    <meta name="viewport" content="width=1080, height=1920" />
     <script src="https://cdn.jsdelivr.net/npm/gsap@3.15.0/dist/gsap.min.js"></script>
+    <script src="manifest.js"></script>
+    <script src="spectrum_6band.js"></script>
     <style>
-      /* Placeholders: replace all three with the film's own palette and display face. */
+      /* ===== TOKENS & BASE CANVAS ===== */
       :root {
-        --ground: #000;
+        --bg: #000000;
         --ink: #ffffff;
-        --font-display: sans-serif;
+        --ink-soft: rgba(255, 255, 255, 0.72);
+        --ios-blue: #0a84ff;
+        --glass-dark: linear-gradient(
+          155deg,
+          rgba(255, 255, 255, 0.14) 0%,
+          rgba(100, 108, 122, 0.12) 38%,
+          rgba(20, 22, 28, 0.28) 68%,
+          rgba(211, 219, 230, 0.13) 100%
+        );
+        --glass-rim: inset 0 1.5px 1px rgba(255, 255, 255, 0.38),
+          inset 0 -1px 1px rgba(211, 225, 255, 0.18),
+          inset 1px 0 1px rgba(255, 255, 255, 0.12),
+          0 8px 28px rgba(0, 0, 0, 0.24);
       }
+
       * {
         margin: 0;
         padding: 0;
         box-sizing: border-box;
       }
+
       html,
       body {
-        margin: 0;
         width: 1080px;
-        height: 1440px;
+        height: 1920px;
         overflow: hidden;
-        background: var(--ground);
+        background: var(--bg);
+        font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Helvetica Neue", sans-serif;
+        -webkit-font-smoothing: antialiased;
+        font-optical-sizing: auto;
       }
+
+      svg {
+        display: block;
+        flex-shrink: 0;
+      }
+
       #root {
+        position: relative;
+        width: 1080px;
+        height: 1920px;
+        overflow: hidden;
+        background: var(--bg);
+        color: var(--ink);
+      }
+
+      .liquid-glass {
+        background: var(--glass-dark);
+        backdrop-filter: blur(24px) saturate(155%);
+        -webkit-backdrop-filter: blur(24px) saturate(155%);
+        border: 1px solid rgba(255, 255, 255, 0.16);
+        box-shadow: var(--glass-rim);
+      }
+
+      /* ===== ACT 1 · INTRO: LIBRARY GRID (z: 24..26) ===== */
+      .library-screen {
+        position: absolute;
+        inset: 0;
+        background: #000000;
+        z-index: 24;
+        overflow: hidden;
+      }
+
+      .lib-grid {
+        position: absolute;
+        left: 0;
+        right: 0;
+        top: 0;
+        display: grid;
+        grid-template-columns: repeat(5, 1fr);
+        gap: 4px;
+        will-change: transform;
+      }
+
+      .lib-cell {
+        width: 100%;
+        height: 214px;
+        overflow: hidden;
+        background: #111111;
+      }
+
+      .lib-cell img {
         width: 100%;
         height: 100%;
+        object-fit: cover;
+        display: block;
+      }
+
+      .lib-header {
+        position: absolute;
+        top: 0;
+        left: 0;
+        right: 0;
+        height: 230px;
+        padding: 94px 44px 0 44px;
+        background: linear-gradient(180deg, rgba(0, 0, 0, 0.82) 0%, rgba(0, 0, 0, 0.45) 60%, transparent 100%);
+        display: flex;
+        justify-content: space-between;
+        align-items: flex-start;
+        z-index: 26;
+      }
+
+      .lib-title {
+        font-size: 68px;
+        font-weight: 700;
+        letter-spacing: -0.03em;
+        line-height: 1.02;
+      }
+
+      .lib-sub {
+        font-size: 24px;
+        font-weight: 600;
+        color: rgba(255, 255, 255, 0.72);
+        margin-top: 6px;
+      }
+
+      /* ===== ACT 1 · INTRO: COLLECTIONS SCREEN (z: 15) ===== */
+      .collections-screen {
+        position: absolute;
+        inset: 0;
+        background: #000000;
+        z-index: 15;
+      }
+
+      .col-header {
+        position: absolute;
+        top: 94px;
+        left: 44px;
+        right: 44px;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+      }
+
+      .col-title {
+        font-size: 68px;
+        font-weight: 700;
+        letter-spacing: -0.03em;
+        line-height: 1.02;
+      }
+
+      .col-sub {
+        font-size: 24px;
+        font-weight: 600;
+        color: rgba(255, 255, 255, 0.56);
+        margin-top: 6px;
+        display: flex;
+        align-items: center;
+        gap: 6px;
+      }
+
+      .col-actions {
+        display: flex;
+        align-items: center;
+        gap: 18px;
+      }
+
+      .col-more-btn {
+        width: 78px;
+        height: 78px;
+        border-radius: 50%;
         display: flex;
         align-items: center;
         justify-content: center;
-        font-family: var(--font-display);
       }
-      #title {
-        color: var(--ink);
-        font-size: 72px;
+
+      .col-avatar {
+        width: 78px;
+        height: 78px;
+        border-radius: 50%;
+        overflow: hidden;
+        border: 1.5px solid rgba(255, 255, 255, 0.28);
+      }
+
+      .col-avatar img {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        display: block;
+      }
+
+      .sec-hdr {
+        position: absolute;
+        left: 44px;
+        right: 44px;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+      }
+
+      .sec-title {
+        font-size: 40px;
+        font-weight: 700;
+        letter-spacing: -0.02em;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+      }
+
+      .sec-chev {
+        width: 22px;
+        height: 32px;
+        color: #77777c;
+      }
+
+      .sub-chev {
+        width: 12px;
+        height: 20px;
+        color: #77777c;
+      }
+
+      .sec-collapse {
+        width: 48px;
+        height: 48px;
+        border-radius: 50%;
+        background: #1c1c1e;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+      }
+
+      .album-second {
+        position: absolute;
+        left: 726px;
+        top: 336px;
+        width: 460px;
+        height: 620px;
+        border-radius: 32px;
+        overflow: hidden;
+        background: #14151a;
+      }
+
+      .album-second img {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        display: block;
+      }
+
+      .card-scrim {
+        position: absolute;
+        inset: 0;
+        background: linear-gradient(
+          180deg,
+          transparent 35%,
+          rgba(0, 0, 0, 0.04) 50%,
+          rgba(0, 0, 0, 0.18) 68%,
+          rgba(0, 0, 0, 0.44) 86%,
+          rgba(0, 0, 0, 0.66) 100%
+        );
+      }
+
+      .card-label {
+        position: absolute;
+        left: 30px;
+        right: 26px;
+        bottom: 28px;
+        font-size: 30px;
+        font-weight: 700;
+        letter-spacing: -0.02em;
+        line-height: 1.15;
+      }
+
+      .mini-row {
+        position: absolute;
+        left: 44px;
+        right: 44px;
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 18px;
+      }
+
+      .mini-card {
+        position: relative;
+        height: 318px;
+        border-radius: 24px;
+        overflow: hidden;
+        background: #14151a;
+      }
+
+      .mini-card img {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        display: block;
+      }
+
+      .mini-label {
+        position: absolute;
+        left: 22px;
+        right: 18px;
+        bottom: 20px;
+        font-size: 27px;
+        font-weight: 500;
+        letter-spacing: -0.015em;
+        line-height: 1.18;
+      }
+
+      /* Recent Days labels sit at top-left so they clear the floating bottom Liquid Glass tab bar. */
+      .recent-row .mini-label {
+        top: 22px;
+        bottom: auto;
+        text-shadow: 0 1px 10px rgba(0, 0, 0, 0.6);
+      }
+
+      .recent-row .card-scrim {
+        background: linear-gradient(180deg, rgba(0, 0, 0, 0.48), transparent 42%, rgba(0, 0, 0, 0.18));
+      }
+
+      /* ===== ACT 1 · INTRO: HERO ALBUM CARD, FLOATING TAB BAR & COVER OVERLAY (z: 28..30) ===== */
+      .hero-album-card {
+        position: absolute;
+        left: 44px;
+        top: 336px;
+        width: 654px;
+        height: 620px;
+        border-radius: 32px;
+        overflow: hidden;
+        background: #0d0e12;
+        box-shadow: 0 24px 70px rgba(0, 0, 0, 0.65);
+        z-index: 28;
+        transform-origin: center center;
+      }
+
+      .hero-album-video {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        display: block;
+      }
+
+      .hero-album-label {
+        position: absolute;
+        left: 34px;
+        bottom: 30px;
+        font-size: 36px;
+        font-weight: 700;
+        letter-spacing: -0.02em;
+      }
+
+      /*
+        Floating iOS 26 tab bar sits directly under #root at z: 29 so it persists cleanly across the
+        Library -> Collections switch without reparenting.
+        INVARIANT: ONLY .tab-slider-pill renders the darkened active background; .tab-item stays transparent.
+      */
+      .ios-tab-bar {
+        position: absolute;
+        left: 44px;
+        right: 44px;
+        bottom: 58px;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        z-index: 29;
+      }
+
+      .tab-capsule {
+        position: relative;
+        height: 132px;
+        border-radius: 999px;
+        padding: 7px;
+        display: flex;
+        align-items: center;
+        gap: 6px;
+      }
+
+      .tab-slider-pill {
+        position: absolute;
+        left: 7px;
+        top: 8px;
+        width: 188px;
+        height: 116px;
+        border-radius: 999px;
+        background: linear-gradient(150deg, rgba(0, 0, 0, 0.68), rgba(0, 0, 0, 0.3));
+        box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.08);
+        z-index: 1;
+      }
+
+      .tab-item {
+        position: relative;
+        z-index: 2;
+        height: 116px;
+        width: 188px;
+        padding: 0 20px;
+        border-radius: 999px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 6px;
+        font-size: 22px;
+        font-weight: 500;
+        color: rgba(255, 255, 255, 0.86);
+      }
+
+      .search-fab {
+        width: 132px;
+        height: 132px;
+        border-radius: 50%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+      }
+
+      /* Anchored over the entire Apple Photos intro so "2026" stays legible until opening the album on "SAID". */
+      .intro-cover-overlay {
+        position: absolute;
+        inset: 0;
+        background: radial-gradient(circle at 50% 48%, rgba(0, 0, 0, 0.4) 0%, rgba(0, 0, 0, 0.68) 100%);
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        z-index: 30;
+        pointer-events: none;
+      }
+
+      .intro-cover-num {
+        font-size: 176px;
+        font-weight: 800;
+        letter-spacing: -0.045em;
+        line-height: 0.92;
+        color: #ffffff;
+        text-shadow: 0 16px 52px rgba(0, 0, 0, 0.78);
+      }
+
+      .intro-cover-sub {
+        font-size: 27px;
+        font-weight: 600;
+        letter-spacing: 0.16em;
+        color: rgba(255, 255, 255, 0.88);
+        margin-top: 12px;
+        text-shadow: 0 6px 24px rgba(0, 0, 0, 0.78);
+      }
+
+      /* ===== ACT 2 · MAIN TIMELINE: FULL-SCREEN STAGE & FLOATING CHROME (z: 32, 40, 60) ===== */
+      .photo-stage {
+        position: absolute;
+        inset: 0;
+        overflow: hidden;
+        background: #000000;
+        z-index: 32;
+        opacity: 0;
+      }
+
+      .beat-frame {
+        position: absolute;
+        inset: 0;
+        opacity: 0;
+      }
+
+      .beat-frame img,
+      .beat-frame video {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        display: block;
+      }
+
+      .collage-3h {
+        width: 100%;
+        height: 100%;
+        display: grid;
+        grid-template-rows: 1fr 1fr 1fr;
+        gap: 6px;
+        background: #000000;
+      }
+
+      .collage-2v {
+        width: 100%;
+        height: 100%;
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 6px;
+        background: #000000;
+      }
+
+      .collage-cell {
+        width: 100%;
+        height: 100%;
+        overflow: hidden;
+      }
+
+      .chrome-vignette {
+        position: absolute;
+        inset: 0;
+        background: linear-gradient(
+          180deg,
+          rgba(0, 0, 0, 0.36) 0%,
+          rgba(0, 0, 0, 0) 16%,
+          rgba(0, 0, 0, 0) 78%,
+          rgba(0, 0, 0, 0.5) 100%
+        );
+        z-index: 40;
+        pointer-events: none;
+        opacity: 0;
+      }
+
+      .top-pill {
+        position: absolute;
+        top: 58px;
+        left: 50%;
+        margin-left: -230px;
+        width: 460px;
+        height: 88px;
+        border-radius: 999px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 0 30px;
+        z-index: 60;
+        opacity: 0;
+      }
+
+      .wave {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        height: 28px;
+        width: 42px;
+      }
+
+      .wbar {
+        width: 3.5px;
+        height: 28px;
+        border-radius: 999px;
+        background: rgba(255, 255, 255, 0.96);
+        transform-origin: center;
+        will-change: transform, opacity;
+      }
+
+      .meta-col {
+        text-align: center;
+        flex: 1;
+      }
+
+      .meta-loc {
+        font-size: 23px;
+        font-weight: 600;
+        line-height: 1.15;
+        letter-spacing: -0.01em;
+      }
+
+      .meta-date {
+        font-size: 17px;
+        font-weight: 500;
+        color: var(--ink-soft);
+        margin-top: 2px;
+      }
+
+      .yr-tag {
+        font-size: 21px;
         font-weight: 600;
         letter-spacing: -0.03em;
+        opacity: 0.88;
+        width: 42px;
+        text-align: right;
+      }
+
+      /* Right Year Scrubber: slim JAN -> DEC pill tracking photo capture date across the year. */
+      .month-rail {
+        position: absolute;
+        right: 36px;
+        top: 50%;
+        margin-top: -146px;
+        width: 48px;
+        height: 292px;
+        border-radius: 999px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: space-between;
+        padding: 18px 0;
+        z-index: 60;
+        opacity: 0;
+      }
+
+      .rail-lbl {
+        font-size: 13px;
+        font-weight: 700;
+        letter-spacing: 0.08em;
+        color: rgba(255, 255, 255, 0.9);
+        text-shadow: 0 1px 4px rgba(0, 0, 0, 0.55);
+      }
+
+      .rail-track {
+        position: relative;
+        width: 6px;
+        height: 196px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: space-between;
+      }
+
+      .rail-dot {
+        width: 3px;
+        height: 3px;
+        border-radius: 50%;
+        background: rgba(255, 255, 255, 0.34);
+      }
+
+      .rail-thumb {
+        position: absolute;
+        top: 0;
+        left: 0;
+        width: 6px;
+        height: 30px;
+        border-radius: 999px;
+        background: #ffffff;
+        box-shadow: 0 1px 4px rgba(0, 0, 0, 0.2);
+      }
+
+      /*
+        Bottom Scrolling Filmstrip Dock: clamped left -> centered -> clamped right across all 81 thumbs.
+        Each thumb is positioned via GPU translate3d + clip-path (never margin/width tweens) so
+        60fps motion stays sub-pixel smooth and passes HyperFrames StaticGuard with zero errors.
+      */
+      .dock-group {
+        position: absolute;
+        left: 44px;
+        right: 44px;
+        bottom: 62px;
+        height: 122px;
+        z-index: 60;
+        opacity: 0;
+      }
+
+      .dock-shell {
+        position: absolute;
+        inset: 0;
+        border-radius: 34px;
+        pointer-events: none;
+      }
+
+      .dock-viewport {
+        position: absolute;
+        inset: 0;
+        border-radius: 34px;
+        overflow: hidden;
+        -webkit-mask-image: linear-gradient(90deg, transparent 0%, black 8%, black 90%, transparent 100%);
+        mask-image: linear-gradient(90deg, transparent 0%, black 8%, black 90%, transparent 100%);
+      }
+
+      .filmstrip-track {
+        position: absolute;
+        left: 0;
+        top: 0;
+        height: 122px;
+        will-change: transform;
+      }
+
+      .strip-thumb {
+        position: absolute;
+        left: 0;
+        top: 18px;
+        width: 80px;
+        height: 86px;
+        border-radius: 10px;
+        overflow: hidden;
+        will-change: transform, opacity, clip-path;
+      }
+
+      .strip-thumb img {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        display: block;
+      }
+
+      .strip-ring {
+        position: absolute;
+        inset: 0;
+        border-radius: 10px;
+        border: 2px solid rgba(255, 255, 255, 0.94);
+        pointer-events: none;
+        opacity: 0;
+      }
+
+      /* ===== ACT 3 & 4 · RAPID BURST (z: 45..68), CLOSING STACK (z: 72..75) & FINALE TYPE (z: 80) ===== */
+      .burst-layer {
+        position: absolute;
+        inset: 0;
+        z-index: 45;
+        pointer-events: none;
+      }
+
+      .big-card {
+        position: absolute;
+        width: 580px;
+        height: 760px;
+        border-radius: 34px;
+        padding: 9px;
+        background: linear-gradient(
+          135deg,
+          rgba(255, 255, 255, 0.34),
+          rgba(255, 255, 255, 0.14) 55%,
+          rgba(255, 255, 255, 0.24)
+        );
+        border: 1px solid rgba(255, 255, 255, 0.42);
+        box-shadow: 0 28px 64px rgba(0, 0, 0, 0.54), inset 0 1.5px 0 rgba(255, 255, 255, 0.56);
+        opacity: 0;
+      }
+
+      .big-card img {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        border-radius: 25px;
+        display: block;
+      }
+
+      /*
+        Closing stack frames share exact canvas-centered geometry (center at x=540, y=960) and
+        scale up progressively across the final 4 beats (see CLOSING_FRAMES in script) while
+        alternating rotation so each print lands cleanly centered and larger than the last.
+      */
+      .closing-frame {
+        position: absolute;
+        left: 60px;
+        top: 336px;
+        width: 960px;
+        height: 1248px;
+        border-radius: 46px;
+        padding: 13px;
+        background: linear-gradient(
+          135deg,
+          rgba(255, 255, 255, 0.42),
+          rgba(255, 255, 255, 0.16) 52%,
+          rgba(255, 255, 255, 0.28)
+        );
+        border: 1.5px solid rgba(255, 255, 255, 0.54);
+        box-shadow: 0 38px 98px rgba(0, 0, 0, 0.68), inset 0 2px 0 rgba(255, 255, 255, 0.66);
+        transform-origin: center center;
+        will-change: transform, opacity;
+        opacity: 0;
+      }
+
+      .closing-frame-inner {
+        position: relative;
+        width: 100%;
+        height: 100%;
+        border-radius: 34px;
+        overflow: hidden;
+      }
+
+      .closing-frame img {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        display: block;
+      }
+
+      .closing-scrim {
+        position: absolute;
+        inset: 0;
+        background: linear-gradient(180deg, rgba(0, 0, 0, 0.08) 0%, rgba(0, 0, 0, 0.34) 100%);
+      }
+
+      .finale-year-overlay {
+        position: absolute;
+        inset: 0;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        z-index: 80;
+        pointer-events: none;
+      }
+
+      .finale-year-big {
+        font-size: 260px;
+        font-weight: 800;
+        letter-spacing: -0.045em;
+        line-height: 0.92;
+        color: #ffffff;
+        text-shadow: 0 14px 44px rgba(0, 0, 0, 0.68);
+        opacity: 0;
+      }
+
+      .finale-handle-pill {
+        margin-top: 24px;
+        padding: 14px 32px;
+        border-radius: 999px;
+        font-size: 22px;
+        font-weight: 600;
+        letter-spacing: 0.14em;
+        color: #ffffff;
+        opacity: 0;
       }
     </style>
   </head>
@@ -45,16 +860,568 @@
       id="root"
       data-composition-id="main"
       data-start="0"
-      data-duration="10"
+      data-duration="40.2"
       data-width="1080"
-      data-height="1440"
+      data-height="1920"
       data-fps="60"
     >
-      <h1 id="title" class="clip" data-start="0" data-duration="10" data-track-index="0">2026 Rewind</h1>
+      <audio id="bgm" class="clip" src="assets/audio.mp3" data-start="0" data-duration="40.2"></audio>
+
+      <!-- ACT 1A · Apple Photos Library Grid (0.00s -> 1.84s) -->
+      <div id="libraryScreen" class="library-screen">
+        <div id="libGrid" class="lib-grid"></div>
+        <div class="lib-header">
+          <div>
+            <div class="lib-title">Library</div>
+            <div id="libSub" class="lib-sub"></div>
+          </div>
+          <div class="col-actions">
+            <div class="col-more-btn liquid-glass">
+              <svg width="40" height="40" viewBox="0 0 24 24" fill="white">
+                <circle cx="5.5" cy="12" r="1.7" />
+                <circle cx="12" cy="12" r="1.7" />
+                <circle cx="18.5" cy="12" r="1.7" />
+              </svg>
+            </div>
+            <div class="col-avatar"><img id="libAvatar" alt="" /></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ACT 1B · Apple Photos Collections Screen (1.84s -> 2.62s) -->
+      <div id="collectionsScreen" class="collections-screen">
+        <div class="col-header">
+          <div>
+            <div class="col-title">Collections</div>
+            <div class="col-sub">
+              <span id="colHandle"></span>
+              <svg class="sub-chev" viewBox="0 0 12 20" fill="none">
+                <path d="m3 4 6 6-6 6" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" />
+              </svg>
+            </div>
+          </div>
+          <div class="col-actions">
+            <div class="col-more-btn liquid-glass">
+              <svg width="40" height="40" viewBox="0 0 24 24" fill="white">
+                <circle cx="5.5" cy="12" r="1.7" />
+                <circle cx="12" cy="12" r="1.7" />
+                <circle cx="18.5" cy="12" r="1.7" />
+              </svg>
+            </div>
+            <div class="col-avatar"><img id="colAvatar" alt="" /></div>
+          </div>
+        </div>
+
+        <div class="sec-hdr" style="top: 256px;">
+          <div class="sec-title">
+            <span>Albums</span>
+            <svg class="sec-chev" viewBox="0 0 22 32" fill="none">
+              <path d="m6 5 11 11L6 27" stroke="currentColor" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" />
+            </svg>
+          </div>
+          <div class="sec-collapse">
+            <svg width="28" height="28" viewBox="0 0 24 24" fill="none">
+              <path d="M6 9L12 15L18 9" stroke="#0a84ff" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" />
+            </svg>
+          </div>
+        </div>
+
+        <div class="album-second">
+          <img id="secondAlbumImg" alt="" />
+          <div class="card-scrim"></div>
+          <div id="secondAlbumTitle" class="card-label"></div>
+        </div>
+
+        <div class="sec-hdr" style="top: 1022px;">
+          <div class="sec-title">
+            <span>Highlights</span>
+            <svg class="sec-chev" viewBox="0 0 22 32" fill="none">
+              <path d="m6 5 11 11L6 27" stroke="currentColor" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" />
+            </svg>
+          </div>
+          <div class="sec-collapse">
+            <svg width="28" height="28" viewBox="0 0 24 24" fill="none">
+              <path d="M6 9L12 15L18 9" stroke="#0a84ff" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" />
+            </svg>
+          </div>
+        </div>
+
+        <div id="highlightsRow" class="mini-row" style="top: 1098px;"></div>
+
+        <div class="sec-hdr" style="top: 1430px;">
+          <div class="sec-title">
+            <span>Recent Days</span>
+            <svg class="sec-chev" viewBox="0 0 22 32" fill="none">
+              <path d="m6 5 11 11L6 27" stroke="currentColor" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" />
+            </svg>
+          </div>
+          <div class="sec-collapse">
+            <svg width="28" height="28" viewBox="0 0 24 24" fill="none">
+              <path d="M6 9L12 15L18 9" stroke="#0a84ff" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" />
+            </svg>
+          </div>
+        </div>
+
+        <div id="recentDaysRow" class="mini-row recent-row" style="top: 1506px;"></div>
+      </div>
+
+      <!-- Hero "2026 Rewind" Album Card (zooms seamlessly into full-screen on "SAID" at 2.62s) -->
+      <div id="heroAlbumCard" class="hero-album-card">
+        <video
+          id="introVideo"
+          class="hero-album-video clip"
+          src="assets/placeholders/intro.mp4"
+          muted
+          data-start="0"
+          data-duration="3.23"
+          data-track-index="1"
+        ></video>
+        <div id="heroAlbumScrim" class="card-scrim"></div>
+        <div id="heroAlbumLabel" class="hero-album-label"></div>
+      </div>
+
+      <!-- Persistent iOS 26 Floating Liquid Glass Bottom Tab Bar (z: 29) -->
+      <div id="iosTabBar" class="ios-tab-bar">
+        <div id="tabCapsule" class="tab-capsule liquid-glass">
+          <div id="tabSliderPill" class="tab-slider-pill"></div>
+          <div id="tabLibrary" class="tab-item">
+            <svg width="52" height="48" viewBox="0 0 32 30" fill="none">
+              <path d="M5 2h18a3 3 0 0 1 3 3v1H11a5 5 0 0 0-5 5v13H5a3 3 0 0 1-3-3V5a3 3 0 0 1 3-3Z" fill="currentColor" />
+              <rect x="8.5" y="8.5" width="22" height="19.5" rx="3" stroke="currentColor" stroke-width="2.2" />
+              <circle cx="15" cy="14.5" r="2.1" fill="currentColor" />
+              <path d="m10 24 5.1-5.2a1.4 1.4 0 0 1 2 0l2.2 2.2 4.1-5a1.4 1.4 0 0 1 2.2 0l3.4 4.3V25a1.5 1.5 0 0 1-1.5 1.5H12a2 2 0 0 1-2-2.5Z" fill="currentColor" />
+            </svg>
+            <span>Library</span>
+          </div>
+          <div id="tabCollections" class="tab-item">
+            <svg width="48" height="48" viewBox="0 0 30 30" fill="currentColor">
+              <rect x="7" y="1.5" width="16" height="1.7" rx="0.85" />
+              <rect x="4.5" y="5" width="21" height="2" rx="1" />
+              <rect x="2" y="9" width="26" height="19.5" rx="3.3" />
+            </svg>
+            <span>Collections</span>
+          </div>
+        </div>
+
+        <div class="search-fab liquid-glass">
+          <svg width="54" height="54" viewBox="0 0 28 28" fill="none">
+            <circle cx="11.8" cy="11.8" r="8.1" stroke="white" stroke-width="2.2" />
+            <path d="M17.7 17.7L25 25" stroke="white" stroke-width="2.2" stroke-linecap="round" />
+          </svg>
+        </div>
+      </div>
+
+      <!-- Unified Intro Cover Overlay (z: 30; fades out at 2.62s when album opens) -->
+      <div id="introCoverOverlay" class="intro-cover-overlay">
+        <div id="introCoverYear" class="intro-cover-num"></div>
+        <div id="introCoverSub" class="intro-cover-sub"></div>
+      </div>
+
+      <!-- ACT 2 · Full-Screen Main Timeline Stage & Floating Chrome -->
+      <div id="photoStage" class="photo-stage"></div>
+      <div id="chromeVignette" class="chrome-vignette"></div>
+
+      <div id="topPill" class="top-pill liquid-glass">
+        <div class="wave">
+          <div id="wb1" class="wbar"></div>
+          <div id="wb2" class="wbar"></div>
+          <div id="wb3" class="wbar"></div>
+          <div id="wb4" class="wbar"></div>
+          <div id="wb5" class="wbar"></div>
+          <div id="wb6" class="wbar"></div>
+        </div>
+        <div class="meta-col">
+          <div id="metaLoc" class="meta-loc"></div>
+          <div id="metaDate" class="meta-date"></div>
+        </div>
+        <div id="yrTag" class="yr-tag"></div>
+      </div>
+
+      <div id="monthRail" class="month-rail liquid-glass">
+        <span class="rail-lbl">JAN</span>
+        <div class="rail-track">
+          <div class="rail-dot"></div>
+          <div class="rail-dot"></div>
+          <div class="rail-dot"></div>
+          <div class="rail-dot"></div>
+          <div class="rail-dot"></div>
+          <div class="rail-dot"></div>
+          <div id="railThumb" class="rail-thumb"></div>
+        </div>
+        <span class="rail-lbl">DEC</span>
+      </div>
+
+      <div id="dockGroup" class="dock-group">
+        <div class="dock-shell liquid-glass"></div>
+        <div class="dock-viewport">
+          <div id="stripTrack" class="filmstrip-track"></div>
+        </div>
+      </div>
+
+      <!-- ACT 3 & 4 · Rapid-Fire Burst, 4 Increasing Centered Rotated Closing Frames & Finale Type -->
+      <div id="burstLayer" class="burst-layer"></div>
+      <div id="closingLayer"></div>
+
+      <div class="finale-year-overlay">
+        <div id="finaleYearBig" class="finale-year-big"></div>
+        <div id="finaleHandlePill" class="finale-handle-pill liquid-glass"></div>
+      </div>
     </div>
+
     <script>
+      // ===== 1. BEAT GRID & CHOREOGRAPHY CONSTANTS =====
+      // Exact 108 cut timestamps from "Everything Goes On" (157 BPM, 40.20s).
+      const MAIN_BEATS = [
+        3.233, 3.6, 4.0, 4.367, 4.767, 5.133, 5.5, 5.867, 6.233, 6.633,
+        7.0, 7.4, 7.8, 8.167, 8.567, 8.967, 9.333, 9.7, 10.067, 10.467,
+        10.867, 11.233, 11.6, 11.967, 12.367, 12.767, 13.133, 13.5, 13.9, 14.267,
+        14.667, 15.033, 15.433, 15.8, 16.167, 16.567, 16.933, 17.333, 17.7, 18.1,
+        18.467, 18.867, 19.233, 19.633, 20.033, 20.4, 20.767, 21.167, 21.533, 21.933,
+        22.3, 22.7, 23.1, 23.467, 23.833, 24.233, 24.6, 24.967, 25.367, 25.733,
+        26.133, 26.5, 26.867, 27.267, 27.667, 28.033, 28.433, 28.8, 29.2, 29.567,
+        29.933, 30.333, 30.7, 31.067, 31.467, 31.867, 32.233, 32.6, 33.0, 33.4,
+      ];
+      const RAPID_BEATS = [
+        33.8, 33.967, 34.167, 34.333, 34.533, 34.7, 34.9, 35.1,
+        35.267, 35.5, 35.667, 35.867, 36.067, 36.233, 36.433, 36.633,
+        36.833, 37.033, 37.2, 37.4, 37.6, 37.767, 37.967, 38.167,
+      ];
+      const OUTRO_BEATS = [38.367, 38.767, 39.167, 39.533];
+
+      const CUES = {
+        tabPress: 1.76,         // Thumb touches Collections tab just ahead of "side"
+        tabSwitch: 1.84,        // Vocal onset of "side": Collections slides active
+        albumZoom: 2.62,        // Whisper vocal onset of "SAID": zoom into 2026 Rewind
+        chromeReveal: 2.74,     // Timeline chrome glides in during the album zoom (completes at 3.22s)
+        chromeExitDur: 1.53,    // 8 rapid-fire frames (33.80s -> 35.33s) for chrome exit
+      };
+
+      // Two natural human iOS thumb flicks (fast impulse -> decelerating coast), never linear scroll:
+      // brief hold at start, then a long initial sweep immediately followed by a shorter 0.80s scroll.
+      const INTRO_FLICKS = [
+        { start: 0.18, duration: 1.02, y: -1320 },
+        { start: 1.2, duration: 0.8, y: -1780 },
+      ];
+
+      // 24 big full-screen-covering Liquid Glass burst placements for Act 3 (580x760 cards).
+      const BURST_LAYOUT = [
+        { x: -40, y: -30, r: -5 },   { x: 540, y: -20, r: 6 },
+        { x: -30, y: 1180, r: 5 },   { x: 530, y: 1160, r: -6 },
+        { x: 250, y: 580, r: 2 },    { x: -50, y: 560, r: -7 },
+        { x: 550, y: 590, r: 5 },    { x: 240, y: -40, r: -3 },
+        { x: 260, y: 1200, r: 4 },   { x: 40, y: 260, r: 6 },
+        { x: 480, y: 290, r: -5 },   { x: 30, y: 900, r: -6 },
+        { x: 470, y: 880, r: 5 },    { x: 250, y: 310, r: -2 },
+        { x: 250, y: 860, r: 3 },    { x: -20, y: 60, r: 4 },
+        { x: 510, y: 90, r: -4 },    { x: -20, y: 1080, r: -5 },
+        { x: 510, y: 1060, r: 6 },   { x: 160, y: 470, r: -4 },
+        { x: 360, y: 500, r: 4 },    { x: 120, y: 740, r: 5 },
+        { x: 390, y: 720, r: -5 },   { x: 250, y: 580, r: 0 },
+      ];
+
+      // Act 4 closing stack: centered on 1080x1920, alternating tilts, growing progressively larger
+      // each beat (~691x899 -> ~778x1011 -> ~864x1123 -> 960x1248) over the burst collage.
+      const CLOSING_POSE = [
+        { scale: 0.72, rotation: -6.5 },
+        { scale: 0.81, rotation: 5.2 },
+        { scale: 0.9, rotation: -3.4 },
+        { scale: 1.0, rotation: 1.8 },
+      ];
+
+      const DATA = window.REWIND_DATA;
+      const SPECTRUM = window.AUDIO_SPECTRUM || { fps: 60, bands: 6, frames: [[20, 20, 20, 20, 20, 20]] };
+
+      // ===== 2. DERIVED TIMELINE DATA =====
+      // Compute Year Scrubber position from real calendar date (dayOfYear / 365) so busy months
+      // move slower and sparse months jump naturally once real EXIF capturedAt dates are supplied.
+      function yearProgressFromDate(isoDate, fallback) {
+        if (!isoDate) return fallback;
+        const d = new Date(isoDate);
+        if (Number.isNaN(d.getTime())) return fallback;
+        const start = Date.UTC(d.getUTCFullYear(), 0, 1);
+        const end = Date.UTC(d.getUTCFullYear() + 1, 0, 1);
+        const current = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate());
+        return Math.max(0, Math.min(1, (current - start) / (end - start - 86400000)));
+      }
+
+      const slots = MAIN_BEATS.map((_, i) => {
+        const raw = DATA.mainFrames[i] || DATA.mainFrames[DATA.mainFrames.length - 1];
+        return {
+          ...raw,
+          yearProgress: yearProgressFromDate(raw.capturedAt, i / (MAIN_BEATS.length - 1)),
+        };
+      });
+
+      // ===== 3. DOM CONSTRUCTION FROM MANIFEST =====
+      function renderMediaTag(item, beatStart, beatDuration, trackIndex) {
+        const posStyle = item.position ? ` style="object-position:${item.position}"` : "";
+        const isVideo = item.kind === "video" || /\.(mp4|mov)$/i.test(item.src);
+        if (isVideo) {
+          return `<video class="clip" src="${item.src}" muted data-start="${beatStart}" data-duration="${beatDuration.toFixed(3)}" data-track-index="${trackIndex}"${posStyle}></video>`;
+        }
+        return `<img src="${item.src}" alt=""${posStyle} />`;
+      }
+
+      // 3a. Static text & intro cards
+      document.getElementById("libSub").textContent = DATA.intro.librarySubtitle;
+      document.getElementById("libAvatar").src = DATA.intro.avatarSrc;
+      document.getElementById("colHandle").textContent = DATA.handle;
+      document.getElementById("colAvatar").src = DATA.intro.avatarSrc;
+      document.getElementById("secondAlbumImg").src = DATA.intro.secondAlbum.src;
+      document.getElementById("secondAlbumTitle").textContent = DATA.intro.secondAlbum.title;
+      document.getElementById("heroAlbumLabel").textContent = DATA.intro.heroAlbumTitle;
+      document.getElementById("introCoverYear").textContent = DATA.year;
+      document.getElementById("introCoverSub").textContent = DATA.intro.coverSubtitle;
+      document.getElementById("yrTag").textContent = DATA.yearShort;
+      document.getElementById("finaleYearBig").textContent = DATA.year;
+      document.getElementById("finaleHandlePill").textContent = DATA.handleUpper;
+
+      const renderMiniCards = (containerId, cards) => {
+        document.getElementById(containerId).innerHTML = cards
+          .map(
+            (card) =>
+              `<div class="mini-card"><img src="${card.src}" alt="" /><div class="card-scrim"></div><div class="mini-label">${card.title}</div></div>`
+          )
+          .join("");
+      };
+      renderMiniCards("highlightsRow", DATA.intro.highlights);
+      renderMiniCards("recentDaysRow", DATA.intro.recentDays);
+
+      // 3b. Library intro grid (90 cells = 18 rows x 5 cols)
+      const libGrid = document.getElementById("libGrid");
+      DATA.intro.libraryGrid.forEach((src) => {
+        const cell = document.createElement("div");
+        cell.className = "lib-cell";
+        cell.innerHTML = `<img src="${src}" alt="" />`;
+        libGrid.appendChild(cell);
+      });
+
+      // 3c. Main timeline full-screen beat frames
+      const photoStage = document.getElementById("photoStage");
+      const frameEls = slots.map((slot, i) => {
+        const beatStart = MAIN_BEATS[i];
+        const beatEnd = i === MAIN_BEATS.length - 1 ? OUTRO_BEATS[0] : MAIN_BEATS[i + 1];
+        const beatDur = beatEnd - beatStart;
+        const el = document.createElement("div");
+        el.className = "beat-frame";
+
+        if (slot.type === "collage3h") {
+          el.innerHTML = `<div class="collage-3h">${slot.items
+            .map((item, idx) => `<div class="collage-cell">${renderMediaTag(item, beatStart, beatDur, 10 + idx)}</div>`)
+            .join("")}</div>`;
+        } else if (slot.type === "collage2v") {
+          el.innerHTML = `<div class="collage-2v">${slot.items
+            .map((item, idx) => `<div class="collage-cell">${renderMediaTag(item, beatStart, beatDur, 10 + idx)}</div>`)
+            .join("")}</div>`;
+        } else {
+          el.innerHTML = renderMediaTag(slot.items[0], beatStart, beatDur, 10);
+        }
+        photoStage.appendChild(el);
+        return el;
+      });
+
+      // 3d. Bottom filmstrip: 81 thumbs (0 = intro frame, 1..80 = main beats)
+      const TOTAL_THUMBS = slots.length + 1;
+      const stripTrack = document.getElementById("stripTrack");
+      const thumbEls = [];
+      const ringEls = [];
+      for (let i = 0; i < TOTAL_THUMBS; i++) {
+        const thumb = document.createElement("div");
+        thumb.className = "strip-thumb";
+        const src = i === 0 ? DATA.intro.introThumbSrc : slots[i - 1].thumb || slots[i - 1].items[0].src;
+        thumb.innerHTML = `<img src="${src}" alt="" /><div class="strip-ring"></div>`;
+        stripTrack.appendChild(thumb);
+        thumbEls.push(thumb);
+        ringEls.push(thumb.querySelector(".strip-ring"));
+      }
+
+      // GPU-only filmstrip layout engine:
+      // Dock width = 992px (center 496px, edge padding 28px).
+      // Inactive thumb slot = 48px (44x68 visible via clip-path), active = 120px (80x86 + 20px each side).
+      const totalTrackWidth = (TOTAL_THUMBS - 1) * 48 + 120;
+      const minTrackX = 992 - 28 - totalTrackWidth;
+      const filmstripState = { focus: 0 };
+
+      function renderFilmstrip(focus) {
+        let cursor = 0;
+        for (let j = 0; j < TOTAL_THUMBS; j++) {
+          const w = Math.max(0, 1 - Math.abs(j - focus));
+          const slotW = 48 + 72 * w;
+          const cx = cursor + slotW * 0.5;
+          cursor += slotW;
+
+          const insetX = 18 * (1 - w);
+          const insetY = 9 * (1 - w);
+          thumbEls[j].style.transform = `translate3d(${(cx - 40).toFixed(2)}px, 0, 0)`;
+          thumbEls[j].style.clipPath = `inset(${insetY.toFixed(2)}px ${insetX.toFixed(2)}px round ${(9 + w).toFixed(1)}px)`;
+          thumbEls[j].style.opacity = (0.64 + 0.36 * w).toFixed(3);
+          ringEls[j].style.opacity = w.toFixed(3);
+        }
+        const tx = Math.max(minTrackX, Math.min(28, 496 - (focus * 48 + 60)));
+        stripTrack.style.transform = `translate3d(${tx.toFixed(2)}px, 0, 0)`;
+      }
+
+      // 3e. Rapid-fire burst cards (z-index 45..68; cards 0..7 stay below exiting chrome at z: 60)
+      const burstLayer = document.getElementById("burstLayer");
+      const burstCards = RAPID_BEATS.map((_, i) => {
+        const spot = BURST_LAYOUT[i % BURST_LAYOUT.length];
+        const item = DATA.burstFrames[i % DATA.burstFrames.length];
+        const el = document.createElement("div");
+        el.className = "big-card";
+        el.style.left = `${spot.x}px`;
+        el.style.top = `${spot.y}px`;
+        el.style.zIndex = String(45 + i);
+        el.innerHTML = `<img src="${item.src}" alt="" />`;
+        burstLayer.appendChild(el);
+        return { el, spot };
+      });
+
+      // 3f. Closing stack frames (z-index 72..75)
+      const closingLayer = document.getElementById("closingLayer");
+      const closingEls = CLOSING_POSE.map((_, i) => {
+        const item = DATA.closingFrames[i % DATA.closingFrames.length];
+        const el = document.createElement("div");
+        el.className = "closing-frame";
+        el.style.zIndex = String(72 + i);
+        el.innerHTML = `<div class="closing-frame-inner"><img src="${item.src}" alt="" /><div class="closing-scrim"></div></div>`;
+        closingLayer.appendChild(el);
+        return el;
+      });
+
+      // ===== 4. MASTER TIMELINE CHOREOGRAPHY =====
       const tl = gsap.timeline({ paused: true });
-      // Example: tl.fromTo("#title", { opacity: 0, filter: "blur(8px)" }, { opacity: 1, filter: "blur(0px)", duration: 0.18, ease: "power4.out" }, 0);
+
+      // Initial states
+      gsap.set("#collectionsScreen, #heroAlbumCard", { opacity: 0 });
+      gsap.set("#libGrid", { y: 0 });
+      gsap.set("#tabLibrary", { color: "#0a84ff" });
+      gsap.set("#tabCollections", { color: "rgba(255, 255, 255, 0.86)" });
+
+      // --- ACT 1: Intro (0.000s -> 3.233s) ---
+      INTRO_FLICKS.forEach(({ start, duration, y }) => {
+        tl.to("#libGrid", { y, duration, ease: "power3.out" }, start);
+      });
+
+      // Tab press & spring switch: Library -> Collections on "side" (1.76s -> 1.84s).
+      tl.to("#tabCollections", { scale: 0.9, duration: 0.08, ease: "power2.in" }, CUES.tabPress);
+      tl.to("#tabCollections", { scale: 1.0, duration: 0.22, ease: "back.out(2.2)" }, CUES.tabSwitch);
+      tl.to("#tabCapsule", { scale: 0.97, duration: 0.08, ease: "power2.in" }, CUES.tabPress);
+      tl.to("#tabCapsule", { scale: 1.0, duration: 0.2, ease: "back.out(1.8)" }, CUES.tabSwitch);
+      // Slide single dark pill across capsule (188px width + 6px gap = 194px) with subtle liquid squash/stretch.
+      tl.to("#tabSliderPill", { x: 194, scaleX: 1.12, scaleY: 0.94, duration: 0.14, ease: "power3.out" }, CUES.tabSwitch);
+      tl.to("#tabSliderPill", { scaleX: 1.0, scaleY: 1.0, duration: 0.18, ease: "back.out(2.0)" }, CUES.tabSwitch + 0.14);
+      tl.to("#tabLibrary", { color: "rgba(255, 255, 255, 0.86)", duration: 0.12 }, CUES.tabSwitch);
+      tl.to("#tabCollections", { color: "#0a84ff", duration: 0.12 }, CUES.tabSwitch);
+      tl.to("#libraryScreen", { opacity: 0, scale: 0.96, duration: 0.26, ease: "power2.inOut" }, CUES.tabSwitch);
+      tl.fromTo("#collectionsScreen", { opacity: 0, y: 24 }, { opacity: 1, y: 0, duration: 0.28, ease: "power3.out" }, CUES.tabSwitch);
+      tl.fromTo("#heroAlbumCard", { opacity: 0, y: 24, scale: 0.96 }, { opacity: 1, y: 0, scale: 1, duration: 0.28, ease: "power3.out" }, CUES.tabSwitch);
+
+      // Zoom "2026 Rewind" full-screen on "SAID" (2.62s) and glide Main Timeline chrome in during the zoom.
+      tl.to("#introCoverOverlay", { opacity: 0, scale: 1.05, duration: 0.42, ease: "power2.out" }, CUES.albumZoom);
+      tl.to("#collectionsScreen, #iosTabBar", { opacity: 0, duration: 0.34, ease: "power2.in" }, CUES.albumZoom);
+      tl.to("#heroAlbumLabel, #heroAlbumScrim", { opacity: 0, duration: 0.22, ease: "power2.in" }, CUES.albumZoom);
+      // Card center starts at (44 + 327, 336 + 310) = (371, 646); offset (+169, +314) lands dead-center (540, 960).
+      tl.to("#heroAlbumCard", { x: 169, y: 314, scale: 3.12, borderRadius: 0, duration: 0.61, ease: "power3.inOut" }, CUES.albumZoom);
+
+      tl.to("#chromeVignette", { opacity: 1, duration: 0.46, ease: "power2.out" }, CUES.chromeReveal);
+      tl.fromTo("#topPill", { opacity: 0, y: -32 }, { opacity: 1, y: 0, duration: 0.48, ease: "power3.out" }, CUES.chromeReveal);
+      tl.fromTo("#monthRail", { opacity: 0, x: 32 }, { opacity: 1, x: 0, duration: 0.48, ease: "power3.out" }, CUES.chromeReveal);
+      tl.fromTo("#dockGroup", { opacity: 0, y: 40 }, { opacity: 1, y: 0, duration: 0.48, ease: "power3.out" }, CUES.chromeReveal);
+
+      // Hand off cleanly from intro zoom to Act 2 full-screen stage on Beat 1 (3.233s).
+      tl.set("#libraryScreen, #collectionsScreen, #heroAlbumCard, #iosTabBar, #introCoverOverlay", { opacity: 0 }, MAIN_BEATS[0]);
+      tl.set("#photoStage", { opacity: 1 }, MAIN_BEATS[0]);
+
+      // --- ACT 2: Main Chronological Timeline (3.233s -> 33.800s, 80 beats) ---
+      MAIN_BEATS.forEach((t, i) => {
+        const isLastMain = i === MAIN_BEATS.length - 1;
+        const slot = slots[i];
+
+        tl.set(frameEls[i], { opacity: 1 }, t);
+        if (!isLastMain) {
+          tl.set(frameEls[i], { opacity: 0 }, MAIN_BEATS[i + 1]);
+        } else {
+          // Beat 80 hero stays visible beneath the rapid-fire burst with a slow push-in until Act 4.
+          tl.fromTo(frameEls[i], { scale: 1.0 }, { scale: 1.05, duration: 5.0, ease: "none" }, t);
+          tl.set(frameEls[i], { opacity: 0 }, OUTRO_BEATS[0]);
+        }
+
+        // Advance bottom filmstrip focus smoothly to thumb k (k = 1..80; 0 is intro frame).
+        tl.to(filmstripState, { focus: i + 1, duration: 0.19, ease: "power2.out" }, t);
+
+        // Year Scrubber travel range: track height 196px - thumb height 30px = 166px.
+        tl.to("#railThumb", { y: slot.yearProgress * 166, duration: 0.22, ease: "power2.out" }, t);
+      });
+
+      // --- ACT 3: Transition + Rapid-Fire Burst (33.800s -> 38.367s, 24 half-beats) ---
+      const burstStart = RAPID_BEATS[0];
+      const outroStart = OUTRO_BEATS[0];
+      const burstDur = outroStart - burstStart;
+
+      // Glide Main Timeline chrome smoothly away across the first 8 rapid-fire frames (1.53s).
+      tl.to("#topPill", { opacity: 0, y: -32, duration: CUES.chromeExitDur, ease: "power2.out" }, burstStart);
+      tl.to("#monthRail", { opacity: 0, x: 32, duration: CUES.chromeExitDur, ease: "power2.out" }, burstStart);
+      tl.to("#dockGroup", { opacity: 0, y: 40, duration: CUES.chromeExitDur, ease: "power2.out" }, burstStart);
+      tl.to("#chromeVignette", { opacity: 0, duration: CUES.chromeExitDur, ease: "power2.out" }, burstStart);
+
+      RAPID_BEATS.forEach((t, i) => {
+        const { el, spot } = burstCards[i];
+        tl.fromTo(
+          el,
+          { opacity: 0, scale: 1.08, rotation: spot.r },
+          { opacity: 1, scale: 1.0, rotation: spot.r, duration: 0.1, ease: "power2.out" },
+          t
+        );
+      });
+
+      // Linearly fade "2026" in from 0% -> 100% across the entire rapid-fire burst.
+      tl.fromTo("#finaleYearBig", { opacity: 0 }, { opacity: 1, duration: burstDur, ease: "none" }, burstStart);
+
+      // --- ACT 4: Closing Stack Finale (38.367s -> 40.200s, 4 beats) ---
+      // Each closing frame lands centered over the burst stack with an alternating rotation and
+      // larger final scale than the previous beat, dropping subtly into place for tactile weight.
+      CLOSING_POSE.forEach(({ scale, rotation }, i) => {
+        tl.fromTo(
+          closingEls[i],
+          { opacity: 0, scale: scale * 1.08, rotation: rotation * 1.35 },
+          { opacity: 1, scale, rotation, duration: 0.15, ease: "power3.out" },
+          OUTRO_BEATS[i]
+        );
+      });
+      tl.fromTo("#finaleHandlePill", { opacity: 0, y: 12 }, { opacity: 1, y: 0, duration: 0.36, ease: "power2.out" }, outroStart + 0.08);
+
+      // ===== 5. DETERMINISTIC SEEKING & HYPERFRAMES REGISTRATION =====
+      const metaLoc = document.getElementById("metaLoc");
+      const metaDate = document.getElementById("metaDate");
+      const waveBars = [1, 2, 3, 4, 5, 6].map((n) => document.getElementById(`wb${n}`));
+
+      tl.eventCallback("onUpdate", () => {
+        const now = tl.time();
+
+        // Sync top-pill location & date for the active beat.
+        let idx = 0;
+        for (let i = 0; i < MAIN_BEATS.length; i++) {
+          if (now >= MAIN_BEATS[i] - 0.001) idx = i;
+        }
+        metaLoc.textContent = slots[idx].loc;
+        metaDate.textContent = slots[idx].date;
+
+        // Sync GPU-only bottom filmstrip positions & active frame clip-path.
+        renderFilmstrip(filmstripState.focus);
+
+        // Sync 6-bar Mel audio spectrum by linearly interpolating 60fps bands.
+        const frames = SPECTRUM.frames;
+        const f = Math.max(0, Math.min(frames.length - 1, now * SPECTRUM.fps));
+        const i0 = Math.floor(f);
+        const i1 = Math.min(frames.length - 1, i0 + 1);
+        const frac = f - i0;
+        for (let b = 0; b < waveBars.length; b++) {
+          const level = (frames[i0][b] * (1 - frac) + frames[i1][b] * frac) / 100;
+          waveBars[b].style.transform = `scaleY(${(0.16 + level * 0.84).toFixed(3)})`;
+          waveBars[b].style.opacity = (0.52 + level * 0.48).toFixed(3);
+        }
+      });
+
       window.__timelines["main"] = tl;
       tl.seek(0);
     </script>
