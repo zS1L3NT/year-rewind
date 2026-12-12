@@ -1,0 +1,1531 @@
+{
+	"version": 1,
+	"frames": [
+		{
+			"title": "New Years Day",
+			"notes": "",
+			"items": [
+				{
+					"id": "7F05F972-7E9D-43EB-8960-E3E122202A1A",
+					"focus": {
+						"x": 0.765,
+						"y": 0.5
+					},
+					"still": true
+				}
+			],
+			"layout": {
+				"kind": "full"
+			},
+			"done": true
+		},
+		{
+			"title": "Mom's Anniversary",
+			"notes": "",
+			"items": [
+				{
+					"id": "EC80DD5E-9FA9-45F9-981E-F622A1AC3CED",
+					"trim": {
+						"start": 0,
+						"end": 0.76
+					},
+					"still": true
+				}
+			],
+			"layout": {
+				"kind": "full"
+			},
+			"done": true
+		},
+		{
+			"title": "Mom's Anniversary",
+			"notes": "",
+			"items": [
+				{
+					"id": "52B0C861-F2E1-4855-8393-36622B1205D6",
+					"focus": {
+						"x": 0.656,
+						"y": 0.448
+					}
+				},
+				{
+					"id": "5581985F-C1A6-4379-824C-6B1D81327F54",
+					"focus": {
+						"x": 0.306,
+						"y": 0.39
+					}
+				},
+				{
+					"id": "C905A764-D6F1-4370-A677-1423D8FA40AD",
+					"focus": {
+						"x": 0.518,
+						"y": 0.304
+					}
+				},
+				{
+					"id": "5EE82C94-8EC5-49AF-9031-7633D71F232F",
+					"focus": {
+						"x": 0.856,
+						"y": 0.498
+					}
+				}
+			],
+			"layout": {
+				"kind": "h-bottom-l"
+			},
+			"done": true
+		},
+		{
+			"title": "Games with Friends",
+			"notes": "",
+			"items": [
+				{
+					"id": "5CB2F195-B7E1-4CB2-A45C-C9D941B38D3E",
+					"focus": {
+						"x": 0.5,
+						"y": 0.466
+					}
+				},
+				{
+					"id": "F0DA740C-FF21-4DBE-A6FD-B47F084157CD",
+					"focus": {
+						"x": 0.5,
+						"y": 0.637
+					}
+				},
+				{
+					"id": "EC54A6CC-B1DA-41B4-A6EA-67C97B40EA94",
+					"focus": {
+						"x": 0.5,
+						"y": 0.741
+					}
+				}
+			],
+			"done": true
+		},
+		{
+			"title": "Games with Friends",
+			"notes": "",
+			"items": [
+				{
+					"id": "AC84E540-631D-45F4-B13D-83700E25FEC9",
+					"focus": {
+						"x": 1,
+						"y": 0.5
+					},
+					"trim": {
+						"start": 0.21,
+						"end": 1.17
+					}
+				},
+				{
+					"id": "CA899A53-E5D7-438A-A298-0415E7D338DF",
+					"focus": {
+						"x": 0.522,
+						"y": 1
+					},
+					"zoom": 1.16
+				},
+				{
+					"id": "4C84688A-CD24-48A4-8269-19F63762CD8E",
+					"focus": {
+						"x": 0.384,
+						"y": 0.5
+					},
+					"trim": {
+						"start": 0.5,
+						"end": 1.53
+					}
+				}
+			],
+			"layout": {
+				"kind": "h-top"
+			},
+			"done": true
+		},
+		{
+			"title": "Mahjong...?",
+			"notes": "",
+			"items": [
+				{
+					"id": "37C5EF49-DD7D-4085-A145-05021CF7DF2D",
+					"focus": {
+						"x": 0.5,
+						"y": 0.609
+					},
+					"trim": {
+						"start": 0.73,
+						"end": 2.27
+					},
+					"speed": 1.6
+				},
+				{
+					"id": "C381E858-50F5-4487-926C-EC2FA4739CF6",
+					"trim": {
+						"start": 2.62,
+						"end": 3.51
+					},
+					"focus": {
+						"x": 1,
+						"y": 0.769
+					},
+					"zoom": 1.2
+				},
+				{
+					"id": "537FA217-EEB3-422E-8125-5C8D89D404FD",
+					"trim": {
+						"start": 0.24,
+						"end": 1.2
+					}
+				}
+			],
+			"done": true
+		},
+		{
+			"title": "SAF",
+			"notes": "",
+			"items": [
+				{
+					"id": "516EDB2A-29DF-4F85-ADE0-79FB30B80007",
+					"trim": {
+						"start": 5.83,
+						"end": 6.45
+					},
+					"speed": 1.27
+				},
+				{
+					"id": "946C72FA-E8DE-46A7-B592-51148BFEE11A",
+					"trim": {
+						"start": 10.92,
+						"end": 11.57
+					},
+					"speed": 1.33
+				},
+				{
+					"id": "F380555E-6CBC-41B7-AEDF-A2591BEC6214",
+					"trim": {
+						"start": 6.16,
+						"end": 8
+					}
+				},
+				{
+					"id": "4E5B1A9C-80D0-4430-B478-652B212E3966",
+					"trim": {
+						"start": 1.86,
+						"end": 2.35
+					}
+				}
+			],
+			"done": true
+		},
+		{
+			"title": "Mom's Birthday",
+			"notes": "",
+			"items": [
+				{
+					"id": "E4445D71-6398-4FE0-98AF-16F5FEF4B878",
+					"focus": {
+						"x": 0.5,
+						"y": 0.343
+					},
+					"trim": {
+						"start": 1.1,
+						"end": 2.2
+					},
+					"speed": 1.87
+				},
+				{
+					"id": "026F2E70-FD47-477F-8156-8D2F2344E869",
+					"trim": {
+						"start": 0.73,
+						"end": 1.66
+					},
+					"speed": 1.3,
+					"focus": {
+						"x": 0.618,
+						"y": 0.5
+					}
+				}
+			],
+			"layout": {
+				"kind": "stack-2"
+			},
+			"done": true
+		},
+		{
+			"title": "Church",
+			"notes": "",
+			"items": [
+				{
+					"id": "D3CD71AA-74C9-4506-A95F-37726C795265"
+				}
+			],
+			"done": true
+		},
+		{
+			"title": "Aquarium Day 1",
+			"notes": "",
+			"items": [
+				{
+					"id": "EAC00341-68F9-4533-93A2-D24FE762AF4D",
+					"speed": 1.13
+				},
+				{
+					"id": "C7A01E22-53B6-4A81-8B5F-BD3048656EB9",
+					"trim": {
+						"start": 0.62,
+						"end": 2.28
+					}
+				},
+				{
+					"id": "4E454EDE-9A5F-497B-B3F9-751BC2EF40A6"
+				},
+				{
+					"id": "25E7E0A5-6040-46D9-8AD4-42CCE31A3100",
+					"trim": {
+						"start": 0.53,
+						"end": 2.28
+					},
+					"speed": 1.05
+				}
+			],
+			"done": true
+		},
+		{
+			"title": "Aquarium Day 2",
+			"notes": "",
+			"items": [
+				{
+					"id": "92D1A906-4CBF-4008-A9B5-C7D044AA0FA7",
+					"trim": {
+						"start": 1.25,
+						"end": 2.3
+					}
+				}
+			],
+			"done": true
+		},
+		{
+			"title": "Kaideng Billiards",
+			"notes": "",
+			"items": [
+				{
+					"id": "FD50ACAE-D46D-4CAB-B6EF-5D6A9ED5F04E",
+					"trim": {
+						"start": 1.51,
+						"end": 3.49
+					}
+				}
+			],
+			"done": true
+		},
+		{
+			"title": "Runnnn",
+			"notes": "",
+			"items": [
+				{
+					"id": "E0011D91-E895-4428-9F32-9FBDCDF8FB82"
+				}
+			],
+			"done": true
+		},
+		{
+			"title": "",
+			"notes": "",
+			"items": [
+				{
+					"id": "9591B263-36D9-48CB-AD3F-3D1C2BEAFAC8"
+				}
+			]
+		},
+		{
+			"title": "Mahjong in Church...?!",
+			"notes": "",
+			"items": [
+				{
+					"id": "39D598EA-132A-4C3C-83EB-E12670CCC282"
+				}
+			]
+		},
+		{
+			"title": "",
+			"notes": "",
+			"items": [
+				{
+					"id": "F78A76CE-A947-4FE4-8D40-3FEE666F3E98"
+				}
+			]
+		},
+		{
+			"title": "",
+			"notes": "",
+			"items": [
+				{
+					"id": "FB24B71E-B72F-4CC7-AC8D-96C265CB7330"
+				},
+				{
+					"id": "7E26366A-D5EA-44DE-9C6A-C92DACC44825"
+				},
+				{
+					"id": "0016139D-6F53-4963-8458-2F4E9520B2E7"
+				},
+				{
+					"id": "26AD2D9F-E74C-4391-A177-EB047040D14B"
+				},
+				{
+					"id": "5EF9F5DD-E039-44C2-9E7C-2673C0E26C79"
+				}
+			]
+		},
+		{
+			"title": "Ethea and Aqid",
+			"notes": "",
+			"items": [
+				{
+					"id": "04DF551C-6F6E-4104-9D8C-7BFD57845E87",
+					"focus": {
+						"x": 0.625,
+						"y": 0.5
+					},
+					"trim": {
+						"start": 0.69,
+						"end": 1.84
+					}
+				},
+				{
+					"id": "3B662993-8EF4-4FB2-A421-54DAAAC8DEA0",
+					"focus": {
+						"x": 0.759,
+						"y": 0.5
+					},
+					"trim": {
+						"start": 0,
+						"end": 1.97
+					},
+					"speed": 1.71
+				},
+				{
+					"id": "8F2F08F4-80E9-4E80-8DCC-39DF6ECBAEBE",
+					"focus": {
+						"x": 0.458,
+						"y": 0.5
+					},
+					"trim": {
+						"start": 0,
+						"end": 1.77
+					},
+					"speed": 1.54
+				}
+			],
+			"layout": {
+				"kind": "h-top"
+			},
+			"done": true
+		},
+		{
+			"title": "Tabernacle :)",
+			"notes": "",
+			"items": [
+				{
+					"id": "6B78F479-4329-48B6-BC6D-C1C15D7228F0",
+					"trim": {
+						"start": 4.11,
+						"end": 5.12
+					}
+				},
+				{
+					"id": "8B654FBA-2827-46FF-80C3-299FD5B181C3",
+					"trim": {
+						"start": 0.3,
+						"end": 1.29
+					}
+				}
+			],
+			"layout": {
+				"kind": "bubble",
+				"bubbles": [
+					{
+						"size": 0.51,
+						"x": 0.325,
+						"y": 0.203
+					}
+				]
+			},
+			"done": true
+		},
+		{
+			"title": "Tomahawk in camp",
+			"notes": "",
+			"items": [
+				{
+					"id": "6111F342-FE22-4DB6-A68C-C5E55AD652EB"
+				}
+			],
+			"done": true
+		},
+		{
+			"title": "Favourite couple",
+			"notes": "",
+			"items": [
+				{
+					"id": "80C6839A-89AE-46CD-AE00-F7A0737E1C2A",
+					"trim": {
+						"start": 2.2,
+						"end": 3.37
+					}
+				}
+			],
+			"done": true
+		},
+		{
+			"title": "Kaideng Billiards",
+			"notes": "",
+			"items": [
+				{
+					"id": "6863C632-29E4-40EB-8309-22D462F78689",
+					"trim": {
+						"start": 3.4,
+						"end": 5.09
+					}
+				}
+			],
+			"done": true
+		},
+		{
+			"title": "",
+			"notes": "",
+			"items": [
+				{
+					"id": "9F5E0CDC-F5AC-45C7-98F2-F2E57B351D7B",
+					"trim": {
+						"start": 0.41,
+						"end": 0.95
+					}
+				}
+			]
+		},
+		{
+			"title": "",
+			"notes": "",
+			"items": [
+				{
+					"id": "C001CB63-062F-40AE-A17E-43A7838274E3"
+				}
+			]
+		},
+		{
+			"title": "Karaokee",
+			"notes": "",
+			"items": [
+				{
+					"id": "9AB2BD3C-0F6C-440D-B1F7-742D09CC6BA7",
+					"trim": {
+						"start": 1.61,
+						"end": 2.23
+					}
+				}
+			],
+			"done": true
+		},
+		{
+			"title": "",
+			"notes": "",
+			"items": [
+				{
+					"id": "6E05CD9F-2ADA-4A94-B83A-753751FA104A"
+				},
+				{
+					"id": "5052C9DD-7BB7-40E6-B782-F5234FFC591F"
+				},
+				{
+					"id": "5A02B2F9-435B-4AD7-89BE-D3464CFFA6D1",
+					"zoom": 1.36,
+					"focus": {
+						"x": 0.399,
+						"y": 1
+					}
+				}
+			]
+		},
+		{
+			"title": "",
+			"notes": "",
+			"items": [
+				{
+					"id": "E3DF3DDC-23FB-4D5C-B1FD-4BF263D35BEE"
+				}
+			]
+		},
+		{
+			"title": "",
+			"notes": "",
+			"items": [
+				{
+					"id": "BFA62772-10BC-4EE0-B636-53080050DC77"
+				},
+				{
+					"id": "74D2F9EB-EB50-47E5-9C03-0E3DD4EABFB7"
+				},
+				{
+					"id": "35554EA7-11CD-4D70-BD7B-F207E11AE991"
+				}
+			],
+			"layout": {
+				"kind": "bubbles-2",
+				"bubbles": [
+					{
+						"x": 0.257,
+						"y": 0.176,
+						"size": 0.4
+					},
+					{
+						"size": 0.4,
+						"x": 0.798,
+						"y": 0.767
+					}
+				]
+			}
+		},
+		{
+			"title": "",
+			"notes": "",
+			"items": [
+				{
+					"id": "4A6D5505-DB41-4291-99A2-6EE0738368A2"
+				},
+				{
+					"id": "D9E592DA-BECB-44BB-A4DE-19D5C05AA3EA"
+				},
+				{
+					"id": "6C9352A3-C33D-4D48-9B94-E80E97A753C4"
+				},
+				{
+					"id": "875CA263-86DB-430C-88A0-472A3DE0AB40"
+				}
+			]
+		},
+		{
+			"title": "",
+			"notes": "",
+			"items": [
+				{
+					"id": "F82B3D25-8C6F-455B-B788-7EF6C864828C"
+				},
+				{
+					"id": "FD41695D-6809-424E-B206-CE02B2EFEB66"
+				}
+			]
+		},
+		{
+			"title": "",
+			"notes": "",
+			"items": [
+				{
+					"id": "6108AA47-8311-428F-ACA9-47CCC87C4326"
+				}
+			]
+		},
+		{
+			"title": "",
+			"notes": "",
+			"items": [
+				{
+					"id": "487D020C-C2CB-4EA3-8239-27DA155CECE9"
+				},
+				{
+					"id": "19AFDF6C-CDC9-4A9F-92F6-CAF902DB81BE"
+				},
+				{
+					"id": "17C1A068-452A-4D68-98AC-BDB04E32F36C"
+				},
+				{
+					"id": "B6D988D6-1A5A-4AF7-9E67-C01E2C04C35F"
+				}
+			]
+		},
+		{
+			"title": "",
+			"notes": "",
+			"items": [
+				{
+					"id": "9CD84EF0-546A-4D8A-8087-5D2EC02734C7"
+				}
+			]
+		},
+		{
+			"title": "",
+			"notes": "",
+			"items": [
+				{
+					"id": "591F098A-116C-4079-8D3F-0A2493DF2238"
+				}
+			]
+		},
+		{
+			"title": "Almost ORD",
+			"notes": "",
+			"items": [
+				{
+					"id": "DFF289C8-5397-4156-8599-C9FDC9FE8FA5",
+					"trim": {
+						"start": 0.89,
+						"end": 1.63
+					}
+				}
+			],
+			"done": true
+		},
+		{
+			"title": "",
+			"notes": "",
+			"items": [
+				{
+					"id": "72E87506-C1EA-454E-A6DD-2188286BFCE4"
+				},
+				{
+					"id": "1BE21AE8-5D44-40DB-8E0E-8513DBE7610F"
+				},
+				{
+					"id": "5A4A9D8F-0501-4BC2-BB56-1D4470A9D02D"
+				}
+			]
+		},
+		{
+			"title": "",
+			"notes": "",
+			"items": [
+				{
+					"id": "C7E95B5A-4535-4C68-B8E2-6BB1C03AF174"
+				},
+				{
+					"id": "32099F10-24AD-40DD-9659-509E1D9D3A39"
+				}
+			]
+		},
+		{
+			"title": "",
+			"notes": "",
+			"items": [
+				{
+					"id": "A7D47E49-BC7D-4EA0-8D16-0194C48531F5"
+				}
+			]
+		},
+		{
+			"title": "",
+			"notes": "",
+			"items": [
+				{
+					"id": "9ECC2F70-0529-4B51-A990-F5414CA31399"
+				},
+				{
+					"id": "A81E06B5-2C6A-4E14-9851-51BE4DED5D7D"
+				},
+				{
+					"id": "B98136E3-0524-4EE3-BBFC-8DCAFD78D04F"
+				},
+				{
+					"id": "D32CBDA0-AD1E-488E-ACA4-BCD5F6E6B26D"
+				}
+			]
+		},
+		{
+			"title": "",
+			"notes": "",
+			"items": [
+				{
+					"id": "EEAD6B03-36E7-49E5-97AE-043670611A5A"
+				},
+				{
+					"id": "26334F71-0552-47BC-A4BB-9C3A1D3FE71C"
+				},
+				{
+					"id": "C49632B3-0E35-4CC4-9D3A-DDAED1A17B17"
+				},
+				{
+					"id": "D68F5953-E992-492E-8511-67B4F2D0AF55"
+				}
+			]
+		},
+		{
+			"title": "",
+			"notes": "",
+			"items": [
+				{
+					"id": "57483595-7803-42E3-B0C8-CBE16B3018C7"
+				},
+				{
+					"id": "1E29D4BC-E3E5-453A-969B-D323BD687E5B"
+				},
+				{
+					"id": "888DB563-D1AC-46FF-9A7E-588013D8823E"
+				},
+				{
+					"id": "B1E5EE93-8C1E-43F3-8259-EF8BB5DBD6A2"
+				}
+			]
+		},
+		{
+			"title": "Kyoto",
+			"notes": "",
+			"items": [
+				{
+					"id": "F132FB87-5B20-40A3-92A9-1AA3BB70C0CD",
+					"trim": {
+						"start": 4.15,
+						"end": 5.2
+					}
+				}
+			],
+			"done": true
+		},
+		{
+			"title": "",
+			"notes": "",
+			"items": [
+				{
+					"id": "8E372E5E-1873-4D0D-B475-8067C8E1F5D8"
+				},
+				{
+					"id": "EBFCCBAC-6AA5-4DB6-9CBE-95824A6AB168"
+				},
+				{
+					"id": "8B3CAB9E-06F6-47A5-A5DA-A2CC4D54569C"
+				}
+			]
+		},
+		{
+			"title": "",
+			"notes": "",
+			"items": [
+				{
+					"id": "80BC169F-5C95-463E-9EED-CB9F3C1B9F67"
+				},
+				{
+					"id": "F97A7124-7A7D-487A-A9E8-620DD01A3AF6"
+				},
+				{
+					"id": "E5C34577-1019-4434-BAE5-6116E54B5E07"
+				},
+				{
+					"id": "A9819EB4-4929-4573-8B96-F2DC7976D652"
+				}
+			]
+		},
+		{
+			"title": "",
+			"notes": "",
+			"items": [
+				{
+					"id": "08288448-F880-483F-BE3F-DCB6E75EC9BD"
+				},
+				{
+					"id": "46A5B982-A2E0-4EF2-A809-E6C0380F011F"
+				},
+				{
+					"id": "5763F20D-706F-4F40-9727-24E652FB7A76"
+				}
+			]
+		},
+		{
+			"title": "",
+			"notes": "",
+			"items": [
+				{
+					"id": "6BA12401-01C4-49A7-BA32-646C9BDF610C"
+				}
+			]
+		},
+		{
+			"title": "",
+			"notes": "",
+			"items": [
+				{
+					"id": "38278153-32A7-41CC-BB20-B7D321393532"
+				},
+				{
+					"id": "8BCF3C0F-1A0E-44D6-9913-A2A4E8B2470D"
+				},
+				{
+					"id": "343FF713-843A-4EB5-A8E3-AE56AD769B4C"
+				}
+			]
+		},
+		{
+			"title": "",
+			"notes": "",
+			"items": [
+				{
+					"id": "BB54842D-DEDA-4C6A-A46A-B9BED4B3636A"
+				},
+				{
+					"id": "A1D2D03F-A64B-4E7A-929A-137307F2FCDB"
+				},
+				{
+					"id": "1B0D41BE-B233-4CDB-B089-56317F091A1B"
+				}
+			]
+		},
+		{
+			"title": "",
+			"notes": "",
+			"items": [
+				{
+					"id": "C4B0C251-B86D-40D1-96D3-E3005FB11DF8"
+				},
+				{
+					"id": "D9DEF396-BB19-4E0A-BB23-8674BFE64E42"
+				},
+				{
+					"id": "F8FB11B7-BA4F-4DE1-84D1-408C9205BCE8"
+				},
+				{
+					"id": "F948175A-A62E-4F11-B107-5395809DA3A4"
+				}
+			]
+		},
+		{
+			"title": "",
+			"notes": "",
+			"items": [
+				{
+					"id": "C8FE1774-9313-41C6-8ED2-D906A0976C7C"
+				}
+			]
+		},
+		{
+			"title": "",
+			"notes": "",
+			"items": [
+				{
+					"id": "A79DE716-5C0F-4FB7-BF1E-A12CC3AB1A35"
+				},
+				{
+					"id": "00AF217E-296A-4A53-9D6C-52A8A62C38B3"
+				},
+				{
+					"id": "0E6148A6-8904-4B6F-A4BD-1B532C667D6B"
+				},
+				{
+					"id": "D38819B7-0104-4A74-9260-8AC831C1BA2F"
+				}
+			]
+		},
+		{
+			"title": "",
+			"notes": "",
+			"items": [
+				{
+					"id": "43165546-6FD5-4977-A12A-ECC8C224345C"
+				},
+				{
+					"id": "91E6F5E5-74C3-47E5-9666-59B0709159F9"
+				},
+				{
+					"id": "2B902788-463F-4AA5-BA99-B0401347B0F9"
+				}
+			]
+		},
+		{
+			"title": "",
+			"notes": "",
+			"items": [
+				{
+					"id": "7987FAA3-CACD-4FB2-9594-8C7182CC94CF"
+				},
+				{
+					"id": "FE812AE7-E59D-4771-B35C-CB3587CB208E"
+				},
+				{
+					"id": "1423AD4A-FDCA-4044-A75F-3B85F758CCD1"
+				},
+				{
+					"id": "2AD5DB95-42C3-48AC-9FDE-B4E59665C600"
+				}
+			]
+		},
+		{
+			"title": "",
+			"notes": "",
+			"items": [
+				{
+					"id": "2157C16E-69E8-43BB-90F0-D5FCBE45990D"
+				}
+			]
+		},
+		{
+			"title": "",
+			"notes": "",
+			"items": [
+				{
+					"id": "07FF057C-5648-42A0-8D0A-BF417C6A83C6"
+				},
+				{
+					"id": "8C4D068A-36A1-42A7-8BD3-97F84905CD00"
+				},
+				{
+					"id": "E790D252-6B31-4184-8BA5-E1BD7B180F25"
+				}
+			]
+		},
+		{
+			"title": "",
+			"notes": "",
+			"items": [
+				{
+					"id": "09F730EF-5C55-4D5B-80AA-457B79FA8111",
+					"focus": {
+						"x": 0.493,
+						"y": 0.241
+					},
+					"zoom": 1.14
+				},
+				{
+					"id": "70E000B6-BD61-49C5-B746-C4BE47668414"
+				},
+				{
+					"id": "6FBBF538-57AE-45FA-BC27-466E33E965D2"
+				},
+				{
+					"id": "ACD3DEC2-C134-444D-A74F-CECD28CB4F58"
+				}
+			]
+		},
+		{
+			"title": "",
+			"notes": "",
+			"items": [
+				{
+					"id": "4056489B-3957-4E4F-83C0-1CC03CF8952A"
+				},
+				{
+					"id": "90D25E89-FCEB-4BB9-B388-AD9366DC20A5"
+				},
+				{
+					"id": "C415DAFD-75A6-48F7-BF4F-5603EB0BCE9B"
+				},
+				{
+					"id": "268E9605-1F66-455F-A847-0AB5321FC13D"
+				}
+			]
+		},
+		{
+			"title": "",
+			"notes": "",
+			"items": [
+				{
+					"id": "20446696-370C-4DF1-9463-AB1948220C0F"
+				}
+			]
+		},
+		{
+			"title": "",
+			"notes": "",
+			"items": [
+				{
+					"id": "3059A874-4852-4FEC-A73B-971E8B94DFA1"
+				},
+				{
+					"id": "6AC8E9B4-D76A-4DF3-B5C5-1441400CB9E3"
+				}
+			]
+		},
+		{
+			"title": "",
+			"notes": "",
+			"items": [
+				{
+					"id": "026F5D6E-7442-4ABC-BED9-566E338D11AC"
+				},
+				{
+					"id": "F04D29A0-1338-4B32-8CF9-FF6CED2B8EF8"
+				},
+				{
+					"id": "C2BC4B7F-8D0F-4277-87D9-E432BFB4BF33"
+				}
+			]
+		},
+		{
+			"title": "",
+			"notes": "",
+			"items": [
+				{
+					"id": "FE514CA5-5395-4851-BBB9-96C6289EF26E"
+				},
+				{
+					"id": "BF27BE6B-4C67-4CD4-9C12-5407A96FB123"
+				},
+				{
+					"id": "5D920176-1B4F-47D9-AB95-3463049F917D"
+				}
+			]
+		},
+		{
+			"title": "",
+			"notes": "",
+			"items": [
+				{
+					"id": "7FB0FFA6-1460-43E6-8D35-43754582D923"
+				},
+				{
+					"id": "F0FB4E69-46DC-4EB5-B747-4F7381F534DF"
+				},
+				{
+					"id": "CC75C283-E809-4F9B-A2F6-A32C1C2E6FBA"
+				}
+			]
+		},
+		{
+			"title": "",
+			"notes": "",
+			"items": [
+				{
+					"id": "D52DDBAD-9300-48A3-94BA-A532CA02051A"
+				}
+			]
+		},
+		{
+			"title": "NUS",
+			"notes": "",
+			"items": [
+				{
+					"id": "BA29CD6A-1B8F-4F8D-99F3-C673C26587FA",
+					"trim": {
+						"start": 0.6,
+						"end": 1.93
+					}
+				},
+				{
+					"id": "FE752062-7B48-4C27-A8AD-38C4C1BA487F",
+					"focus": {
+						"x": 1,
+						"y": 0.762
+					},
+					"zoom": 1.26,
+					"trim": {
+						"start": 0.17,
+						"end": 1.5
+					}
+				}
+			],
+			"layout": {
+				"kind": "bubble",
+				"bubbles": [
+					{
+						"size": 0.37,
+						"x": 0.264,
+						"y": 0.167
+					}
+				]
+			},
+			"done": true
+		},
+		{
+			"title": "",
+			"notes": "",
+			"items": [
+				{
+					"id": "9B46649F-05C4-4023-AC0C-27BAB1D1030F"
+				},
+				{
+					"id": "BDC547C0-35A9-4864-9C25-DA65865F0596"
+				},
+				{
+					"id": "7F8B91C1-49FF-4EC5-A785-DFE941FC6CAE"
+				}
+			]
+		},
+		{
+			"title": "",
+			"notes": "",
+			"items": [
+				{
+					"id": "6F191393-45BC-48D5-AD73-E14251861815"
+				},
+				{
+					"id": "45490D6A-527D-45F3-9C63-F346DD330B4C"
+				},
+				{
+					"id": "4E454290-32A8-4C66-80A8-36823287A891"
+				},
+				{
+					"id": "C0C64314-F18E-4ADA-9990-B4ACDE73C40C"
+				}
+			]
+		},
+		{
+			"title": "",
+			"notes": "",
+			"items": [
+				{
+					"id": "390A0827-1D48-4A28-A386-1741C3178D7C"
+				},
+				{
+					"id": "2E7F998B-4D9D-4209-B52C-2BC35F9C129F"
+				},
+				{
+					"id": "5BD50484-EC5A-46F8-AC83-9DE5ED78E2B8"
+				}
+			]
+		},
+		{
+			"title": "",
+			"notes": "",
+			"items": [
+				{
+					"id": "842E2934-D01F-4824-96C9-B0FF4032CBFB"
+				},
+				{
+					"id": "92769629-BDBE-4405-8254-986E3538C926"
+				},
+				{
+					"id": "55734F51-A1C0-49A3-A87C-250C9ADE014D"
+				}
+			]
+		},
+		{
+			"title": "",
+			"notes": "",
+			"items": [
+				{
+					"id": "F69252A1-52A0-443E-B97F-6D8A349CFF26"
+				},
+				{
+					"id": "44C093A7-1F81-4AF6-B2C1-045DB1B10AA5"
+				},
+				{
+					"id": "46B1F070-706D-41D2-80CA-7644229755E5"
+				}
+			]
+		},
+		{
+			"title": "",
+			"notes": "",
+			"items": [
+				{
+					"id": "8D32ABE5-1593-4E8F-BC60-12DAA0ED7D1D"
+				},
+				{
+					"id": "42B65AEA-23EA-44D6-BE72-904576611279"
+				},
+				{
+					"id": "2FD42508-2F5B-4F9F-A072-5D57977BBCFC"
+				}
+			]
+		},
+		{
+			"title": "",
+			"notes": "",
+			"items": [
+				{
+					"id": "245D6AF4-8981-48CC-B6B1-2D559C46CA8F"
+				},
+				{
+					"id": "7AD191FA-920E-4B66-A13B-9BEAB0F87E2E"
+				},
+				{
+					"id": "46811F43-F7F5-4C25-A7C8-1DF776B20086"
+				},
+				{
+					"id": "C5B62D6C-EE48-4AE6-8962-233BA6CAE95E"
+				}
+			]
+		},
+		{
+			"title": "",
+			"notes": "",
+			"items": [
+				{
+					"id": "0C7EDAE1-79F6-49D3-BFF3-224B65641599"
+				},
+				{
+					"id": "9AF6A62E-5EB9-4738-B4AA-56D732045789"
+				},
+				{
+					"id": "88213782-B2AC-4CBB-AA14-AB43DA9E55AB"
+				},
+				{
+					"id": "AEABB1B8-D6CE-4656-9B7A-AAAA5924CB9A"
+				}
+			]
+		},
+		{
+			"title": "",
+			"notes": "",
+			"items": [
+				{
+					"id": "8984AA03-866B-431E-89C2-2A8C9F5C0E41"
+				},
+				{
+					"id": "1C25015C-DAF3-4411-ADF5-79E7DD6BFA14"
+				}
+			]
+		},
+		{
+			"title": "",
+			"notes": "",
+			"items": [
+				{
+					"id": "BA469171-1EA3-4947-9244-88EBBE98E041"
+				},
+				{
+					"id": "2896F199-6BEB-47CB-AE47-1A27F57F7CA0"
+				},
+				{
+					"id": "5DCB58CD-4B99-416A-A83E-F3138FBACC9A"
+				},
+				{
+					"id": "A54A05CF-C2F3-46CE-B38F-1564A8FC4559"
+				},
+				{
+					"id": "C986795D-2457-42CC-9C83-64E7BF22433E"
+				},
+				{
+					"id": "63320244-B14C-4EDD-AF22-CC98AA1D5C1C"
+				}
+			]
+		},
+		{
+			"title": "",
+			"notes": "",
+			"items": [
+				{
+					"id": "E05AE211-C0D8-4D24-A32D-7E001115D775"
+				},
+				{
+					"id": "81A6CA0F-84CB-47B9-B61C-ACB1F23DF27E"
+				},
+				{
+					"id": "95535C36-2DA7-48FE-931B-920645658404"
+				}
+			]
+		},
+		{
+			"title": "NUS",
+			"notes": "",
+			"items": [
+				{
+					"id": "6441C1B4-1CCE-4746-A0C2-DA5B6AD90965",
+					"trim": {
+						"start": 0.84,
+						"end": 2.56
+					}
+				}
+			],
+			"done": true
+		},
+		{
+			"title": "",
+			"notes": "",
+			"items": [
+				{
+					"id": "B9F2C175-83D3-4058-8280-AD0EF9BE276C"
+				}
+			]
+		},
+		{
+			"title": "",
+			"notes": "",
+			"items": [
+				{
+					"id": "E49AF023-E7E4-4E5C-93EB-C8731529A0C5"
+				},
+				{
+					"id": "465059CA-8B72-4AB9-854F-DD6C519AD9BA"
+				},
+				{
+					"id": "5793627F-0022-4AF9-AAA1-0CA3EB9AE521"
+				}
+			]
+		},
+		{
+			"title": "",
+			"notes": "",
+			"items": [
+				{
+					"id": "A705E850-AE44-4AFC-9EF2-C089C6950D85"
+				},
+				{
+					"id": "AE1F7548-9DB6-4EF7-AC38-5F38923D89D6"
+				},
+				{
+					"id": "AFD4650D-A351-4DA2-80CC-D12591B47E3F"
+				}
+			]
+		},
+		{
+			"title": "",
+			"notes": "",
+			"items": [
+				{
+					"id": "0C4B2C63-3B52-494D-BBA1-2DB7EAECF84A"
+				},
+				{
+					"id": "0EBF9A7B-19DC-421D-BE4D-81894EF07C24"
+				},
+				{
+					"id": "99A4C7F4-ED78-4B7F-8F40-E3998669A610"
+				}
+			]
+		},
+		{
+			"title": "",
+			"notes": "",
+			"items": [
+				{
+					"id": "0B715DC5-3A5C-4A59-A7C5-60678AA4B7F4"
+				},
+				{
+					"id": "CBB82BE7-977A-4562-8B46-EE5C08AF65AE"
+				},
+				{
+					"id": "91AA92EE-2A82-49BE-8C46-E7BF878E4D7C"
+				}
+			]
+		},
+		{
+			"title": "",
+			"notes": "",
+			"items": [
+				{
+					"id": "DE70B286-6B51-42C6-BDFD-ECA371087487"
+				}
+			]
+		},
+		{
+			"title": "",
+			"notes": "",
+			"items": [
+				{
+					"id": "3AC14CDC-D4DD-4602-A01B-29229678795C"
+				},
+				{
+					"id": "45709799-BA85-4769-ABE7-B1D9068017EA"
+				},
+				{
+					"id": "C828873E-06F7-44AD-87A9-F6BFB65FEDC3"
+				}
+			]
+		},
+		{
+			"title": "",
+			"notes": "",
+			"items": [
+				{
+					"id": "58785E60-2B8F-461C-B4A7-20855035FBE0"
+				}
+			]
+		},
+		{
+			"title": "",
+			"notes": "",
+			"items": [
+				{
+					"id": "40E6E521-9259-40D6-8437-0957FC20B319"
+				}
+			]
+		}
+	],
+	"excluded": [],
+	"burst": {
+		"notes": "",
+		"items": [
+			{
+				"id": "B7C988F2-71F1-4867-B445-3740B201F660"
+			},
+			{
+				"id": "F3DB2631-29F4-42FE-884E-2B9E2A08902F"
+			},
+			{
+				"id": "611F78B2-34C2-45CE-9FC0-5372761861C5"
+			},
+			{
+				"id": "A39B674A-19F6-43BC-98E2-0AFC8EC0C4E8"
+			},
+			{
+				"id": "155C7F9F-7831-4575-AF8F-5C298B5CECD4"
+			},
+			{
+				"id": "9C70212E-34EA-4E36-9B27-A3090B9D9D77"
+			},
+			{
+				"id": "BB8678FB-6106-49BB-997C-D35C480ABCE7"
+			},
+			{
+				"id": "953311B1-F92B-480B-A23F-EAB52E769D4B"
+			},
+			{
+				"id": "71A346D5-3257-4D33-AC7D-02B7B485A379"
+			},
+			{
+				"id": "1EA0071A-924E-4064-8507-F164BA2995A8"
+			},
+			{
+				"id": "3697BA07-B347-48EC-A785-0962E019F7E6"
+			},
+			{
+				"id": "CD0B3CDE-4885-4F37-A20C-32A4272679F9"
+			},
+			{
+				"id": "CD52F6CC-6BC7-44A0-B002-6E7D47C80422"
+			},
+			{
+				"id": "F0427F41-D8AE-4E84-BA96-6E8C1F1C2978"
+			},
+			{
+				"id": "38FFA7E7-134A-4BA4-A7D9-297233DD97BF"
+			},
+			{
+				"id": "F303BEFD-E21B-4F05-8F52-4E112D29FD56"
+			},
+			{
+				"id": "DE8E18EA-0741-4BAF-A5C0-294D40F2F427"
+			},
+			{
+				"id": "B7C08678-068C-4DA0-8B05-A3E9482E59F3"
+			},
+			{
+				"id": "8DBFA47E-0D4D-4E33-A78C-1DB1CCD9A24E"
+			},
+			{
+				"id": "0FE9AAAA-051A-4FF3-B1C5-0EBA720CBACA"
+			},
+			{
+				"id": "6DDCA827-2869-41A4-AD36-175E4C8F2A57"
+			},
+			{
+				"id": "02EA35F0-C707-4372-849F-78042E7A83E8"
+			},
+			{
+				"id": "C7B80A30-9ED7-4A19-9AFC-4A9230EC25D4"
+			},
+			{
+				"id": "AC4B1478-A5E4-4CB2-9C27-E9232BB4E85C"
+			},
+			{
+				"id": "875F96DA-AF63-4EE0-A17D-5D42C57BA8F0"
+			},
+			{
+				"id": "0F8C8B04-C2A1-4207-BBCE-FA08635C73CF"
+			},
+			{
+				"id": "D935F4FA-ECB5-4CF2-8652-C65D4BEAFB9D"
+			},
+			{
+				"id": "C2E7166E-419D-4BE1-B184-E6F03E89F1A6"
+			},
+			{
+				"id": "6B671D53-E8A1-4C6D-9469-881344ED199B"
+			},
+			{
+				"id": "5B11483F-4F78-4DDF-881E-952108DAD00A"
+			},
+			{
+				"id": "C7925E72-F1EA-456D-94C7-0E049DF9C83E"
+			},
+			{
+				"id": "2A02DCF4-15EB-40D7-9006-3039C66A001F"
+			}
+		]
+	}
+}
