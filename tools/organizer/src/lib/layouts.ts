@@ -27,29 +27,82 @@ export const PRESETS: Record<number, LayoutPreset[]> = {
 	4: [
 		{ kind: "grid-2x2", label: "2×2" },
 		{ kind: "h-top-l", label: "Top + L" },
-		{ kind: "h-bottom-l", label: "L + Bottom" }
+		{ kind: "h-bottom-l", label: "L + Bottom" },
+		{ kind: "bubbles-3", label: "3 Bubbles" }
 	],
 	5: [
 		{ kind: "cols-3-2", label: "3 | 2" },
-		{ kind: "cols-2-3", label: "2 | 3" }
+		{ kind: "cols-2-3", label: "2 | 3" },
+		{ kind: "bubbles-4", label: "4 Bubbles" }
 	],
 	6: [
 		{ kind: "grid-2x3", label: "2×3" },
-		{ kind: "grid-3x2", label: "3×2" }
+		{ kind: "grid-3x2", label: "3×2" },
+		{ kind: "bubbles-5", label: "5 Bubbles" }
 	]
 }
 
-export const defaultBubbles = (kind: string): BubbleConfig[] =>
-	kind === "bubble"
-		? [{ x: 0.72, y: 0.24, size: 0.38 }]
-		: kind === "bubbles-2"
-			? [
-					{ x: 0.28, y: 0.22, size: 0.4 },
-					{ x: 0.72, y: 0.78, size: 0.4 }
-				]
-			: []
+export const bubbleCount = (kind: string): number => {
+	if (kind === "bubble") return 1
+	const match = /^bubbles-(\d+)$/.exec(kind)
+	return match ? Number(match[1]) : 0
+}
 
-export const isBubbleLayout = (kind: string) => kind === "bubble" || kind === "bubbles-2"
+export const isBubbleLayout = (kind: string) => bubbleCount(kind) > 0
+
+export const presetsForCount = (count: number): LayoutPreset[] => {
+	if (count <= 1) return PRESETS[1]
+	if (count <= 6) return PRESETS[count]
+	return [...PRESETS[6].filter(p => !isBubbleLayout(p.kind)), { kind: `bubbles-${count - 1}`, label: `${count - 1} Bubbles` }]
+}
+
+export const defaultBubbles = (kind: string): BubbleConfig[] => {
+	const count = bubbleCount(kind)
+	if (count <= 0) return []
+	if (count === 1) return [{ x: 0.72, y: 0.24, size: 0.38 }]
+	if (count === 2) {
+		return [
+			{ x: 0.28, y: 0.22, size: 0.4 },
+			{ x: 0.72, y: 0.78, size: 0.4 }
+		]
+	}
+	if (count === 3) {
+		return [
+			{ x: 0.27, y: 0.22, size: 0.34 },
+			{ x: 0.73, y: 0.5, size: 0.34 },
+			{ x: 0.27, y: 0.78, size: 0.34 }
+		]
+	}
+	if (count === 4) {
+		return [
+			{ x: 0.27, y: 0.22, size: 0.32 },
+			{ x: 0.73, y: 0.22, size: 0.32 },
+			{ x: 0.27, y: 0.78, size: 0.32 },
+			{ x: 0.73, y: 0.78, size: 0.32 }
+		]
+	}
+	if (count === 5) {
+		return [
+			{ x: 0.26, y: 0.2, size: 0.28 },
+			{ x: 0.74, y: 0.2, size: 0.28 },
+			{ x: 0.26, y: 0.5, size: 0.28 },
+			{ x: 0.74, y: 0.5, size: 0.28 },
+			{ x: 0.5, y: 0.8, size: 0.28 }
+		]
+	}
+	const cols = count > 10 ? 3 : 2
+	const rows = Math.ceil(count / cols)
+	const size = cols === 3 ? 0.22 : count >= 8 ? 0.24 : 0.26
+	const xs = cols === 3 ? [0.2, 0.5, 0.8] : [0.26, 0.74]
+	return Array.from({ length: count }, (_, i) => {
+		const row = Math.floor(i / cols)
+		const col = i % cols
+		const itemsInRow = row === rows - 1 ? count - row * cols : cols
+		const x = itemsInRow === 1 ? 0.5 : itemsInRow === 2 && cols === 3 ? (col === 0 ? 0.33 : 0.67) : xs[col]
+		const y = rows === 1 ? 0.5 : Math.round((0.16 + (0.68 * row) / (rows - 1)) * 100) / 100
+		return { x, y, size }
+	})
+}
 
 export const autoLayout = (items: FrameItem[], byId: Map<string, LibraryItem>) => {
 	const list = items.map(x => byId.get(x.id)).filter((m): m is LibraryItem => Boolean(m))
@@ -73,8 +126,8 @@ export const autoLayout = (items: FrameItem[], byId: Map<string, LibraryItem>) =
 }
 
 export const resolveLayout = (frame: Frame, byId: Map<string, LibraryItem>) => {
-	const count = Math.min(6, frame.items.filter(x => byId.has(x.id)).length)
-	const presets = PRESETS[count] ?? PRESETS[1]
+	const count = frame.items.filter(x => byId.has(x.id)).length
+	const presets = presetsForCount(count)
 	const saved = frame.layout?.kind
 	const valid = Boolean(saved && presets.some(p => p.kind === saved))
 	const kind = valid && saved ? saved : autoLayout(frame.items, byId)
@@ -84,9 +137,11 @@ export const resolveLayout = (frame: Frame, byId: Map<string, LibraryItem>) => {
 }
 
 export const layoutCapacity = (kind: string) => {
+	const bubbles = bubbleCount(kind)
+	if (bubbles > 0) return bubbles + 1
 	if (kind === "full") return 1
-	if (kind === "stack-2" || kind === "cols-2" || kind === "bubble") return 2
-	if (kind === "rows-3" || kind === "sandwich" || kind === "h-top" || kind === "h-bottom" || kind === "bubbles-2") return 3
+	if (kind === "stack-2" || kind === "cols-2") return 2
+	if (kind === "rows-3" || kind === "sandwich" || kind === "h-top" || kind === "h-bottom") return 3
 	if (kind === "grid-2x2" || kind === "h-top-l" || kind === "h-bottom-l") return 4
 	if (kind === "cols-3-2" || kind === "cols-2-3") return 5
 	return 6

@@ -3,7 +3,7 @@
 import { existsSync, renameSync, statSync } from "node:fs"
 import { join, normalize, resolve } from "node:path"
 import { parseArgs } from "node:util"
-import { resolveLayout } from "./src/lib/layouts"
+import { layoutCapacity, resolveLayout } from "./src/lib/layouts"
 import { analyzeFrameTiming, MAIN_BEATS } from "./src/lib/rewindTiming"
 import type { Frame, LibraryItem, Plan } from "./src/lib/types"
 
@@ -145,8 +145,8 @@ const buildLiveManifestJs = async () => {
 	}
 
 	const mainFrames = activeFrames.map((f: Frame, frameIdx: number) => {
-		const shown = f.items.filter(x => byId.has(x.id)).slice(0, 6)
 		const { kind, bubbles } = resolveLayout(f, byId)
+		const shown = f.items.filter(x => byId.has(x.id)).slice(0, layoutCapacity(kind))
 		const timing = analyzeFrameTiming(f, byId, frameIdx)
 		const firstLib = shown[0] ? byId.get(shown[0].id) : undefined
 		const { date, capturedAt } = formatDate(firstLib?.date)

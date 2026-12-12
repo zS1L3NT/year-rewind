@@ -810,7 +810,8 @@ export function FrameEditor({
 								<div className="flex items-center justify-between">
 									<h2 className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Layout</h2>
 									<span className="text-[11px] text-muted-foreground tabular-nums">
-										{shownItems.length} {shownItems.length === 1 ? "clip" : "clips"} · max 6 shown
+										{shownItems.length} {shownItems.length === 1 ? "clip" : "clips"}
+										{!isBubble ? " · max 6 shown" : ""}
 									</span>
 								</div>
 								<div className="grid grid-cols-3 gap-1.5 sm:grid-cols-5">

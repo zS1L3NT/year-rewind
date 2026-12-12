@@ -1,7 +1,9 @@
 // Visual 9:16 mini-diagram for each layout preset so users immediately see the composition shape.
+import { defaultBubbles, isBubbleLayout } from "@/lib/layouts"
 
 export function LayoutGlyph({ kind, className = "w-6 h-10" }: { kind: string; className?: string }) {
 	const r = "rounded-[1.5px] fill-current"
+	const bubbles = isBubbleLayout(kind) ? defaultBubbles(kind) : []
 	return (
 		<svg viewBox="0 0 18 32" className={className} aria-hidden="true">
 			{kind === "full" && <rect x="1" y="1" width="16" height="30" rx="1.5" className={r} />}
@@ -17,17 +19,18 @@ export function LayoutGlyph({ kind, className = "w-6 h-10" }: { kind: string; cl
 					<rect x="10" y="1" width="7" height="30" rx="1.5" className={r} />
 				</>
 			)}
-			{kind === "bubble" && (
+			{bubbles.length > 0 && (
 				<>
 					<rect x="1" y="1" width="16" height="30" rx="1.5" className="fill-current opacity-40" />
-					<circle cx="12.5" cy="8.5" r="4" className="fill-current stroke-background stroke-[1.2]" />
-				</>
-			)}
-			{kind === "bubbles-2" && (
-				<>
-					<rect x="1" y="1" width="16" height="30" rx="1.5" className="fill-current opacity-40" />
-					<circle cx="6" cy="8" r="3.6" className="fill-current stroke-background stroke-[1.2]" />
-					<circle cx="12" cy="24" r="3.6" className="fill-current stroke-background stroke-[1.2]" />
+					{bubbles.map((b, i) => (
+						<circle
+							key={i}
+							cx={1 + b.x * 16}
+							cy={1 + b.y * 30}
+							r={Math.max(1.5, Math.min(3.8, (b.size * 16) / 2))}
+							className={bubbles.length >= 4 ? "fill-current stroke-background stroke-[1]" : "fill-current stroke-background stroke-[1.2]"}
+						/>
+					))}
 				</>
 			)}
 			{kind === "h-top" && (

@@ -1256,7 +1256,7 @@
         if (t === "collage2v") {
           return `<div class="collage-2v">${slot.items.map((_, idx) => cell(idx)).join("")}</div>`;
         }
-        if (t === "bubble" || t === "bubbles-2") {
+        if (t === "bubble" || /^bubbles-\d+$/.test(t)) {
           const bubbles = (slot.bubbles || []).map((b, bi) => {
             const idx = bi + 1;
             if (!slot.items[idx]) return "";

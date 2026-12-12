@@ -3,7 +3,7 @@
 import { existsSync, mkdirSync } from "node:fs"
 import { extname, join, resolve } from "node:path"
 import { parseArgs } from "node:util"
-import { resolveLayout } from "./src/lib/layouts"
+import { layoutCapacity, resolveLayout } from "./src/lib/layouts"
 import { analyzeFrameTiming, MAIN_BEATS } from "./src/lib/rewindTiming"
 import type { Frame, LibraryItem, Plan } from "./src/lib/types"
 
@@ -139,8 +139,8 @@ const mainFrames = new Array<{
 let completedFrames = 0
 const buildFrame = async (i: number) => {
 	const f: Frame = activeFrames[i]
-	const shown = f.items.filter(x => byId.has(x.id)).slice(0, 6)
 	const { kind, bubbles } = resolveLayout(f, byId)
+	const shown = f.items.filter(x => byId.has(x.id)).slice(0, layoutCapacity(kind))
 	const timing = analyzeFrameTiming(f, byId, i)
 	const firstLib = shown[0] ? byId.get(shown[0].id) : undefined
 	const { date, capturedAt } = formatDate(firstLib?.date)
