@@ -12,3 +12,7 @@ Thumbs.db
 # Apple Photos imports (regenerate with tools/organizer/import.ts)
 src/*/media/originals/
 src/*/media/previews/
+
+# Generated organizer build & full-quality export clips
+tools/organizer/dist/
+src/*/assets/frames/
