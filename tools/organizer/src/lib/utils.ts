@@ -1,0 +1,11 @@
+import { type ClassValue, clsx } from "clsx"
+import { twMerge } from "tailwind-merge"
+
+export const cn = (...inputs: ClassValue[]) => twMerge(clsx(inputs))
+
+export const clamp = (v: number, min: number, max: number) => Math.min(max, Math.max(min, v))
+export const round3 = (v: number) => Math.round(v * 1000) / 1000
+export const round2 = (v: number) => Math.round(v * 100) / 100
+export const pad = (n: number) => String(n).padStart(2, "0")
+export const clock = (s: number) => `${Math.floor(s / 60)}:${pad(Math.round(s % 60))}`
+export const mediaSrc = (rel: string) => `/media/${rel.split("/").map(encodeURIComponent).join("/")}`

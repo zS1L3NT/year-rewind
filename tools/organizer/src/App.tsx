@@ -1,0 +1,1239 @@
+import * as DialogPrimitive from "@radix-ui/react-dialog"
+import { Download, Film, Images, Minus, Plus, Redo2, RefreshCw, Trash2, Undo2 } from "lucide-react"
+import { useCallback, useEffect, useMemo, useRef, useState } from "react"
+import { toast } from "sonner"
+import { ExportModal } from "@/components/ExportModal"
+import { FrameBoard } from "@/components/FrameBoard"
+import { FrameEditor } from "@/components/FrameEditor"
+import { type FilterMode, type KindFilter, LibraryPanel } from "@/components/LibraryPanel"
+import { LightboxViewer } from "@/components/LightboxViewer"
+import { ResizeHandle } from "@/components/ResizeHandle"
+import { RewindPreviewModal } from "@/components/RewindPreviewModal"
+import {
+	AlertDialog,
+	AlertDialogAction,
+	AlertDialogCancel,
+	AlertDialogContent,
+	AlertDialogDescription,
+	AlertDialogTitle
+} from "@/components/ui/alert-dialog"
+import { Button } from "@/components/ui/button"
+import { Toaster } from "@/components/ui/sonner"
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip"
+import { defaultBubbles, isBubbleLayout, resolveLayout } from "@/lib/layouts"
+import { analyzeFrameTiming, MAIN_BEATS } from "@/lib/rewindTiming"
+import { type ApiState, BURST, type BubbleConfig, type Frame, type FrameItem, type FrameKey, type LibraryItem, type Plan } from "@/lib/types"
+import { clamp, cn, pad, round2 } from "@/lib/utils"
+
+interface UndoStep {
+	plan: string
+	frame: FrameKey | null
+}
+
+interface PaneWidths {
+	rail: number
+	inspector: number
+	drawer: number
+	boardLibrary: number
+}
+
+const DEFAULT_PANES: PaneWidths = {
+	rail: 164,
+	inspector: 410,
+	drawer: 360,
+	boardLibrary: 460
+}
+
+const isBlankFrame = (f: Frame) => !f.items.length && !f.title && !f.notes && !f.layout
+const namedSection = (k: FrameKey) => (k === BURST ? "the burst" : `Frame ${pad(k + 1)}`)
+
+const readStoredView = () => {
+	try {
+		return JSON.parse(localStorage.getItem("organizer-view") ?? "{}") as {
+			filter?: FilterMode
+			kind?: KindFilter
+			frame?: FrameKey | null
+			size?: number
+		}
+	} catch {
+		return {}
+	}
+}
+
+const readStoredPanes = (): PaneWidths => {
+	try {
+		const raw = JSON.parse(localStorage.getItem("organizer-panes") ?? "{}")
+		return {
+			rail: Number(raw.rail) || DEFAULT_PANES.rail,
+			inspector: Number(raw.inspector) || DEFAULT_PANES.inspector,
+			drawer: Number(raw.drawer) || DEFAULT_PANES.drawer,
+			boardLibrary: Number(raw.boardLibrary) || DEFAULT_PANES.boardLibrary
+		}
+	} catch {
+		return DEFAULT_PANES
+	}
+}
+
+export function App() {
+	const stored = useMemo(readStoredView, [])
+
+	const [year, setYear] = useState("")
+	const [items, setItems] = useState<LibraryItem[]>([])
+	const [plan, setPlan] = useState<Plan | null>(null)
+	const [saveStatus, setSaveStatus] = useState("Loading…")
+	const [syncing, setSyncing] = useState(false)
+
+	const [filter, setFilter] = useState<FilterMode>(stored.filter ?? "unplaced")
+	const [kind, setKind] = useState<KindFilter>(stored.kind ?? "all")
+	const [tileSize, setTileSize] = useState<number>(Number(stored.size) || 128)
+	const [panes, setPanes] = useState<PaneWidths>(readStoredPanes)
+	const [activeFrame, setActiveFrame] = useState<FrameKey | null>(stored.frame ?? null)
+	const [libraryOpen, setLibraryOpen] = useState<boolean>(false)
+	const [isWideDesktop, setIsWideDesktop] = useState<boolean>(() =>
+		typeof window !== "undefined" ? window.matchMedia("(min-width: 1280px)").matches : true
+	)
+	const [boardLibraryOpen, setBoardLibraryOpen] = useState<boolean | null>(null)
+	const [selected, setSelected] = useState<Set<string>>(new Set())
+	const [anchor, setAnchor] = useState<string | null>(null)
+	const [viewerId, setViewerId] = useState<string | null>(null)
+	const [viewerFrame, setViewerFrame] = useState<FrameKey | null>(null)
+	const [watchRewindOpen, setWatchRewindOpen] = useState(false)
+	const [watchStartIdx, setWatchStartIdx] = useState(0)
+	const [exportOpen, setExportOpen] = useState(false)
+	const [pruneConfirmOpen, setPruneConfirmOpen] = useState(false)
+
+	const [undoCount, setUndoCount] = useState(0)
+	const [redoCount, setRedoCount] = useState(0)
+
+	const versionRef = useRef("")
+	const planRef = useRef<Plan | null>(null)
+	const activeFrameRef = useRef<FrameKey | null>(activeFrame)
+	const undoRef = useRef<UndoStep[]>([])
+	const redoRef = useRef<UndoStep[]>([])
+	const saveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+	const savingRef = useRef<Promise<void>>(Promise.resolve())
+	const textDirtyRef = useRef(false)
+	const libraryTriggerRef = useRef<HTMLButtonElement | null>(null)
+
+	planRef.current = plan
+	activeFrameRef.current = activeFrame
+
+	const byId = useMemo(() => new Map(items.map(i => [i.id, i])), [items])
+
+	const placement = useMemo(() => {
+		const map = new Map<string, FrameKey>()
+		if (!plan) return map
+		plan.frames.forEach((f, i) => f.items.forEach(x => map.set(x.id, i)))
+		plan.burst.items.forEach(x => map.set(x.id, BURST))
+		return map
+	}, [plan])
+
+	const nextEmptyFrame = useMemo(() => {
+		if (!plan) return 0
+		const i = plan.frames.findIndex(f => !f.items.length)
+		return i === -1 ? plan.frames.length : i
+	}, [plan])
+
+	const load = useCallback(async () => {
+		const state: ApiState = await (await fetch("/api/state")).json()
+		const nextPlan: Plan = {
+			...state.plan,
+			burst: state.plan.burst ?? { notes: "", items: [] },
+			excluded: state.plan.excluded ?? []
+		}
+		versionRef.current = state.version
+		planRef.current = nextPlan
+		undoRef.current = []
+		redoRef.current = []
+		setUndoCount(0)
+		setRedoCount(0)
+		setYear(state.year)
+		setItems(state.library.items)
+		setPlan(nextPlan)
+		document.title = `Rewind ${state.year} Organizer`
+		setSaveStatus("Saved")
+
+		setBoardLibraryOpen(prev => {
+			if (prev !== null) return prev
+			const placedIds = new Set<string>()
+			nextPlan.frames.forEach(f => f.items.forEach(x => placedIds.add(x.id)))
+			nextPlan.burst.items.forEach(x => placedIds.add(x.id))
+			const excl = new Set(nextPlan.excluded)
+			const unplaced = state.library.items.filter(i => !placedIds.has(i.id) && !excl.has(i.id)).length
+			return unplaced > 0
+		})
+	}, [])
+
+	useEffect(() => {
+		load().catch(() => setSaveStatus("Failed to load"))
+	}, [load])
+
+	useEffect(() => {
+		try {
+			localStorage.setItem("organizer-view", JSON.stringify({ filter, kind, frame: activeFrame, size: tileSize }))
+		} catch {}
+	}, [filter, kind, activeFrame, tileSize])
+
+	useEffect(() => {
+		const mq = window.matchMedia("(min-width: 1280px)")
+		const onChange = () => setIsWideDesktop(mq.matches)
+		mq.addEventListener("change", onChange)
+		return () => mq.removeEventListener("change", onChange)
+	}, [])
+
+	useEffect(() => {
+		try {
+			localStorage.setItem("organizer-panes", JSON.stringify(panes))
+		} catch {}
+	}, [panes])
+
+	useEffect(() => {
+		if (!plan) return
+		if (typeof activeFrame === "number" && activeFrame >= plan.frames.length) {
+			setActiveFrame(null)
+		}
+	}, [plan, activeFrame])
+
+	const flush = useCallback(() => {
+		savingRef.current = savingRef.current.then(async () => {
+			if (!saveTimerRef.current || !planRef.current) return
+			clearTimeout(saveTimerRef.current)
+			saveTimerRef.current = null
+			try {
+				const res = await fetch("/api/plan", {
+					method: "PUT",
+					body: JSON.stringify({ plan: planRef.current, version: versionRef.current })
+				})
+				if (res.status === 409) {
+					toast("frames.json changed on disk — reloaded latest state")
+					await load()
+					return
+				}
+				if (!res.ok) throw new Error(res.statusText)
+				const data = (await res.json()) as { version: string }
+				versionRef.current = data.version
+				setSaveStatus("Saved")
+			} catch {
+				setSaveStatus("Retrying save…")
+				saveTimerRef.current = setTimeout(flush, 3000)
+			}
+		})
+		return savingRef.current
+	}, [load])
+
+	const scheduleSave = useCallback(() => {
+		setSaveStatus("Saving…")
+		if (saveTimerRef.current) clearTimeout(saveTimerRef.current)
+		saveTimerRef.current = setTimeout(flush, 300)
+	}, [flush])
+
+	useEffect(() => {
+		const onPageHide = () => {
+			if (saveTimerRef.current && planRef.current) {
+				fetch("/api/plan", {
+					method: "PUT",
+					body: JSON.stringify({ plan: planRef.current, version: versionRef.current }),
+					keepalive: true
+				})
+			}
+		}
+		const onFocus = async () => {
+			await savingRef.current
+			if (saveTimerRef.current || syncing) return
+			try {
+				const state: ApiState = await (await fetch("/api/state")).json()
+				if (state.version !== versionRef.current && !saveTimerRef.current) load()
+			} catch {}
+		}
+		window.addEventListener("pagehide", onPageHide)
+		window.addEventListener("focus", onFocus)
+		return () => {
+			window.removeEventListener("pagehide", onPageHide)
+			window.removeEventListener("focus", onFocus)
+		}
+	}, [load, syncing])
+
+	const mutate = useCallback(
+		(fn: (draft: Plan) => void, opts?: { skipHistory?: boolean; nextFrame?: FrameKey | null }) => {
+			const cur = planRef.current
+			if (!cur) return
+			const beforeStr = JSON.stringify(cur)
+			const draft: Plan = JSON.parse(beforeStr)
+			fn(draft)
+			const afterStr = JSON.stringify(draft)
+			if (afterStr === beforeStr) return
+			if (!opts?.skipHistory) {
+				undoRef.current.push({ plan: beforeStr, frame: activeFrameRef.current })
+				if (undoRef.current.length > 200) undoRef.current.shift()
+				redoRef.current = []
+				setUndoCount(undoRef.current.length)
+				setRedoCount(0)
+			}
+			planRef.current = draft
+			setPlan(draft)
+			if (opts && "nextFrame" in opts) setActiveFrame(opts.nextFrame ?? null)
+			scheduleSave()
+		},
+		[scheduleSave]
+	)
+
+	const undo = useCallback(() => {
+		if (!undoRef.current.length || !planRef.current) return
+		redoRef.current.push({ plan: JSON.stringify(planRef.current), frame: activeFrameRef.current })
+		const step = undoRef.current.pop()!
+		const restored: Plan = JSON.parse(step.plan)
+		planRef.current = restored
+		setPlan(restored)
+		setActiveFrame(step.frame)
+		setUndoCount(undoRef.current.length)
+		setRedoCount(redoRef.current.length)
+		scheduleSave()
+	}, [scheduleSave])
+
+	const redo = useCallback(() => {
+		if (!redoRef.current.length || !planRef.current) return
+		undoRef.current.push({ plan: JSON.stringify(planRef.current), frame: activeFrameRef.current })
+		const step = redoRef.current.pop()!
+		const restored: Plan = JSON.parse(step.plan)
+		planRef.current = restored
+		setPlan(restored)
+		setActiveFrame(step.frame)
+		setUndoCount(undoRef.current.length)
+		setRedoCount(redoRef.current.length)
+		scheduleSave()
+	}, [scheduleSave])
+
+	const detachFromDraft = (draft: Plan, ids: string[]) => {
+		const set = new Set(ids)
+		for (const f of [...draft.frames, draft.burst]) f.items = f.items.filter(x => !set.has(x.id))
+		draft.excluded = draft.excluded.filter(id => !set.has(id))
+	}
+
+	const placeItems = useCallback(
+		(ids: string[], dest: FrameKey, insertBeforeIdx?: number) => {
+			if (!ids.length) return
+			setSelected(new Set())
+			mutate(draft => {
+				if (dest !== BURST) {
+					while (draft.frames.length <= dest) draft.frames.push({ title: "", notes: "", items: [] })
+				}
+				const existing = new Map<string, FrameItem>()
+				for (const f of [...draft.frames, draft.burst]) {
+					for (const x of f.items) existing.set(x.id, x)
+				}
+				detachFromDraft(draft, ids)
+				const list = dest === BURST ? draft.burst.items : draft.frames[dest].items
+				const mapped = ids.map(id => existing.get(id) ?? { id })
+				if (insertBeforeIdx !== undefined) list.splice(insertBeforeIdx, 0, ...mapped)
+				else list.push(...mapped)
+			})
+			toast(`${ids.length > 1 ? `${ids.length} items placed` : "Placed"} in ${namedSection(dest)}`, {
+				action: { label: "Undo", onClick: undo }
+			})
+		},
+		[mutate, undo]
+	)
+
+	const unplaceItems = useCallback(
+		(ids: string[]) => {
+			if (!ids.length) return
+			setSelected(new Set())
+			mutate(draft => detachFromDraft(draft, ids))
+			toast(`Removed ${ids.length > 1 ? `${ids.length} items` : "item"} from frame`, {
+				action: { label: "Undo", onClick: undo }
+			})
+		},
+		[mutate, undo]
+	)
+
+	const excludeItems = useCallback(
+		(ids: string[]) => {
+			if (!ids.length) return
+			setSelected(new Set())
+			mutate(draft => {
+				detachFromDraft(draft, ids)
+				draft.excluded.push(...ids)
+			})
+			toast(`Excluded ${ids.length > 1 ? `${ids.length} items` : "item"}`, {
+				action: { label: "Undo", onClick: undo }
+			})
+		},
+		[mutate, undo]
+	)
+
+	const moveFrame = useCallback(
+		(from: number, at: number, where: "over" | "gap-before" | "gap-after") => {
+			const to = at + (where === "gap-after" ? 1 : 0)
+			if (where === "over" ? from === at : to === from || to === from + 1) return
+			mutate(draft => {
+				const frames = draft.frames
+				const moving = frames[from]
+				if (where === "over") {
+					;[frames[from], frames[at]] = [frames[at], moving]
+					return
+				}
+				frames[from] = { title: "", notes: "", items: [] }
+				const hole = frames.findIndex((f, i) => i >= to && isBlankFrame(f))
+				if (hole !== -1) frames.splice(hole, 1)
+				frames.splice(to, 0, moving)
+			})
+		},
+		[mutate]
+	)
+
+	const handleFrameOp = useCallback(
+		(op: "earlier" | "later" | "insert" | "delete", idx: number) => {
+			if (!planRef.current) return
+			let nextFrame: FrameKey | null = idx
+			mutate(draft => {
+				const frames = draft.frames
+				if (op === "earlier" && idx > 0) {
+					;[frames[idx - 1], frames[idx]] = [frames[idx], frames[idx - 1]]
+					nextFrame = idx - 1
+				} else if (op === "later" && idx < frames.length - 1) {
+					;[frames[idx + 1], frames[idx]] = [frames[idx], frames[idx + 1]]
+					nextFrame = idx + 1
+				} else if (op === "insert") {
+					frames.splice(idx + 1, 0, { title: "", notes: "", items: [] })
+					nextFrame = idx + 1
+				} else if (op === "delete") {
+					frames.splice(idx, 1)
+					nextFrame = frames.length ? Math.min(idx, frames.length - 1) : null
+				}
+			})
+			setActiveFrame(nextFrame)
+		},
+		[mutate]
+	)
+
+	const handleUpdateText = useCallback(
+		(key: FrameKey, field: "title" | "notes", value: string) => {
+			const skip = textDirtyRef.current
+			textDirtyRef.current = true
+			mutate(
+				draft => {
+					if (key === BURST) {
+						if (field === "notes") draft.burst.notes = value
+					} else {
+						draft.frames[key][field] = value
+					}
+				},
+				{ skipHistory: skip }
+			)
+		},
+		[mutate]
+	)
+
+	useEffect(() => {
+		const resetDirty = () => {
+			textDirtyRef.current = false
+		}
+		window.addEventListener("focusout", resetDirty)
+		return () => window.removeEventListener("focusout", resetDirty)
+	}, [])
+
+	const handleSetLayout = useCallback(
+		(idx: number, layoutKind: string) => {
+			mutate(draft => {
+				const f = draft.frames[idx]
+				const prev = resolveLayout(f, byId)
+				const next = { ...(f.layout ?? {}), kind: layoutKind }
+				if (isBubbleLayout(layoutKind)) {
+					const defaults = defaultBubbles(layoutKind)
+					next.bubbles = defaults.map((d, i) => ({ ...d, ...(prev.bubbles[i] ?? {}) }))
+				} else {
+					delete next.bubbles
+				}
+				f.layout = next
+			})
+		},
+		[mutate, byId]
+	)
+
+	const handleUpdateFocus = useCallback(
+		(idx: number, slotIdx: number, focus: { x: number; y: number } | undefined) => {
+			mutate(draft => {
+				const item = draft.frames[idx]?.items[slotIdx]
+				if (!item) return
+				if (focus) item.focus = focus
+				else delete item.focus
+			})
+		},
+		[mutate]
+	)
+
+	const handleUpdateZoom = useCallback(
+		(idx: number, slotIdx: number, zoom: number | undefined, skipHistory = false) => {
+			mutate(
+				draft => {
+					const item = draft.frames[idx]?.items[slotIdx]
+					if (!item) return
+					if (zoom && zoom > 1) item.zoom = zoom
+					else delete item.zoom
+				},
+				{ skipHistory }
+			)
+		},
+		[mutate]
+	)
+
+	// Single undo step for resetting both focus and zoom on one clip.
+	const handleResetClipFraming = useCallback(
+		(idx: number, slotIdx: number) => {
+			mutate(draft => {
+				const item = draft.frames[idx]?.items[slotIdx]
+				if (!item) return
+				delete item.focus
+				delete item.zoom
+			})
+		},
+		[mutate]
+	)
+
+	const handleUpdateBubble = useCallback(
+		(idx: number, bubbleIdx: number, bubble: BubbleConfig, layoutKind: string, allBubbles: BubbleConfig[], skipHistory = false) => {
+			mutate(
+				draft => {
+					const f = draft.frames[idx]
+					if (!f) return
+					f.layout = {
+						...(f.layout ?? {}),
+						kind: layoutKind,
+						bubbles: allBubbles.map((b, i) => (i === bubbleIdx ? bubble : b))
+					}
+				},
+				{ skipHistory }
+			)
+		},
+		[mutate]
+	)
+
+	// True 1-to-1 swap between slot 0 (Main) and slotIdx so untouched bubbles stay put.
+	const handleSwapMain = useCallback(
+		(idx: number, slotIdx: number) => {
+			if (slotIdx <= 0) return
+			mutate(draft => {
+				const list = draft.frames[idx]?.items
+				if (!list || slotIdx >= list.length) return
+				;[list[0], list[slotIdx]] = [list[slotIdx], list[0]]
+			})
+		},
+		[mutate]
+	)
+
+	const handleResetComposer = useCallback(
+		(idx: number) => {
+			mutate(draft => {
+				const f = draft.frames[idx]
+				if (!f) return
+				for (const x of f.items) {
+					delete x.focus
+					delete x.zoom
+				}
+				if (f.layout && isBubbleLayout(f.layout.kind)) {
+					f.layout.bubbles = defaultBubbles(f.layout.kind)
+				}
+			})
+			toast("Reset crop focus, zoom, and bubble positions", { action: { label: "Undo", onClick: undo } })
+		},
+		[mutate, undo]
+	)
+
+	const handleReorderClip = useCallback(
+		(key: FrameKey, fromIdx: number, toIdx: number) => {
+			mutate(draft => {
+				const list = key === BURST ? draft.burst.items : draft.frames[key].items
+				if (fromIdx < 0 || fromIdx >= list.length || toIdx < 0 || toIdx >= list.length) return
+				const [moved] = list.splice(fromIdx, 1)
+				list.splice(toIdx, 0, moved)
+			})
+		},
+		[mutate]
+	)
+
+	const handleSetTrim = useCallback(
+		(itemId: string, trim: { start: number; end: number } | undefined) => {
+			mutate(draft => {
+				for (const f of [...draft.frames, draft.burst]) {
+					const found = f.items.find(x => x.id === itemId)
+					if (found) {
+						if (trim) found.trim = trim
+						else delete found.trim
+						break
+					}
+				}
+			})
+		},
+		[mutate]
+	)
+
+	const handleSetStill = useCallback(
+		(itemId: string, still: boolean) => {
+			mutate(draft => {
+				for (const f of [...draft.frames, draft.burst]) {
+					const found = f.items.find(x => x.id === itemId)
+					if (found) {
+						if (still) found.still = true
+						else delete found.still
+						break
+					}
+				}
+			})
+		},
+		[mutate]
+	)
+
+	const handleUpdateSpeed = useCallback(
+		(idx: number, slotIdx: number, speed: number | undefined, skipHistory = false) => {
+			mutate(
+				draft => {
+					const item = draft.frames[idx]?.items[slotIdx]
+					if (!item) return
+					if (speed && Math.abs(speed - 1) > 0.01) item.speed = speed
+					else delete item.speed
+				},
+				{ skipHistory }
+			)
+		},
+		[mutate]
+	)
+
+	const handleMatchClipSpeeds = useCallback(
+		(idx: number) => {
+			mutate(draft => {
+				const f = draft.frames[idx]
+				if (!f) return
+				const analysis = analyzeFrameTiming(f, byId, idx)
+				if (analysis.clips.length < 2) return
+				const targetDur = analysis.targetDur
+				for (const c of analysis.clips) {
+					const entry = f.items[c.slotIdx]
+					if (!entry) continue
+					const nextSpeed = clamp(round2(c.rawDur / targetDur), 0.25, 16)
+					if (Math.abs(nextSpeed - 1) < 0.03) delete entry.speed
+					else entry.speed = nextSpeed
+				}
+			})
+			toast("Matched all clip speeds in this frame", { action: { label: "Undo", onClick: undo } })
+		},
+		[mutate, byId, undo]
+	)
+
+	const handleToggleDone = useCallback(
+		(idx: number) => {
+			mutate(draft => {
+				const f = draft.frames[idx]
+				if (!f) return
+				if (f.done) delete f.done
+				else f.done = true
+			})
+		},
+		[mutate]
+	)
+
+	const handleSync = useCallback(async () => {
+		setSyncing(true)
+		await flush()
+		try {
+			const res = await fetch("/api/sync", { method: "POST" })
+			let last = ""
+			const reader = res.body?.pipeThrough(new TextDecoderStream()).getReader()
+			if (reader) {
+				for (let r = await reader.read(); !r.done; r = await reader.read()) {
+					const lines = r.value
+						.split("\n")
+						.map(l => l.trim())
+						.filter(Boolean)
+					if (lines.length) {
+						last = lines.at(-1) ?? last
+						setSaveStatus(last)
+					}
+				}
+			}
+			await load()
+			if (last) toast(last)
+		} catch {
+			toast.error("Sync with Photos failed")
+		} finally {
+			setSyncing(false)
+		}
+	}, [flush, load])
+
+	const handleSelectClick = useCallback(
+		(id: string, e: React.MouseEvent, visibleOrder: string[]) => {
+			setSelected(prev => {
+				const next = new Set(prev)
+				if (e.detail > 1) return new Set([id])
+				if (e.shiftKey && anchor) {
+					const [a, b] = [visibleOrder.indexOf(anchor), visibleOrder.indexOf(id)].sort((x, y) => x - y)
+					if (a !== -1 && b !== -1) visibleOrder.slice(a, b + 1).forEach(x => next.add(x))
+					return next
+				}
+				if (e.metaKey || e.ctrlKey) {
+					if (next.has(id)) next.delete(id)
+					else next.add(id)
+					return next
+				}
+				return next.size === 1 && next.has(id) ? new Set() : new Set([id])
+			})
+			setAnchor(id)
+		},
+		[anchor]
+	)
+
+	const browsingList = useMemo(() => {
+		if (!plan) return []
+		if (viewerFrame !== null) {
+			const sec = viewerFrame === BURST ? plan.burst : plan.frames[viewerFrame]
+			return sec ? sec.items.map(x => x.id).filter(id => byId.has(id)) : []
+		}
+		const excl = new Set(plan.excluded)
+		return items
+			.filter(i => {
+				if (kind !== "all" && i.kind !== kind) return false
+				if (filter === "unplaced") return !placement.has(i.id) && !excl.has(i.id)
+				if (filter === "placed") return placement.has(i.id)
+				if (filter === "excluded") return excl.has(i.id)
+				return true
+			})
+			.map(i => i.id)
+	}, [plan, viewerFrame, byId, items, kind, filter, placement])
+
+	// Global keyboard shortcuts (respecting defaultPrevented and interactive widgets like sliders/separators).
+	useEffect(() => {
+		const onKeyDown = (e: KeyboardEvent) => {
+			if (e.defaultPrevented) return
+			const targetEl = e.target as HTMLElement | null
+			const typing = targetEl?.matches("input:not(.send), textarea, select")
+
+			if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "z" && !targetEl?.matches("input, textarea")) {
+				e.preventDefault()
+				if (e.shiftKey) redo()
+				else undo()
+				return
+			}
+			if (typing) {
+				if (e.key === "Escape" || (e.key === "Enter" && (targetEl as HTMLInputElement).type === "number")) {
+					targetEl?.blur()
+				}
+				return
+			}
+			if (targetEl?.matches(".send")) return
+			if (e.metaKey || e.ctrlKey || e.altKey) return
+
+			const inWidget = Boolean(targetEl?.closest('[role="slider"], [role="separator"], [role="menu"], [role="listbox"], [role="combobox"]'))
+			const inButton = Boolean(targetEl?.closest("button, a, [role='button']"))
+
+			if (viewerId) {
+				const idx = browsingList.indexOf(viewerId)
+				if (e.key === "Escape") {
+					e.preventDefault()
+					setViewerId(null)
+					setViewerFrame(null)
+				} else if (e.key === " " && !inButton && !inWidget) {
+					e.preventDefault()
+					setViewerId(null)
+					setViewerFrame(null)
+				} else if (!inWidget && e.key === "ArrowRight" && idx < browsingList.length - 1) {
+					setViewerId(browsingList[idx + 1])
+				} else if (!inWidget && e.key === "ArrowLeft" && idx > 0) {
+					setViewerId(browsingList[idx - 1])
+				} else if (e.key === "Enter" && !inButton && !inWidget) {
+					e.preventDefault()
+					placeItems([viewerId], nextEmptyFrame)
+				} else if (e.key.toLowerCase() === "b" && !inButton) {
+					placeItems([viewerId], BURST)
+				} else if (e.key.toLowerCase() === "x" && !inButton) {
+					excludeItems([viewerId])
+				}
+				return
+			}
+
+			if (e.key === "Escape") {
+				if (libraryOpen) setLibraryOpen(false)
+				else if (selected.size > 0) setSelected(new Set())
+				else if (activeFrame !== null) setActiveFrame(null)
+				return
+			}
+
+			// Suspend Frame Editor navigation shortcuts when the modal Library overlay is open on narrow screens.
+			const overlayLibraryActive = libraryOpen && !isWideDesktop && activeFrame !== null
+
+			if (!inWidget && !overlayLibraryActive && activeFrame !== null && activeFrame !== BURST && planRef.current) {
+				if (e.key === "ArrowLeft" && activeFrame > 0) {
+					setActiveFrame(activeFrame - 1)
+					return
+				}
+				if (e.key === "ArrowRight" && activeFrame < planRef.current.frames.length - 1) {
+					setActiveFrame(activeFrame + 1)
+					return
+				}
+			}
+
+			if (selected.size > 0) {
+				const selArr = [...selected]
+				if (e.key === "Enter" && !targetEl?.matches("button")) {
+					placeItems(selArr, activeFrame ?? nextEmptyFrame)
+				} else if (e.key.toLowerCase() === "b") {
+					placeItems(selArr, BURST)
+				} else if (e.key.toLowerCase() === "x") {
+					excludeItems(selArr)
+				} else if (e.key === "Backspace" || e.key === "Delete") {
+					unplaceItems(selArr)
+				} else if (e.key === " " && selArr.length === 1 && !targetEl?.matches("button, input")) {
+					e.preventDefault()
+					setViewerFrame(null)
+					setViewerId(selArr[0])
+				}
+			}
+		}
+
+		window.addEventListener("keydown", onKeyDown)
+		return () => window.removeEventListener("keydown", onKeyDown)
+	}, [viewerId, browsingList, libraryOpen, isWideDesktop, selected, activeFrame, nextEmptyFrame, undo, redo, placeItems, excludeItems, unplaceItems])
+
+	if (!plan) {
+		return <div className="flex h-full items-center justify-center text-xs text-muted-foreground">Loading Rewind Organizer…</div>
+	}
+
+	const filledCount = plan.frames.filter(f => f.items.length > 0).length
+	const doneCount = plan.frames.filter(f => f.done).length
+	const targetCount = plan.target ?? MAIN_BEATS.length
+	const gap = filledCount - targetCount
+	const unplacedCount = items.length - placement.size - plan.excluded.length
+	const emptyFrameCount = plan.frames.filter(isBlankFrame).length
+
+	const viewerItem = viewerId ? byId.get(viewerId) ?? null : null
+	const viewerEntry = (() => {
+		if (!viewerId) return null
+		const at = placement.get(viewerId)
+		if (at === undefined) return null
+		const sec = at === BURST ? plan.burst : plan.frames[at]
+		return sec?.items.find(x => x.id === viewerId) ?? null
+	})()
+
+	const libraryDrawerEl = (
+		<LibraryPanel
+			items={items}
+			plan={plan}
+			placement={placement}
+			filter={filter}
+			kind={kind}
+			tileSize={tileSize}
+			selected={selected}
+			activeFrame={activeFrame}
+			nextEmptyFrame={nextEmptyFrame}
+			drawerMode
+			onCloseDrawer={() => setLibraryOpen(false)}
+			onFilterChange={f => {
+				setFilter(f)
+				setSelected(new Set())
+			}}
+			onKindChange={setKind}
+			onTileSizeChange={setTileSize}
+			onSelectClick={handleSelectClick}
+			onClearSelection={() => setSelected(new Set())}
+			onPlace={placeItems}
+			onExclude={excludeItems}
+			onUnplace={unplaceItems}
+			onOpenViewer={id => {
+				setViewerFrame(null)
+				setViewerId(id)
+			}}
+		/>
+	)
+
+	return (
+		<TooltipProvider>
+			<div className="flex h-full flex-col overflow-hidden bg-background text-foreground">
+				{activeFrame !== null ? (
+					/* FULL-SCREEN FRAME EDITOR STUDIO */
+					<div className="relative flex min-h-0 flex-1 overflow-hidden">
+						{libraryOpen && isWideDesktop && (
+							<>
+								<div style={{ width: panes.drawer }} className="flex h-full shrink-0">
+									{libraryDrawerEl}
+								</div>
+								<ResizeHandle
+									value={panes.drawer}
+									min={280}
+									max={520}
+									defaultValue={DEFAULT_PANES.drawer}
+									label="Resize media library drawer"
+									onChange={drawer => setPanes(p => ({ ...p, drawer }))}
+								/>
+							</>
+						)}
+
+						{/* Below xl (1280px): real modal Dialog Sheet with focus trap & focus restoration */}
+						{!isWideDesktop && (
+							<DialogPrimitive.Root open={libraryOpen} onOpenChange={setLibraryOpen}>
+								<DialogPrimitive.Portal>
+									<DialogPrimitive.Overlay className="fixed inset-0 z-40 bg-black/55 backdrop-blur-[1px]" />
+									<DialogPrimitive.Content
+										aria-describedby={undefined}
+										onCloseAutoFocus={e => {
+											e.preventDefault()
+											libraryTriggerRef.current?.focus()
+										}}
+										className="fixed inset-y-0 left-0 z-50 h-full w-[360px] max-w-[85vw] border-r border-border bg-background shadow-2xl outline-none"
+									>
+										<DialogPrimitive.Title className="sr-only">Media Library</DialogPrimitive.Title>
+										{libraryDrawerEl}
+									</DialogPrimitive.Content>
+								</DialogPrimitive.Portal>
+							</DialogPrimitive.Root>
+						)}
+
+						<div className="min-w-0 flex-1">
+							<FrameEditor
+								plan={plan}
+								frameKey={activeFrame}
+								byId={byId}
+								saveStatus={saveStatus}
+								canUndo={undoCount > 0}
+								canRedo={redoCount > 0}
+								libraryOpen={libraryOpen}
+								modalOverlayOpen={Boolean(viewerItem) || watchRewindOpen || exportOpen || (libraryOpen && !isWideDesktop)}
+								libraryTriggerRef={libraryTriggerRef}
+								railWidth={panes.rail}
+								inspectorWidth={panes.inspector}
+								onRailWidthChange={rail => setPanes(p => ({ ...p, rail }))}
+								onInspectorWidthChange={inspector => setPanes(p => ({ ...p, inspector }))}
+								onToggleLibrary={() => setLibraryOpen(v => !v)}
+								onBack={() => {
+									setActiveFrame(null)
+									setLibraryOpen(false)
+								}}
+								onSelectFrame={setActiveFrame}
+								onUndo={undo}
+								onRedo={redo}
+								onFrameOp={handleFrameOp}
+								onUpdateText={handleUpdateText}
+								onSetLayout={handleSetLayout}
+								onUpdateFocus={handleUpdateFocus}
+								onUpdateZoom={handleUpdateZoom}
+								onResetClipFraming={handleResetClipFraming}
+								onUpdateBubble={handleUpdateBubble}
+								onSwapMain={handleSwapMain}
+								onResetComposer={handleResetComposer}
+								onReorderClip={handleReorderClip}
+								onDropMediaIntoFrame={(ids, k, idx) => placeItems(ids, k, idx)}
+								onUnplace={unplaceItems}
+								onSetTrim={handleSetTrim}
+								onSetStill={handleSetStill}
+								onUpdateSpeed={handleUpdateSpeed}
+								onMatchClipSpeeds={handleMatchClipSpeeds}
+								onToggleDone={handleToggleDone}
+								onOpenViewer={(id, from) => {
+									setViewerFrame(from)
+									setViewerId(id)
+								}}
+								onOpenWatchRewind={idx => {
+									setWatchStartIdx(idx ?? 0)
+									setWatchRewindOpen(true)
+								}}
+								onOpenExport={() => setExportOpen(true)}
+							/>
+						</div>
+					</div>
+				) : (
+					/* BOARD OVERVIEW (+ collapsible, resizable Library panel) */
+					<>
+						<header className="flex h-12 shrink-0 items-center gap-2.5 border-b border-border bg-card/90 px-4">
+							<h1 className="text-sm font-semibold tracking-tight whitespace-nowrap">
+								Rewind <span className="text-primary">{year}</span>
+							</h1>
+
+							<div className="h-4 w-px bg-border" />
+
+							<Button variant={boardLibraryOpen ? "secondary" : "ghost"} size="sm" onClick={() => setBoardLibraryOpen(v => !v)}>
+								<Images className="h-3.5 w-3.5" />
+								<span>Library</span>
+								{unplacedCount > 0 && (
+									<span className="ml-0.5 rounded-full bg-primary px-1.5 py-px text-[10px] font-bold text-primary-foreground tabular-nums">
+										{unplacedCount}
+									</span>
+								)}
+							</Button>
+
+							<div className="hidden min-w-0 flex-1 items-center gap-4 overflow-hidden text-xs text-muted-foreground md:flex">
+								<span className="whitespace-nowrap tabular-nums">
+									<b className="font-semibold text-foreground">{filledCount}</b>/{plan.frames.length} frames
+								</span>
+								<span className="whitespace-nowrap tabular-nums text-emerald-400">
+									<b className="font-semibold">{doneCount}</b>/{plan.frames.length} done
+								</span>
+								<span className={cn("whitespace-nowrap tabular-nums", gap > 0 && "text-primary font-medium")}>
+									{gap > 0 ? `${gap} to cut` : gap < 0 ? `${-gap} to fill` : "On target"}
+								</span>
+								<span className="hidden whitespace-nowrap tabular-nums xl:inline">
+									<b className="font-semibold text-foreground">{placement.size}</b>/{items.length} placed
+								</span>
+								<span className="hidden whitespace-nowrap tabular-nums 2xl:inline">
+									<b className="font-semibold text-foreground">{plan.burst.items.length}</b> burst
+								</span>
+							</div>
+
+							<div className="flex-1 md:hidden" />
+
+							{/* Board Frames & Target Controls */}
+							<div className="flex items-center gap-1.5">
+								<span className="hidden text-[11px] text-muted-foreground xl:inline">Board</span>
+								<div className="inline-flex items-center rounded-md border border-border bg-background p-0.5" title="Total frames currently on the board">
+									<Tooltip>
+										<TooltipTrigger asChild>
+											<Button
+												variant="ghost"
+												size="icon-xs"
+												onClick={() => {
+													const last = plan.frames.at(-1)
+													if (!last || !isBlankFrame(last)) {
+														toast("The last frame has content. Delete it from its frame editor instead.")
+														return
+													}
+													mutate(d => {
+														d.frames.pop()
+													})
+												}}
+												aria-label="Remove last empty frame"
+											>
+												<Minus className="h-3 w-3" />
+											</Button>
+										</TooltipTrigger>
+										<TooltipContent>Remove last empty frame</TooltipContent>
+									</Tooltip>
+
+									<input
+										type="number"
+										min={1}
+										max={500}
+										value={plan.frames.length}
+										onChange={e => {
+											const n = Math.min(500, Math.max(1, Math.floor(Number(e.target.value)) || 1))
+											if (n === plan.frames.length) return
+											const keep = Math.max(n, plan.frames.findLastIndex(f => !isBlankFrame(f)) + 1)
+											if (keep > n) toast(`Frame ${keep} has content, so the board stops at ${keep}.`)
+											mutate(d => {
+												while (d.frames.length < n) d.frames.push({ title: "", notes: "", items: [] })
+												d.frames.length = Math.max(keep, Math.min(d.frames.length, n))
+											})
+										}}
+										aria-label="Board frame count"
+										className="w-11 bg-transparent text-center font-mono text-xs text-foreground outline-none tabular-nums"
+									/>
+
+									<Tooltip>
+										<TooltipTrigger asChild>
+											<Button
+												variant="ghost"
+												size="icon-xs"
+												onClick={() => mutate(d => d.frames.push({ title: "", notes: "", items: [] }))}
+												aria-label="Add frame at end"
+											>
+												<Plus className="h-3 w-3" />
+											</Button>
+										</TooltipTrigger>
+										<TooltipContent>Add empty frame at end</TooltipContent>
+									</Tooltip>
+								</div>
+
+								{emptyFrameCount > 0 && (
+									<Button variant="secondary" size="sm" onClick={() => setPruneConfirmOpen(true)}>
+										<Trash2 className="h-3.5 w-3.5" />
+										<span className="hidden sm:inline">Remove empty ({emptyFrameCount})</span>
+									</Button>
+								)}
+
+								<label
+									title="Final number of frames needed for the finished rewind"
+									className="hidden items-center gap-1.5 text-xs text-muted-foreground lg:inline-flex"
+								>
+									<span>Target</span>
+									<input
+										type="number"
+										min={1}
+										value={targetCount}
+										onChange={e => {
+											const t = Math.max(1, Math.floor(Number(e.target.value)) || 1)
+											mutate(d => {
+												d.target = t
+											})
+										}}
+										className="w-12 rounded-md border border-border bg-background px-1.5 py-1 text-center font-mono text-xs text-foreground outline-none focus:border-primary tabular-nums"
+									/>
+								</label>
+							</div>
+
+							<div className="flex items-center gap-0.5">
+								<Tooltip>
+									<TooltipTrigger asChild>
+										<Button variant="ghost" size="icon-sm" disabled={undoCount === 0} onClick={undo} aria-label="Undo">
+											<Undo2 className="h-3.5 w-3.5" />
+										</Button>
+									</TooltipTrigger>
+									<TooltipContent>Undo (⌘Z)</TooltipContent>
+								</Tooltip>
+								<Tooltip>
+									<TooltipTrigger asChild>
+										<Button variant="ghost" size="icon-sm" disabled={redoCount === 0} onClick={redo} aria-label="Redo">
+											<Redo2 className="h-3.5 w-3.5" />
+										</Button>
+									</TooltipTrigger>
+									<TooltipContent>Redo (⇧⌘Z)</TooltipContent>
+								</Tooltip>
+							</div>
+
+							<Button
+								variant="secondary"
+								size="sm"
+								onClick={() => {
+									setWatchStartIdx(0)
+									setWatchRewindOpen(true)
+								}}
+							>
+								<Film className="h-3.5 w-3.5 text-primary" />
+								<span className="hidden md:inline">Watch Rewind</span>
+							</Button>
+
+							<Button variant="default" size="sm" onClick={() => setExportOpen(true)}>
+								<Download className="h-3.5 w-3.5" />
+								<span className="hidden sm:inline">Export MP4</span>
+							</Button>
+
+							<Button variant="secondary" size="sm" disabled={syncing} onClick={handleSync}>
+								<RefreshCw className={cn("h-3.5 w-3.5", syncing && "animate-spin")} />
+								<span className="hidden sm:inline">Sync Photos</span>
+							</Button>
+
+							<span className="hidden min-w-[54px] text-right text-[11px] text-muted-foreground sm:inline">{saveStatus}</span>
+						</header>
+
+						<main className="flex min-h-0 flex-1 overflow-hidden">
+							{boardLibraryOpen && (
+								<>
+									<div style={{ width: panes.boardLibrary }} className="flex min-w-[300px] max-w-[60vw] shrink-0">
+										<LibraryPanel
+											items={items}
+											plan={plan}
+											placement={placement}
+											filter={filter}
+											kind={kind}
+											tileSize={tileSize}
+											selected={selected}
+											activeFrame={null}
+											nextEmptyFrame={nextEmptyFrame}
+											onFilterChange={f => {
+												setFilter(f)
+												setSelected(new Set())
+											}}
+											onKindChange={setKind}
+											onTileSizeChange={setTileSize}
+											onSelectClick={handleSelectClick}
+											onClearSelection={() => setSelected(new Set())}
+											onPlace={placeItems}
+											onExclude={excludeItems}
+											onUnplace={unplaceItems}
+											onOpenViewer={id => {
+												setViewerFrame(null)
+												setViewerId(id)
+											}}
+										/>
+									</div>
+									<ResizeHandle
+										value={panes.boardLibrary}
+										min={300}
+										max={680}
+										defaultValue={DEFAULT_PANES.boardLibrary}
+										label="Resize library panel"
+										onChange={boardLibrary => setPanes(p => ({ ...p, boardLibrary }))}
+									/>
+								</>
+							)}
+
+							<FrameBoard
+								plan={plan}
+								byId={byId}
+								nextEmptyFrame={nextEmptyFrame}
+								onOpenFrame={setActiveFrame}
+								onPlace={placeItems}
+								onMoveFrame={moveFrame}
+							/>
+						</main>
+					</>
+				)}
+
+				{viewerItem && (
+					<LightboxViewer
+						item={viewerItem}
+						entry={viewerEntry}
+						placement={placement}
+						plan={plan}
+						browsingList={browsingList}
+						viewerFrame={viewerFrame}
+						nextEmptyFrame={nextEmptyFrame}
+						onClose={() => {
+							setViewerId(null)
+							setViewerFrame(null)
+						}}
+						onNavigate={setViewerId}
+						onPlace={placeItems}
+						onSetTrim={handleSetTrim}
+						onSetStill={handleSetStill}
+					/>
+				)}
+
+				<AlertDialog open={pruneConfirmOpen} onOpenChange={setPruneConfirmOpen}>
+					<AlertDialogContent>
+						<AlertDialogTitle>Remove {emptyFrameCount} empty frames?</AlertDialogTitle>
+						<AlertDialogDescription>
+							All frames with items, titles, notes, or layouts will keep their order. You can undo this with ⌘Z.
+						</AlertDialogDescription>
+						<div className="mt-4 flex justify-end gap-2">
+							<AlertDialogCancel asChild>
+								<Button variant="secondary" size="sm">
+									Cancel
+								</Button>
+							</AlertDialogCancel>
+							<AlertDialogAction asChild>
+								<Button
+									variant="default"
+									size="sm"
+									onClick={() => {
+										setPruneConfirmOpen(false)
+										mutate(d => {
+											d.frames = d.frames.filter(f => !isBlankFrame(f))
+										})
+									}}
+								>
+									Remove empty
+								</Button>
+							</AlertDialogAction>
+						</div>
+					</AlertDialogContent>
+				</AlertDialog>
+
+				<RewindPreviewModal
+					open={watchRewindOpen}
+					year={year}
+					startFrameIdx={watchStartIdx}
+					onClose={() => setWatchRewindOpen(false)}
+					onJumpToFrame={idx => setActiveFrame(idx)}
+				/>
+
+				<ExportModal
+					open={exportOpen}
+					year={year}
+					frameCount={plan.frames.length}
+					targetCount={targetCount}
+					onClose={() => setExportOpen(false)}
+					onFlushSave={async () => {
+						await flush()
+					}}
+				/>
+
+				<Toaster />
+			</div>
+		</TooltipProvider>
+	)
+}

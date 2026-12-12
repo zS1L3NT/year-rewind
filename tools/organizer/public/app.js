@@ -1,3 +1,5 @@
+import { defaultBubbles, isBubbleLayout, renderFrameCanvas, resolveLayout } from "./layouts.js"
+
 const $ = s => document.querySelector(s)
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c])
 const pad = n => String(n).padStart(2, "0")
@@ -6,7 +8,7 @@ const src = rel => `/media/${rel.split("/").map(encodeURIComponent).join("/")}`
 
 let year, items, byId, plan, version
 // viewerFrame is the frame the viewer was opened from, so arrows walk that frame instead of the library.
-const ui = { filter: "unplaced", kind: "all", selected: new Set(), anchor: null, frame: null, viewer: null, viewerFrame: null }
+const ui = { filter: "unplaced", kind: "all", selected: new Set(), anchor: null, frame: null, viewer: null, viewerFrame: null, playing: false, bubble: 0 }
 const history = { undo: [], redo: [] }
 
 // Plan state
@@ -34,7 +36,7 @@ const frameKey = v => (v === BURST ? v : Number(v))
 const label = k => (k === BURST ? "B" : pad(k + 1))
 const named = k => (k === BURST ? "the burst" : `frame ${pad(k + 1)}`)
 
-const blank = f => !f.items.length && !f.title && !f.notes
+const blank = f => !f.items.length && !f.title && !f.notes && !f.layout
 const target = () => plan.target ?? 80
 // Enter's destination: the first frame with no items, or a new frame at the end.
 const nextEmpty = () => {
@@ -309,10 +311,7 @@ const render = () => {
 		.map((f, i) => {
 			const shown = f.items.filter(x => byId.has(x.id))
 			return `${i === target() ? `<div class="cutline">Past the target of ${target()}: cut, merge or move these up</div>` : ""}<div class="card ${f.items.length ? "" : "blank"} ${i === next ? "next" : ""}" data-frame="${i}" draggable="true" title="${esc(f.title || `Frame ${pad(i + 1)}`)}${i === next ? " · next empty, where Enter places" : ""}">
-				<div class="mosaic n${Math.min(shown.length, 4)}">${shown
-					.slice(0, 4)
-					.map(x => `<img src="${src(byId.get(x.id).thumb)}" alt="" />`)
-					.join("")}${shown.length > 4 ? `<b class="more">+${shown.length - 4}</b>` : ""}</div>
+				<div class="mosaic">${renderFrameCanvas(f, byId, src)}</div>
 				<div class="meta"><b>${pad(i + 1)}</b><span>${esc(f.title)}</span>${f.items.length ? `<small>${f.items.length}</small>` : ""}</div>
 			</div>`
 		})
@@ -337,13 +336,199 @@ const renderSelection = () => {
 		: `<span class="hint">Click, ⇧-click or ⌘-click to select. Drag onto a frame, or type its number and press Enter. B adds to the burst. Double-click to view.</span>`
 }
 
+const clamp = (v, min, max) => Math.min(max, Math.max(min, v))
+const round3 = v => Math.round(v * 1000) / 1000
+
+const setLayout = kind =>
+	mutate(() => {
+		const f = section(ui.frame)
+		const prev = resolveLayout(f, byId)
+		const next = { ...(f.layout ?? {}), kind }
+		if (isBubbleLayout(kind)) {
+			const defaults = defaultBubbles(kind)
+			next.bubbles = defaults.map((d, i) => ({ ...d, ...(prev.bubbles[i] ?? {}) }))
+		} else delete next.bubbles
+		f.layout = next
+		ui.bubble = 0
+	})
+
+const makeMain = idx => {
+	if (idx <= 0) return
+	mutate(() => {
+		const items = section(ui.frame).items
+		const [picked] = items.splice(idx, 1)
+		items.unshift(picked)
+	})
+}
+
+const resetComposer = () =>
+	mutate(() => {
+		const f = section(ui.frame)
+		for (const x of f.items) delete x.focus
+		if (f.layout && isBubbleLayout(f.layout.kind)) f.layout.bubbles = defaultBubbles(f.layout.kind)
+	})
+
+const renderComposer = f => {
+	const shown = f.items.filter(x => byId.has(x.id))
+	if (!shown.length) return ""
+	const { kind, bubbles, presets } = resolveLayout(f, byId)
+	const isBubble = isBubbleLayout(kind)
+	if (ui.bubble >= bubbles.length) ui.bubble = 0
+	const hasMotion = shown.some(x => byId.get(x.id)?.proxy && !x.still)
+	const activeB = bubbles[ui.bubble]
+	const canReset = shown.some(x => x.focus) || Boolean(f.layout?.bubbles)
+	return `
+		<div class="composer">
+			<div class="composer-bar">
+				<div class="segmented">${presets
+					.map(p => `<button data-layout="${p.kind}" class="${p.kind === kind ? "on" : ""}">${p.label}</button>`)
+					.join("")}</div>
+				${hasMotion ? `<button data-action="frame-play" title="Play Live Photos & videos inside the 9:16 frame">${ui.playing ? "❚❚ Pause" : "▶ Play"}</button>` : ""}
+				${canReset ? `<button data-action="reset-composer" title="Reset crop focus & bubble positions">Reset</button>` : ""}
+			</div>
+			<div class="composer-body">
+				<div id="preview" class="preview">${renderFrameCanvas(f, byId, src, { interactive: true, playing: ui.playing, activeBubble: isBubble ? ui.bubble : null })}</div>
+				<div class="composer-side">
+					<span class="hint">9:16 · 1080×1920</span>
+					<p class="hint">${
+						isBubble
+							? "Drag bubbles to move them, scroll or slide to resize. Drag backdrop (or ⇧-drag a bubble) to adjust crop. Double-click to clip."
+							: "Drag inside any cell to pan its crop. Double-click to open clip editor."
+					}</p>
+					${
+						isBubble && activeB
+							? `<div class="bubble-ctl">
+								<label>Bubble ${bubbles.length > 1 ? ui.bubble + 1 : ""} size <input id="bubble-size" type="range" min="22" max="56" value="${Math.round(activeB.size * 100)}" /></label>
+								<button data-action="swap-main" title="Swap this bubble with the main backdrop">${bubbles.length === 1 ? "Swap Main / Bubble" : `Make #${ui.bubble + 2} Main`}</button>
+							</div>`
+							: ""
+					}
+				</div>
+			</div>
+		</div>`
+}
+
+const bindComposer = f => {
+	const preview = $("#preview")
+	if (!preview) return
+
+	// Loop trimmed clips when playing inside the 9:16 preview.
+	preview.querySelectorAll("video").forEach(v => {
+		const start = Number(v.dataset.start) || 0
+		const end = Number(v.dataset.end) || 0
+		if (start > 0) v.addEventListener("loadedmetadata", () => (v.currentTime = start), { once: true })
+		if (end > start) {
+			v.ontimeupdate = () => {
+				if (v.currentTime >= end - 0.03 || v.currentTime < start - 0.25) v.currentTime = start
+			}
+		}
+	})
+
+	// Scroll wheel on a circular bubble resizes it cleanly.
+	preview.addEventListener(
+		"wheel",
+		e => {
+			const el = e.target.closest(".bubble")
+			if (!el) return
+			e.preventDefault()
+			const bi = Number(el.dataset.bubble)
+			ui.bubble = bi
+			const { kind, bubbles } = resolveLayout(f, byId)
+			const next = clamp(round3(bubbles[bi].size + (e.deltaY < 0 ? 0.02 : -0.02)), 0.22, 0.56)
+			mutate(() => {
+				f.layout = { ...(f.layout ?? {}), kind, bubbles: bubbles.map((b, i) => (i === bi ? { ...b, size: next } : b)) }
+			})
+		},
+		{ passive: false }
+	)
+
+	// Pointer drag: move bubble OR pan image focal point inside a cell.
+	preview.addEventListener("pointerdown", e => {
+		if (e.button !== 0) return
+		const bubbleEl = e.target.closest(".bubble")
+		const cellEl = e.target.closest(".cell, .bubble")
+		if (!cellEl) return
+		const isBubbleMove = Boolean(bubbleEl) && !e.shiftKey
+		const rect = preview.getBoundingClientRect()
+		const startX = e.clientX
+		const startY = e.clientY
+		let moved = false
+
+		if (isBubbleMove) {
+			const bi = Number(bubbleEl.dataset.bubble)
+			const prevActive = ui.bubble
+			ui.bubble = bi
+			const { kind, bubbles } = resolveLayout(f, byId)
+			const orig = { ...bubbles[bi] }
+			let cur = { ...orig }
+			const move = ev => {
+				const dx = (ev.clientX - startX) / rect.width
+				const dy = (ev.clientY - startY) / rect.height
+				if (!moved && Math.hypot(ev.clientX - startX, ev.clientY - startY) < 3) return
+				moved = true
+				const rX = orig.size / 2
+				const rY = (orig.size * rect.width) / (2 * rect.height)
+				cur = { ...orig, x: round3(clamp(orig.x + dx, rX, 1 - rX)), y: round3(clamp(orig.y + dy, rY, 1 - rY)) }
+				bubbleEl.style.left = `${(cur.x * 100).toFixed(2)}%`
+				bubbleEl.style.top = `${(cur.y * 100).toFixed(2)}%`
+			}
+			const up = () => {
+				preview.removeEventListener("pointermove", move)
+				if (moved) {
+					mutate(() => {
+						f.layout = { ...(f.layout ?? {}), kind, bubbles: bubbles.map((b, i) => (i === bi ? cur : b)) }
+					})
+				} else if (prevActive !== bi) renderDetail()
+			}
+			preview.setPointerCapture(e.pointerId)
+			preview.addEventListener("pointermove", move)
+			preview.addEventListener("pointerup", up, { once: true })
+			preview.addEventListener("pointercancel", up, { once: true })
+			return
+		}
+
+		// Pan focal point (object-position) for a cell (or Shift-drag inside a bubble).
+		const slotIdx = Number(cellEl.dataset.cell)
+		const itemEntry = f.items[slotIdx]
+		if (!itemEntry) return
+		const cRect = cellEl.getBoundingClientRect()
+		const orig = { x: itemEntry.focus?.x ?? 0.5, y: itemEntry.focus?.y ?? 0.5 }
+		let cur = { ...orig }
+		const media = cellEl.querySelectorAll("img, video")
+		const move = ev => {
+			if (!moved && Math.hypot(ev.clientX - startX, ev.clientY - startY) < 3) return
+			moved = true
+			// Dragging right pulls the left side into view (decreasing focal x), matching natural image dragging.
+			cur = {
+				x: round3(clamp(orig.x - (ev.clientX - startX) / cRect.width, 0, 1)),
+				y: round3(clamp(orig.y - (ev.clientY - startY) / cRect.height, 0, 1))
+			}
+			const p = `${Math.round(cur.x * 100)}% ${Math.round(cur.y * 100)}%`
+			media.forEach(el => (el.style.objectPosition = p))
+		}
+		const up = () => {
+			preview.removeEventListener("pointermove", move)
+			if (!moved) return
+			mutate(() => {
+				if (Math.abs(cur.x - 0.5) < 0.02 && Math.abs(cur.y - 0.5) < 0.02) delete itemEntry.focus
+				else itemEntry.focus = cur
+			})
+		}
+		preview.setPointerCapture(e.pointerId)
+		preview.addEventListener("pointermove", move)
+		preview.addEventListener("pointerup", up, { once: true })
+		preview.addEventListener("pointercancel", up, { once: true })
+	})
+}
+
 const renderDetail = () => {
 	const i = ui.frame
 	$("#detail").hidden = i === null
 	$("#board").hidden = i !== null
-	if (i === null) return
+	if (i === null) return ($("#detail").innerHTML = ""), (ui.playing = false)
 	const f = section(i)
 	const focused = document.activeElement?.id
+	const isBubble = i !== BURST && isBubbleLayout(resolveLayout(f, byId).kind)
 	$("#detail").innerHTML = `
 		${
 			i === BURST
@@ -364,21 +549,25 @@ const renderDetail = () => {
 			<button data-op="delete" class="danger" title="Delete this frame; its items go back to unplaced">Delete</button>
 		</div>
 		<input id="title" placeholder="Title, e.g. Japan trip" value="${esc(f.title)}" />
-		<textarea id="notes" rows="3" placeholder="Notes for later: layout idea, mood, which moment matters, captions…">${esc(f.notes)}</textarea>`
+		<textarea id="notes" rows="2" placeholder="Notes for later: layout idea, mood, which moment matters, captions…">${esc(f.notes)}</textarea>
+		${renderComposer(f)}`
 		}
 		<div id="slots" data-frame="${i}">${
 			f.items
 				.map((x, n) => {
 					const item = byId.get(x.id)
+					const role = isBubble ? (n === 0 ? "Main" : `B${n}`) : String(n + 1)
 					return item
 						? `<div class="slot" data-id="${x.id}" data-index="${n}" draggable="true">
-							<img src="${src(item.thumb)}" alt="" />${badge(item)}<b class="chip">${n + 1}</b>${clipBadge(item, x)}
+							<img src="${src(item.thumb)}" alt="" />${badge(item)}<b class="chip">${role}</b>${clipBadge(item, x)}
+							${isBubble && n > 0 ? `<button class="promote" data-main="${n}" title="Use as main backdrop">Main</button>` : ""}
 							<button data-unplace="${x.id}" title="Back to unplaced">✕</button>
 						</div>`
 						: `<div class="slot missing" data-index="${n}">Missing from library<br /><small>${x.id}</small></div>`
 				})
 				.join("") || `<p class="empty">Drop photos and videos here.</p>`
 		}</div>`
+	if (i !== BURST) bindComposer(f)
 	if (focused === "title" || focused === "notes") {
 		const el = $(`#${focused}`)
 		el.focus()
@@ -674,6 +863,8 @@ document.addEventListener("click", e => {
 
 	if (t.dataset.filter) (ui.filter = t.dataset.filter), ui.selected.clear()
 	else if (t.dataset.kind) ui.kind = t.dataset.kind
+	else if (t.dataset.layout) return setLayout(t.dataset.layout)
+	else if (t.dataset.main) return makeMain(Number(t.dataset.main))
 	else if (t.dataset.unplace) return unplace([t.dataset.unplace])
 	else if (t.dataset.mode) return setStill(t.dataset.mode === "still")
 	else if (t.dataset.op) {
@@ -686,9 +877,12 @@ document.addEventListener("click", e => {
 		if (a === "exclude") return exclude([...ui.selected])
 		if (a === "unplace") return unplace([...ui.selected])
 		if (a === "clear") ui.selected.clear()
-		if (a === "back") ui.frame = null
-		if (a === "prev") ui.frame--
-		if (a === "next") ui.frame++
+		if (a === "back") (ui.frame = null), (ui.playing = false)
+		if (a === "prev") ui.frame--, (ui.bubble = 0)
+		if (a === "next") ui.frame++, (ui.bubble = 0)
+		if (a === "frame-play") ui.playing = !ui.playing
+		if (a === "reset-composer") return resetComposer()
+		if (a === "swap-main") return makeMain(ui.bubble + 1)
 		if (a === "add-frame") return mutate(() => plan.frames.push({ title: "", notes: "", items: [] }))
 		if (a === "remove-frame") {
 			if (!blank(plan.frames.at(-1) ?? {})) return toast("The last frame has content. Delete it from its frame view instead.")
@@ -724,8 +918,8 @@ document.addEventListener("click", e => {
 })
 
 document.addEventListener("dblclick", e => {
-	const t = e.target.closest(".tile, .slot")
-	if (t?.dataset.id) openViewer(t.dataset.id, t.classList.contains("slot") ? ui.frame : null)
+	const t = e.target.closest(".tile, .slot, #preview .cell, #preview .bubble")
+	if (t?.dataset.id) openViewer(t.dataset.id, t.classList.contains("tile") ? null : ui.frame)
 })
 
 // Clicking anywhere but the picture or a control closes the viewer. Videos fill the whole stage, so the
@@ -737,6 +931,19 @@ $("#viewer").addEventListener("click", e => {
 })
 
 document.addEventListener("input", e => {
+	if (e.target.id === "bubble-size") {
+		const f = section(ui.frame)
+		const { kind, bubbles } = resolveLayout(f, byId)
+		const size = round3(Number(e.target.value) / 100)
+		const bi = ui.bubble
+		const el = $(`#preview .bubble[data-bubble="${bi}"]`)
+		if (el) el.style.width = `${(size * 100).toFixed(2)}%`
+		if (!e.target.dataset.dirty) remember(snapshot()), (e.target.dataset.dirty = "1")
+		f.layout = { ...(f.layout ?? {}), kind, bubbles: bubbles.map((b, i) => (i === bi ? { ...b, size } : b)) }
+		const card = $(`.card[data-frame="${ui.frame}"] .mosaic`)
+		if (card) card.innerHTML = renderFrameCanvas(f, byId, src)
+		save()
+	}
 	if (e.target.id === "title" || e.target.id === "notes") {
 		// Typing is one undo step per field focus, not per keystroke.
 		if (!e.target.dataset.dirty) remember(snapshot()), (e.target.dataset.dirty = "1")

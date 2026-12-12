@@ -1,0 +1,263 @@
+// Generates src/<year>/manifest.js from frames.json + library.json and renders out/<year>/rewind-<year>.mp4 via HyperFrames.
+// Usage: bun tools/organizer/export-video.ts [year] [--quality preview|full]
+import { existsSync, mkdirSync } from "node:fs"
+import { extname, join, resolve } from "node:path"
+import { parseArgs } from "node:util"
+import { resolveLayout } from "./src/lib/layouts"
+import { analyzeFrameTiming, MAIN_BEATS } from "./src/lib/rewindTiming"
+import type { Frame, LibraryItem, Plan } from "./src/lib/types"
+
+const { values, positionals } = parseArgs({
+	args: Bun.argv.slice(2),
+	options: {
+		quality: { type: "string", default: "preview" }
+	},
+	allowPositionals: true
+})
+
+const year = positionals[0] ?? String(new Date().getFullYear())
+const quality = values.quality === "full" ? "full" : "preview"
+const root = resolve(import.meta.dir, "../..")
+const project = join(root, "src", year)
+const mediaDir = join(project, "media")
+const outDir = join(root, "out", year)
+const outMp4 = join(outDir, `rewind-${year}.mp4`)
+
+mkdirSync(outDir, { recursive: true })
+
+console.log(`Preparing ${year} Rewind export (${quality} quality)…`)
+
+const library = (await Bun.file(join(mediaDir, "library.json")).json()) as { items: LibraryItem[] }
+const plan = (await Bun.file(join(project, "frames.json")).json()) as Plan
+const byId = new Map(library.items.map(i => [i.id, i]))
+
+const targetCount = plan.target ?? MAIN_BEATS.length
+const activeFrames = plan.frames.slice(0, targetCount)
+
+const formatDate = (iso?: string) => {
+	if (!iso) return { date: year, capturedAt: `${year}-06-15` }
+	const d = new Date(iso)
+	if (Number.isNaN(d.getTime())) return { date: year, capturedAt: `${year}-06-15` }
+	return {
+		date: d.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }),
+		capturedAt: d.toISOString().slice(0, 10)
+	}
+}
+
+const runCmd = async (cmd: string[]) => {
+	const proc = Bun.spawn(cmd, { stdout: "pipe", stderr: "pipe" })
+	const code = await proc.exited
+	if (code !== 0) {
+		const err = await new Response(proc.stderr).text()
+		throw new Error(`${cmd[0]} failed (${code}): ${err.slice(0, 240)}`)
+	}
+}
+
+// Convert/cut from originals/motion into src/<year>/assets/frames/<NN>/ when quality === "full"
+const resolveExportSrc = async (
+	item: LibraryItem,
+	entry: { still?: boolean; trim?: { start: number; end: number }; speed?: number },
+	frameIdx: number,
+	slotIdx: number
+): Promise<{ src: string; kind: "photo" | "video" }> => {
+	const useVideo = Boolean(item.proxy && !entry.still)
+	if (quality === "preview") {
+		return {
+			src: `media/${useVideo ? item.proxy : item.view}`,
+			kind: useVideo ? "video" : "photo"
+		}
+	}
+
+	const frameDir = join(project, "assets", "frames", String(frameIdx + 1).padStart(2, "0"))
+	mkdirSync(frameDir, { recursive: true })
+
+	if (useVideo && item.motion) {
+		const inPath = join(mediaDir, item.motion)
+		const outName = `s${slotIdx + 1}.mp4`
+		const outPath = join(frameDir, outName)
+		const ss = entry.trim?.start ? ["-ss", String(entry.trim.start)] : []
+		const dur = entry.trim ? ["-t", String(Math.max(0.2, entry.trim.end - entry.trim.start))] : []
+		const speed = entry.speed && entry.speed !== 1 ? Math.max(0.25, Math.min(16, entry.speed)) : 1
+		const vf = speed !== 1 ? `scale='min(1920,iw)':-2,setpts=PTS/${speed}` : "scale='min(1920,iw)':-2"
+		await runCmd([
+			"ffmpeg",
+			"-y",
+			"-v",
+			"error",
+			...ss,
+			"-i",
+			inPath,
+			...dur,
+			"-vf",
+			vf,
+			"-r",
+			"60",
+			"-c:v",
+			"libx264",
+			"-preset",
+			"fast",
+			"-crf",
+			"18",
+			"-pix_fmt",
+			"yuv420p",
+			"-an",
+			outPath
+		])
+		return { src: `assets/frames/${String(frameIdx + 1).padStart(2, "0")}/${outName}`, kind: "video" }
+	}
+
+	const inPath = join(mediaDir, item.original)
+	const outName = `s${slotIdx + 1}.jpg`
+	const outPath = join(frameDir, outName)
+	const ext = extname(inPath).toLowerCase()
+	if (ext === ".jpg" || ext === ".jpeg") {
+		await Bun.write(outPath, Bun.file(inPath))
+	} else {
+		await runCmd(["sips", "-Z", "2160", "-s", "format", "jpeg", "-s", "formatOptions", "92", inPath, "--out", outPath])
+	}
+	return { src: `assets/frames/${String(frameIdx + 1).padStart(2, "0")}/${outName}`, kind: "photo" }
+}
+
+const mainFrames = new Array<{
+	type: string
+	bubbles: ReturnType<typeof resolveLayout>["bubbles"] | undefined
+	items: {
+		src: string
+		poster?: string
+		kind: "photo" | "video"
+		position?: string
+		zoom?: number
+		speed?: number
+		trimStart?: number
+	}[]
+	loc: string
+	date: string
+	capturedAt: string
+	thumb?: string
+}>(activeFrames.length)
+
+let completedFrames = 0
+const buildFrame = async (i: number) => {
+	const f: Frame = activeFrames[i]
+	const shown = f.items.filter(x => byId.has(x.id)).slice(0, 6)
+	const { kind, bubbles } = resolveLayout(f, byId)
+	const timing = analyzeFrameTiming(f, byId, i)
+	const firstLib = shown[0] ? byId.get(shown[0].id) : undefined
+	const { date, capturedAt } = formatDate(firstLib?.date)
+
+	const mappedItems = []
+	for (let s = 0; s < shown.length; s++) {
+		const x = shown[s]
+		const m = byId.get(x.id)!
+		const clipTiming = timing.clips.find(c => c.slotIdx === s)
+		const finalSpeed = clipTiming ? Math.round(clipTiming.finalBeatSpeed * 100) / 100 : 1
+		const resolved = await resolveExportSrc(m, { ...x, speed: finalSpeed }, i, s)
+		const fx = Math.round((x.focus?.x ?? 0.5) * 100)
+		const fy = Math.round((x.focus?.y ?? 0.5) * 100)
+		mappedItems.push({
+			src: resolved.src,
+			poster: resolved.kind === "video" ? `media/${m.view}` : undefined,
+			kind: resolved.kind,
+			position: `${fx}% ${fy}%`,
+			zoom: x.zoom && x.zoom > 1 ? x.zoom : undefined,
+			speed: quality === "preview" && finalSpeed !== 1 ? finalSpeed : undefined,
+			trimStart: quality === "preview" && resolved.kind === "video" ? (x.trim?.start ?? 0) : 0
+		})
+	}
+
+	const thumbLib = shown[0] ? byId.get(shown[0].id) : undefined
+	mainFrames[i] = {
+		type: kind,
+		bubbles: bubbles.length ? bubbles : undefined,
+		items: mappedItems.length ? mappedItems : [{ src: "assets/placeholders/p02.jpg", kind: "photo" }],
+		loc: f.title?.trim() || "Singapore",
+		date,
+		capturedAt,
+		thumb: thumbLib ? `media/${thumbLib.thumb}` : undefined
+	}
+	completedFrames += 1
+	if (quality === "full") {
+		console.log(`Prepared frame ${String(completedFrames).padStart(2, "0")}/${activeFrames.length} (${mainFrames[i].loc})`)
+	}
+}
+
+const concurrency = quality === "full" ? 4 : 1
+let nextFrameIdx = 0
+await Promise.all(
+	Array.from({ length: concurrency }, async () => {
+		while (nextFrameIdx < activeFrames.length) {
+			const idx = nextFrameIdx++
+			await buildFrame(idx)
+		}
+	})
+)
+
+const burstSource = plan.burst.items.map(x => byId.get(x.id)).filter((m): m is LibraryItem => Boolean(m))
+const burstFrames = Array.from({ length: 24 }, (_, i) => {
+	const m = burstSource.length ? burstSource[i % burstSource.length] : library.items[i % library.items.length]
+	return { src: m ? `media/${m.view}` : "assets/placeholders/p02.jpg" }
+})
+const closingFrames = Array.from({ length: 4 }, (_, i) => {
+	const m = burstSource.length ? burstSource[(burstSource.length - 4 + i + burstSource.length) % burstSource.length] : library.items[i]
+	return { src: m ? `media/${m.view}` : "assets/placeholders/p15.jpg" }
+})
+
+const gridItems = library.items.slice(0, 90)
+const libraryGrid = Array.from({ length: 90 }, (_, i) => {
+	const m = gridItems[i % Math.max(1, gridItems.length)]
+	return m ? `media/${m.thumb}` : "assets/placeholders/p02.jpg"
+})
+
+const firstFrameItem = mainFrames[0]?.items[0]
+const heroThumb = firstFrameItem?.poster ?? (firstFrameItem?.kind === "photo" ? firstFrameItem.src : mainFrames[0]?.thumb) ?? "assets/placeholders/p01.jpg"
+const heroVideo = firstFrameItem?.kind === "video" ? firstFrameItem.src : ""
+const manifestData = {
+	year,
+	yearShort: `'${year.slice(-2)}`,
+	handle: "@zec.har.iah",
+	handleUpper: "@ZEC.HAR.IAH",
+	audioSrc: "assets/audio.mp3",
+	intro: {
+		coverSubtitle: `${library.items.length.toLocaleString()} MEMORIES`,
+		librarySubtitle: `${year} · ${library.items.length.toLocaleString()} Photos`,
+		avatarSrc: heroThumb,
+		heroAlbumTitle: `${year} Rewind`,
+		heroVideoSrc: heroVideo,
+		introThumbSrc: heroThumb,
+		secondAlbum: { title: "2024 Rewind", src: libraryGrid[4] },
+		highlights: [
+			{ title: "Friends", src: libraryGrid[8] },
+			{ title: "Trips", src: libraryGrid[15] },
+			{ title: "Milestones", src: libraryGrid[20] }
+		],
+		recentDays: [
+			{ title: `Dec ${year}`, src: libraryGrid[2] },
+			{ title: `Nov ${year}`, src: libraryGrid[10] },
+			{ title: `Oct ${year}`, src: libraryGrid[16] }
+		],
+		libraryGrid
+	},
+	mainFrames,
+	burstFrames,
+	closingFrames
+}
+
+const manifestPath = join(project, "manifest.js")
+await Bun.write(
+	manifestPath,
+	`// Generated by tools/organizer/export-video.ts (${quality})\n(() => {\n  window.REWIND_DATA = ${JSON.stringify(manifestData, null, 2)};\n})();\n`
+)
+console.log(`Wrote manifest.js (${mainFrames.length} frames, ${burstFrames.length} burst shots).`)
+console.log(`Rendering with HyperFrames → out/${year}/rewind-${year}.mp4 …`)
+
+const renderProc = Bun.spawn(["npx", "hyperframes", "render", project, "-o", outMp4], {
+	cwd: root,
+	stdout: "inherit",
+	stderr: "inherit"
+})
+const exitCode = await renderProc.exited
+if (exitCode !== 0) {
+	console.error(`EXPORT_ERROR: hyperframes render exited with code ${exitCode}`)
+	process.exit(exitCode)
+}
+console.log(`Done! Saved out/${year}/rewind-${year}.mp4`)
