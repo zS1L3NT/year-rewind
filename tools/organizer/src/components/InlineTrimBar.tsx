@@ -50,6 +50,7 @@ interface InlineTrimBarProps {
 	compact?: boolean
 	enableShortcuts?: boolean
 	playing?: boolean
+	disableAutoLoop?: boolean
 	onTogglePlay?: () => void
 	onPause?: () => void
 	onSetTrim: (trim: { start: number; end: number } | undefined) => void
@@ -64,6 +65,7 @@ export function InlineTrimBar({
 	compact = false,
 	enableShortcuts = true,
 	playing,
+	disableAutoLoop = false,
 	onTogglePlay,
 	onPause,
 	onSetTrim,
@@ -315,13 +317,13 @@ export function InlineTrimBar({
 		}
 	}, [item.id, item.proxy, moving, compact, duration, filmRange.start, filmRange.end])
 
-	// Sync playhead and loop inside [start, end]
+	// Sync playhead and loop inside [start, end] (skipping auto-loop when the master beat clock owns looping)
 	useEffect(() => {
 		if (!videoEl || !duration) return
 		let raf = 0
 		const tick = () => {
-			if (moving && !dragRange && !videoEl.paused) {
-				if (videoEl.currentTime >= end - 0.03 || videoEl.currentTime < start - 0.25) {
+			if (moving && !dragRange && !disableAutoLoop && !videoEl.paused) {
+				if (videoEl.currentTime >= end - 0.02 || videoEl.currentTime < start - 0.25) {
 					videoEl.currentTime = start
 				}
 			}
@@ -331,7 +333,7 @@ export function InlineTrimBar({
 		}
 		raf = requestAnimationFrame(tick)
 		return () => cancelAnimationFrame(raf)
-	}, [videoEl, duration, moving, dragRange, start, end])
+	}, [videoEl, duration, moving, dragRange, disableAutoLoop, start, end])
 
 	const handleTrackPointerDown = (e: React.PointerEvent) => {
 		if (e.button !== 0 || !trackRef.current || !duration) return
@@ -524,16 +526,13 @@ export function InlineTrimBar({
 					</button>
 					<span className="font-mono text-[11px] text-muted-foreground tabular-nums">
 						{locked ? (
-							`${duration.toFixed(1)}s · Place to trim`
+							`${duration.toFixed(2)}s · Place to trim`
 						) : !moving ? (
 							"Still"
 						) : (
-							<>
-								{start.toFixed(2)}–{end.toFixed(2)}s{" "}
-								<span className={cn("transition-colors duration-150", trimLen <= 1.02 ? "text-foreground" : "text-amber-300")}>
-									({trimLen.toFixed(2)}s)
-								</span>
-							</>
+							<span className={cn("transition-colors duration-150", trimLen <= 1.02 ? "text-foreground" : "text-amber-300")}>
+								{trimLen.toFixed(2)}s
+							</span>
 						)}
 					</span>
 				</div>
@@ -666,8 +665,8 @@ export function InlineTrimBar({
 					{/* Always-visible timeline overview / pan slider so zooming never shifts layout */}
 					{duration > 0 && (
 						<div className="mt-1.5 flex items-center gap-2 pl-9 pr-3">
-							<span className="min-w-[28px] font-mono text-[9px] text-muted-foreground tabular-nums">
-								{clampedViewStart.toFixed(1)}s
+							<span className="min-w-[34px] font-mono text-[9px] text-muted-foreground tabular-nums">
+								{clampedViewStart.toFixed(2)}s
 							</span>
 							<div
 								ref={minimapRef}
@@ -698,8 +697,8 @@ export function InlineTrimBar({
 									}}
 								/>
 							</div>
-							<span className="min-w-[28px] text-right font-mono text-[9px] text-muted-foreground tabular-nums">
-								{viewEnd.toFixed(1)}s
+							<span className="min-w-[34px] text-right font-mono text-[9px] text-muted-foreground tabular-nums">
+								{viewEnd.toFixed(2)}s
 							</span>
 						</div>
 					)}

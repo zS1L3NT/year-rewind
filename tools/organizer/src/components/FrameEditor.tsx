@@ -29,6 +29,7 @@ import {
 	Plus,
 	Redo2,
 	RotateCcw,
+	Scissors,
 	Sparkles,
 	Trash2,
 	Undo2,
@@ -314,7 +315,7 @@ export function FrameEditor({
 				const end = Number(v.dataset.end) || v.duration || 0
 				const speed = (Number(v.dataset.speed) || 1) * timing.frameFitScale
 				const clipDur = Math.max(0.05, end - start)
-				const localOffset = (initOffset * speed) % clipDur
+				const localOffset = Math.min(clipDur - 0.02, initOffset * speed)
 				if (v.readyState >= 1) v.currentTime = start + localOffset
 			})
 			audio.play().catch(() => {})
@@ -327,6 +328,7 @@ export function FrameEditor({
 					stageWrapRef.current?.querySelectorAll<HTMLVideoElement>("video").forEach(v => {
 						const start = Number(v.dataset.start) || 0
 						if (v.readyState >= 1) v.currentTime = start
+						if (v.paused) v.play().catch(() => {})
 					})
 				} else {
 					setMasterTime(clamp(elapsed, 0, bw.duration))
@@ -364,8 +366,7 @@ export function FrameEditor({
 			const end = Number(v.dataset.end) || v.duration || 0
 			const speed = (Number(v.dataset.speed) || 1) * activeSpeedMultiplier
 			const clipDur = Math.max(0.05, end - start)
-			const mediaElapsed = elapsed * speed
-			const localOffset = mediaElapsed >= clipDur ? Math.min(clipDur - 0.01, mediaElapsed % clipDur) : mediaElapsed
+			const localOffset = Math.min(clipDur - 0.02, Math.max(0, elapsed * speed))
 			smoothSeek(v, start + localOffset)
 		})
 	}
@@ -1022,25 +1023,28 @@ export function FrameEditor({
 														</div>
 														<div className="mt-1 flex flex-wrap items-center gap-1.5 text-[10px] text-muted-foreground tabular-nums">
 															<MediaBadge kind={m.kind} still={Boolean(x.still)} compact />
-															<span>{m.width > m.height * 1.15 ? "Landscape" : m.height > m.width * 1.15 ? "Portrait" : "Square"}</span>
-															{m.duration && !(m.kind === "live" && x.still) ? <span>· {m.duration.toFixed(1)}s</span> : null}
+															<span>· {m.width > m.height * 1.15 ? "Landscape" : m.height > m.width * 1.15 ? "Portrait" : "Square"}</span>
+															{m.duration && !x.trim && !(m.kind === "live" && x.still) ? <span>· {m.duration.toFixed(2)}s</span> : null}
 															{isHidden && (
 																<span className="rounded border border-amber-400/35 bg-amber-500/20 px-1 py-0.5 text-[9px] font-semibold leading-none text-amber-300">
 																	Hidden
 																</span>
 															)}
 															{x.trim && !(m.kind === "live" && x.still) && (
-																<span className="rounded border border-primary/35 bg-primary/15 px-1 py-0.5 text-[9px] font-semibold leading-none text-primary">
-																	✂ {(x.trim.end - x.trim.start).toFixed(1)}s
+																<span className="inline-flex items-center gap-0.5 rounded border border-primary/35 bg-primary/15 px-1 py-0.5 font-mono text-[9px] font-semibold leading-none text-primary">
+																	<Scissors className="h-2.5 w-2.5" />
+																	{(x.trim.end - x.trim.start).toFixed(2)}s
 																</span>
 															)}
 															{x.speed && x.speed !== 1 && !(m.kind === "live" && x.still) && (
-																<span className="rounded border border-fuchsia-400/35 bg-fuchsia-500/15 px-1 py-0.5 font-mono text-[9px] font-semibold leading-none text-fuchsia-300">
+																<span className="inline-flex items-center gap-0.5 rounded border border-fuchsia-400/35 bg-fuchsia-500/15 px-1 py-0.5 font-mono text-[9px] font-semibold leading-none text-fuchsia-300">
+																	<Gauge className="h-2.5 w-2.5" />
 																	{x.speed}×
 																</span>
 															)}
 															{x.zoom && x.zoom > 1 && (
-																<span className="rounded border border-zinc-700 bg-zinc-800/80 px-1 py-0.5 text-[9px] leading-none text-zinc-200">
+																<span className="inline-flex items-center gap-0.5 rounded border border-zinc-700 bg-zinc-800/80 px-1 py-0.5 font-mono text-[9px] leading-none text-zinc-200">
+																	<ZoomIn className="h-2.5 w-2.5" />
 																	{Math.round(x.zoom * 100)}%
 																</span>
 															)}
@@ -1354,6 +1358,7 @@ export function FrameEditor({
 												compact
 												enableShortcuts={!modalOverlayOpen}
 												playing={playing}
+												disableAutoLoop={activeBeatMode}
 												onTogglePlay={() => setPlaying(p => !p)}
 												onPause={() => setPlaying(false)}
 												onSetTrim={trim => onSetTrim(selectedLib.id, trim)}
@@ -1559,6 +1564,7 @@ export function FrameEditor({
 											byId={byId}
 											interactive
 											playing={playing}
+											beatControlled={activeBeatMode}
 											frameSpeedMultiplier={activeSpeedMultiplier}
 											bubblePanMode={bubblePanMode}
 											selectedSlot={selectedSlot}
@@ -1597,8 +1603,8 @@ export function FrameEditor({
 															activeBeatMode ? "border-primary/50 bg-primary/10" : "border-border/90 bg-card/85"
 														)}
 													>
-														<span className="w-10 font-mono text-[11px] text-foreground tabular-nums">
-															{activeBeatMode ? `${masterTime.toFixed(2)}s` : `${masterTime.toFixed(1)}s`}
+														<span className="w-11 font-mono text-[11px] text-foreground tabular-nums">
+															{masterTime.toFixed(2)}s
 														</span>
 														<div
 															ref={masterTrackRef}
@@ -1637,8 +1643,8 @@ export function FrameEditor({
 																style={{ left: `${clamp((masterTime / safeDur) * 100, 0, 100)}%` }}
 															/>
 														</div>
-														<span className="w-10 text-right font-mono text-[11px] text-muted-foreground tabular-nums">
-															{activeBeatMode ? `${timelineDuration.toFixed(2)}s` : `${timelineDuration.toFixed(1)}s`}
+														<span className="w-11 text-right font-mono text-[11px] text-muted-foreground tabular-nums">
+															{timelineDuration.toFixed(2)}s
 														</span>
 													</div>
 												</div>

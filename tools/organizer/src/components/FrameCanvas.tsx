@@ -9,6 +9,7 @@ interface FrameCanvasProps {
 	byId: Map<string, LibraryItem>
 	interactive?: boolean
 	playing?: boolean
+	beatControlled?: boolean
 	frameSpeedMultiplier?: number
 	bubblePanMode?: boolean
 	selectedSlot?: number | null
@@ -110,6 +111,7 @@ export function FrameCanvas({
 	byId,
 	interactive = false,
 	playing = false,
+	beatControlled = false,
 	frameSpeedMultiplier = 1,
 	bubblePanMode = false,
 	selectedSlot = null,
@@ -177,7 +179,16 @@ export function FrameCanvas({
 				if (start > 0 && v.currentTime < start) v.currentTime = start
 			}
 			const onTime = () => {
-				if (!v.paused && end > start && (v.currentTime >= end - 0.03 || v.currentTime < start - 0.25)) v.currentTime = start
+				if (v.paused || end <= start) return
+				if (beatControlled) {
+					// In beat mode, hold on the final frame until the master beat loop restarts all clips together.
+					if (v.currentTime >= end - 0.02) {
+						v.pause()
+						v.currentTime = Math.max(start, end - 0.02)
+					}
+					return
+				}
+				if (v.currentTime >= end - 0.02 || v.currentTime < start - 0.25) v.currentTime = start
 			}
 			v.addEventListener("loadedmetadata", onLoaded, { once: true })
 			v.addEventListener("timeupdate", onTime)
@@ -195,7 +206,7 @@ export function FrameCanvas({
 			})
 		})
 		return () => cleanups.forEach(fn => fn())
-	}, [interactive, playing, frameSpeedMultiplier, frame])
+	}, [interactive, playing, beatControlled, frameSpeedMultiplier, frame])
 
 	if (!shown.length) return null
 
@@ -374,7 +385,7 @@ export function FrameCanvas({
 						style={style}
 						preload="auto"
 						muted
-						loop
+						loop={!beatControlled}
 						playsInline
 						className="pointer-events-none absolute inset-0 z-[1] block h-full w-full object-cover"
 					/>
