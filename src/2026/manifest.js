@@ -7,42 +7,50 @@
   "handleUpper": "@ZECTSW",
   "audioSrc": "assets/audio.mp3",
   "intro": {
+    "coverTitle": "2026",
     "coverSubtitle": "227 MEMORIES",
+    "libraryTitle": "Library",
     "librarySubtitle": "2026 · 227 Photos",
+    "collectionsTitle": "Collections",
+    "albumsHeading": "Albums",
+    "highlightsHeading": "Highlights",
+    "recentDaysHeading": "Recent Days",
     "avatarSrc": "assets/avatar.jpg",
+    "avatarPosition": "50% 22%",
+    "avatarZoom": 1.35,
     "heroAlbumTitle": "2026 Rewind",
     "heroVideoSrc": "",
     "introThumbSrc": "assets/frames/01/s1.jpg",
     "secondAlbum": {
       "title": "2024 Rewind",
-      "src": "media/previews/5EE82C94-8EC5-49AF-9031-7633D71F232F/thumb.jpg"
+      "src": "assets/intro/second_album.jpg"
     },
     "highlights": [
       {
         "title": "Friends",
-        "src": "media/previews/5CB2F195-B7E1-4CB2-A45C-C9D941B38D3E/thumb.jpg"
+        "src": "assets/intro/highlight_1.jpg"
       },
       {
         "title": "Trips",
-        "src": "media/previews/516EDB2A-29DF-4F85-ADE0-79FB30B80007/thumb.jpg"
+        "src": "assets/intro/highlight_2.jpg"
       },
       {
         "title": "Milestones",
-        "src": "media/previews/D3CD71AA-74C9-4506-A95F-37726C795265/thumb.jpg"
+        "src": "assets/intro/highlight_3.jpg"
       }
     ],
     "recentDays": [
       {
         "title": "Dec 2026",
-        "src": "media/previews/52B0C861-F2E1-4855-8393-36622B1205D6/thumb.jpg"
+        "src": "assets/intro/recent_1.jpg"
       },
       {
         "title": "Nov 2026",
-        "src": "media/previews/EC54A6CC-B1DA-41B4-A6EA-67C97B40EA94/thumb.jpg"
+        "src": "assets/intro/recent_2.jpg"
       },
       {
         "title": "Oct 2026",
-        "src": "media/previews/026F2E70-FD47-477F-8156-8D2F2344E869/thumb.jpg"
+        "src": "assets/intro/recent_3.jpg"
       }
     ],
     "libraryGrid": [
@@ -144,6 +152,7 @@
       "items": [
         {
           "src": "assets/frames/01/s1.jpg",
+          "thumb": "media/previews/7F05F972-7E9D-43EB-8960-E3E122202A1A/thumb.jpg",
           "kind": "photo",
           "position": "77% 50%",
           "trimStart": 0
@@ -160,6 +169,7 @@
         {
           "src": "assets/frames/02/s1.mp4",
           "poster": "media/previews/EC80DD5E-9FA9-45F9-981E-F622A1AC3CED/view.jpg",
+          "thumb": "media/previews/EC80DD5E-9FA9-45F9-981E-F622A1AC3CED/thumb.jpg",
           "kind": "video",
           "position": "53% 50%",
           "trimStart": 0
@@ -175,24 +185,28 @@
       "items": [
         {
           "src": "assets/frames/03/s1.jpg",
+          "thumb": "media/previews/52B0C861-F2E1-4855-8393-36622B1205D6/thumb.jpg",
           "kind": "photo",
           "position": "66% 45%",
           "trimStart": 0
         },
         {
           "src": "assets/frames/03/s2.jpg",
+          "thumb": "media/previews/5581985F-C1A6-4379-824C-6B1D81327F54/thumb.jpg",
           "kind": "photo",
           "position": "31% 39%",
           "trimStart": 0
         },
         {
           "src": "assets/frames/03/s3.jpg",
+          "thumb": "media/previews/C905A764-D6F1-4370-A677-1423D8FA40AD/thumb.jpg",
           "kind": "photo",
           "position": "52% 30%",
           "trimStart": 0
         },
         {
           "src": "assets/frames/03/s4.jpg",
+          "thumb": "media/previews/5EE82C94-8EC5-49AF-9031-7633D71F232F/thumb.jpg",
           "kind": "photo",
           "position": "86% 50%",
           "trimStart": 0
@@ -208,18 +222,21 @@
       "items": [
         {
           "src": "assets/frames/04/s1.jpg",
+          "thumb": "media/previews/5CB2F195-B7E1-4CB2-A45C-C9D941B38D3E/thumb.jpg",
           "kind": "photo",
           "position": "50% 47%",
           "trimStart": 0
         },
         {
           "src": "assets/frames/04/s2.jpg",
+          "thumb": "media/previews/F0DA740C-FF21-4DBE-A6FD-B47F084157CD/thumb.jpg",
           "kind": "photo",
           "position": "50% 64%",
           "trimStart": 0
         },
         {
           "src": "assets/frames/04/s3.jpg",
+          "thumb": "media/previews/EC54A6CC-B1DA-41B4-A6EA-67C97B40EA94/thumb.jpg",
           "kind": "photo",
           "position": "50% 74%",
           "trimStart": 0
@@ -236,12 +253,14 @@
         {
           "src": "assets/frames/05/s1.mp4",
           "poster": "media/previews/AC84E540-631D-45F4-B13D-83700E25FEC9/view.jpg",
+          "thumb": "media/previews/AC84E540-631D-45F4-B13D-83700E25FEC9/thumb.jpg",
           "kind": "video",
           "position": "100% 50%",
           "trimStart": 0
         },
         {
           "src": "assets/frames/05/s2.jpg",
+          "thumb": "media/previews/CA899A53-E5D7-438A-A298-0415E7D338DF/thumb.jpg",
           "kind": "photo",
           "position": "52% 100%",
           "zoom": 1.16,
@@ -250,6 +269,7 @@
         {
           "src": "assets/frames/05/s3.mp4",
           "poster": "media/previews/4C84688A-CD24-48A4-8269-19F63762CD8E/view.jpg",
+          "thumb": "media/previews/4C84688A-CD24-48A4-8269-19F63762CD8E/thumb.jpg",
           "kind": "video",
           "position": "38% 50%",
           "trimStart": 0
@@ -266,6 +286,7 @@
         {
           "src": "assets/frames/06/s1.mp4",
           "poster": "media/previews/37C5EF49-DD7D-4085-A145-05021CF7DF2D/view.jpg",
+          "thumb": "media/previews/37C5EF49-DD7D-4085-A145-05021CF7DF2D/thumb.jpg",
           "kind": "video",
           "position": "50% 61%",
           "trimStart": 0
@@ -273,6 +294,7 @@
         {
           "src": "assets/frames/06/s2.mp4",
           "poster": "media/previews/C381E858-50F5-4487-926C-EC2FA4739CF6/view.jpg",
+          "thumb": "media/previews/C381E858-50F5-4487-926C-EC2FA4739CF6/thumb.jpg",
           "kind": "video",
           "position": "100% 77%",
           "zoom": 1.2,
@@ -281,6 +303,7 @@
         {
           "src": "assets/frames/06/s3.mp4",
           "poster": "media/previews/537FA217-EEB3-422E-8125-5C8D89D404FD/view.jpg",
+          "thumb": "media/previews/537FA217-EEB3-422E-8125-5C8D89D404FD/thumb.jpg",
           "kind": "video",
           "position": "50% 50%",
           "trimStart": 0
@@ -297,6 +320,7 @@
         {
           "src": "assets/frames/07/s1.mp4",
           "poster": "media/previews/516EDB2A-29DF-4F85-ADE0-79FB30B80007/view.jpg",
+          "thumb": "media/previews/516EDB2A-29DF-4F85-ADE0-79FB30B80007/thumb.jpg",
           "kind": "video",
           "position": "50% 50%",
           "trimStart": 0
@@ -304,6 +328,7 @@
         {
           "src": "assets/frames/07/s2.mp4",
           "poster": "media/previews/946C72FA-E8DE-46A7-B592-51148BFEE11A/view.jpg",
+          "thumb": "media/previews/946C72FA-E8DE-46A7-B592-51148BFEE11A/thumb.jpg",
           "kind": "video",
           "position": "50% 50%",
           "trimStart": 0
@@ -311,6 +336,7 @@
         {
           "src": "assets/frames/07/s3.mp4",
           "poster": "media/previews/F380555E-6CBC-41B7-AEDF-A2591BEC6214/view.jpg",
+          "thumb": "media/previews/F380555E-6CBC-41B7-AEDF-A2591BEC6214/thumb.jpg",
           "kind": "video",
           "position": "100% 50%",
           "trimStart": 0
@@ -318,6 +344,7 @@
         {
           "src": "assets/frames/07/s4.mp4",
           "poster": "media/previews/4E5B1A9C-80D0-4430-B478-652B212E3966/view.jpg",
+          "thumb": "media/previews/4E5B1A9C-80D0-4430-B478-652B212E3966/thumb.jpg",
           "kind": "video",
           "position": "50% 50%",
           "trimStart": 0
@@ -334,6 +361,7 @@
         {
           "src": "assets/frames/08/s1.mp4",
           "poster": "media/previews/EAC00341-68F9-4533-93A2-D24FE762AF4D/view.jpg",
+          "thumb": "media/previews/EAC00341-68F9-4533-93A2-D24FE762AF4D/thumb.jpg",
           "kind": "video",
           "position": "50% 50%",
           "trimStart": 0
@@ -341,12 +369,14 @@
         {
           "src": "assets/frames/08/s2.mp4",
           "poster": "media/previews/C7A01E22-53B6-4A81-8B5F-BD3048656EB9/view.jpg",
+          "thumb": "media/previews/C7A01E22-53B6-4A81-8B5F-BD3048656EB9/thumb.jpg",
           "kind": "video",
           "position": "50% 50%",
           "trimStart": 0
         },
         {
           "src": "assets/frames/08/s3.jpg",
+          "thumb": "media/previews/4E454EDE-9A5F-497B-B3F9-751BC2EF40A6/thumb.jpg",
           "kind": "photo",
           "position": "50% 50%",
           "trimStart": 0
@@ -354,6 +384,7 @@
         {
           "src": "assets/frames/08/s4.mp4",
           "poster": "media/previews/25E7E0A5-6040-46D9-8AD4-42CCE31A3100/view.jpg",
+          "thumb": "media/previews/25E7E0A5-6040-46D9-8AD4-42CCE31A3100/thumb.jpg",
           "kind": "video",
           "position": "50% 50%",
           "trimStart": 0
@@ -370,6 +401,7 @@
         {
           "src": "assets/frames/09/s1.mp4",
           "poster": "media/previews/92D1A906-4CBF-4008-A9B5-C7D044AA0FA7/view.jpg",
+          "thumb": "media/previews/92D1A906-4CBF-4008-A9B5-C7D044AA0FA7/thumb.jpg",
           "kind": "video",
           "position": "50% 50%",
           "trimStart": 0
@@ -386,6 +418,7 @@
         {
           "src": "assets/frames/10/s1.mp4",
           "poster": "media/previews/FD50ACAE-D46D-4CAB-B6EF-5D6A9ED5F04E/view.jpg",
+          "thumb": "media/previews/FD50ACAE-D46D-4CAB-B6EF-5D6A9ED5F04E/thumb.jpg",
           "kind": "video",
           "position": "50% 50%",
           "trimStart": 0
@@ -402,6 +435,7 @@
         {
           "src": "assets/frames/11/s1.mp4",
           "poster": "media/previews/39D598EA-132A-4C3C-83EB-E12670CCC282/view.jpg",
+          "thumb": "media/previews/39D598EA-132A-4C3C-83EB-E12670CCC282/thumb.jpg",
           "kind": "video",
           "position": "50% 50%",
           "trimStart": 0
@@ -435,12 +469,14 @@
         {
           "src": "assets/frames/12/s1.mp4",
           "poster": "media/previews/FB24B71E-B72F-4CC7-AC8D-96C265CB7330/view.jpg",
+          "thumb": "media/previews/FB24B71E-B72F-4CC7-AC8D-96C265CB7330/thumb.jpg",
           "kind": "video",
           "position": "50% 50%",
           "trimStart": 0
         },
         {
           "src": "assets/frames/12/s2.jpg",
+          "thumb": "media/previews/0016139D-6F53-4963-8458-2F4E9520B2E7/thumb.jpg",
           "kind": "photo",
           "position": "42% 52%",
           "zoom": 1.08,
@@ -448,6 +484,7 @@
         },
         {
           "src": "assets/frames/12/s3.jpg",
+          "thumb": "media/previews/26AD2D9F-E74C-4391-A177-EB047040D14B/thumb.jpg",
           "kind": "photo",
           "position": "100% 34%",
           "zoom": 1.06,
@@ -455,6 +492,7 @@
         },
         {
           "src": "assets/frames/12/s4.jpg",
+          "thumb": "media/previews/5EF9F5DD-E039-44C2-9E7C-2673C0E26C79/thumb.jpg",
           "kind": "photo",
           "position": "50% 50%",
           "trimStart": 0
@@ -471,6 +509,7 @@
         {
           "src": "assets/frames/13/s1.mp4",
           "poster": "media/previews/04DF551C-6F6E-4104-9D8C-7BFD57845E87/view.jpg",
+          "thumb": "media/previews/04DF551C-6F6E-4104-9D8C-7BFD57845E87/thumb.jpg",
           "kind": "video",
           "position": "63% 50%",
           "trimStart": 0
@@ -478,6 +517,7 @@
         {
           "src": "assets/frames/13/s2.mp4",
           "poster": "media/previews/3B662993-8EF4-4FB2-A421-54DAAAC8DEA0/view.jpg",
+          "thumb": "media/previews/3B662993-8EF4-4FB2-A421-54DAAAC8DEA0/thumb.jpg",
           "kind": "video",
           "position": "76% 50%",
           "trimStart": 0
@@ -485,6 +525,7 @@
         {
           "src": "assets/frames/13/s3.mp4",
           "poster": "media/previews/8F2F08F4-80E9-4E80-8DCC-39DF6ECBAEBE/view.jpg",
+          "thumb": "media/previews/8F2F08F4-80E9-4E80-8DCC-39DF6ECBAEBE/thumb.jpg",
           "kind": "video",
           "position": "46% 50%",
           "trimStart": 0
@@ -501,6 +542,7 @@
         {
           "src": "assets/frames/14/s1.mp4",
           "poster": "media/previews/6111F342-FE22-4DB6-A68C-C5E55AD652EB/view.jpg",
+          "thumb": "media/previews/6111F342-FE22-4DB6-A68C-C5E55AD652EB/thumb.jpg",
           "kind": "video",
           "position": "50% 50%",
           "trimStart": 0
@@ -524,12 +566,14 @@
         {
           "src": "assets/frames/15/s1.mp4",
           "poster": "media/previews/6B78F479-4329-48B6-BC6D-C1C15D7228F0/view.jpg",
+          "thumb": "media/previews/6B78F479-4329-48B6-BC6D-C1C15D7228F0/thumb.jpg",
           "kind": "video",
           "position": "50% 50%",
           "trimStart": 0
         },
         {
           "src": "assets/frames/15/s2.jpg",
+          "thumb": "media/previews/8B654FBA-2827-46FF-80C3-299FD5B181C3/thumb.jpg",
           "kind": "photo",
           "position": "100% 50%",
           "zoom": 1.06,
@@ -547,6 +591,7 @@
         {
           "src": "assets/frames/16/s1.mp4",
           "poster": "media/previews/80C6839A-89AE-46CD-AE00-F7A0737E1C2A/view.jpg",
+          "thumb": "media/previews/80C6839A-89AE-46CD-AE00-F7A0737E1C2A/thumb.jpg",
           "kind": "video",
           "position": "50% 50%",
           "trimStart": 0
@@ -563,6 +608,7 @@
         {
           "src": "assets/frames/17/s1.mp4",
           "poster": "media/previews/6863C632-29E4-40EB-8309-22D462F78689/view.jpg",
+          "thumb": "media/previews/6863C632-29E4-40EB-8309-22D462F78689/thumb.jpg",
           "kind": "video",
           "position": "50% 50%",
           "trimStart": 0
@@ -579,6 +625,7 @@
         {
           "src": "assets/frames/18/s1.mp4",
           "poster": "media/previews/9F5E0CDC-F5AC-45C7-98F2-F2E57B351D7B/view.jpg",
+          "thumb": "media/previews/9F5E0CDC-F5AC-45C7-98F2-F2E57B351D7B/thumb.jpg",
           "kind": "video",
           "position": "50% 50%",
           "trimStart": 0
@@ -595,6 +642,7 @@
         {
           "src": "assets/frames/19/s1.mp4",
           "poster": "media/previews/C001CB63-062F-40AE-A17E-43A7838274E3/view.jpg",
+          "thumb": "media/previews/C001CB63-062F-40AE-A17E-43A7838274E3/thumb.jpg",
           "kind": "video",
           "position": "79% 50%",
           "trimStart": 0
@@ -611,6 +659,7 @@
         {
           "src": "assets/frames/20/s1.mp4",
           "poster": "media/previews/9AB2BD3C-0F6C-440D-B1F7-742D09CC6BA7/view.jpg",
+          "thumb": "media/previews/9AB2BD3C-0F6C-440D-B1F7-742D09CC6BA7/thumb.jpg",
           "kind": "video",
           "position": "50% 50%",
           "trimStart": 0
@@ -626,18 +675,21 @@
       "items": [
         {
           "src": "assets/frames/21/s1.jpg",
+          "thumb": "media/previews/6E05CD9F-2ADA-4A94-B83A-753751FA104A/thumb.jpg",
           "kind": "photo",
           "position": "50% 50%",
           "trimStart": 0
         },
         {
           "src": "assets/frames/21/s2.jpg",
+          "thumb": "media/previews/5052C9DD-7BB7-40E6-B782-F5234FFC591F/thumb.jpg",
           "kind": "photo",
           "position": "50% 50%",
           "trimStart": 0
         },
         {
           "src": "assets/frames/21/s3.jpg",
+          "thumb": "media/previews/5A02B2F9-435B-4AD7-89BE-D3464CFFA6D1/thumb.jpg",
           "kind": "photo",
           "position": "40% 100%",
           "zoom": 1.36,
@@ -667,6 +719,7 @@
         {
           "src": "assets/frames/22/s1.mp4",
           "poster": "media/previews/BFA62772-10BC-4EE0-B636-53080050DC77/view.jpg",
+          "thumb": "media/previews/BFA62772-10BC-4EE0-B636-53080050DC77/thumb.jpg",
           "kind": "video",
           "position": "50% 50%",
           "trimStart": 0
@@ -674,6 +727,7 @@
         {
           "src": "assets/frames/22/s2.mp4",
           "poster": "media/previews/74D2F9EB-EB50-47E5-9C03-0E3DD4EABFB7/view.jpg",
+          "thumb": "media/previews/74D2F9EB-EB50-47E5-9C03-0E3DD4EABFB7/thumb.jpg",
           "kind": "video",
           "position": "50% 50%",
           "trimStart": 0
@@ -681,6 +735,7 @@
         {
           "src": "assets/frames/22/s3.mp4",
           "poster": "media/previews/35554EA7-11CD-4D70-BD7B-F207E11AE991/view.jpg",
+          "thumb": "media/previews/35554EA7-11CD-4D70-BD7B-F207E11AE991/thumb.jpg",
           "kind": "video",
           "position": "50% 50%",
           "trimStart": 0
@@ -696,12 +751,14 @@
       "items": [
         {
           "src": "assets/frames/23/s1.jpg",
+          "thumb": "media/previews/D9E592DA-BECB-44BB-A4DE-19D5C05AA3EA/thumb.jpg",
           "kind": "photo",
           "position": "40% 50%",
           "trimStart": 0
         },
         {
           "src": "assets/frames/23/s2.jpg",
+          "thumb": "media/previews/4A6D5505-DB41-4291-99A2-6EE0738368A2/thumb.jpg",
           "kind": "photo",
           "position": "50% 50%",
           "trimStart": 0
@@ -709,6 +766,7 @@
         {
           "src": "assets/frames/23/s3.mp4",
           "poster": "media/previews/875CA263-86DB-430C-88A0-472A3DE0AB40/view.jpg",
+          "thumb": "media/previews/875CA263-86DB-430C-88A0-472A3DE0AB40/thumb.jpg",
           "kind": "video",
           "position": "91% 50%",
           "trimStart": 0
@@ -732,6 +790,7 @@
         {
           "src": "assets/frames/24/s1.mp4",
           "poster": "media/previews/F82B3D25-8C6F-455B-B788-7EF6C864828C/view.jpg",
+          "thumb": "media/previews/F82B3D25-8C6F-455B-B788-7EF6C864828C/thumb.jpg",
           "kind": "video",
           "position": "50% 50%",
           "trimStart": 0
@@ -739,6 +798,7 @@
         {
           "src": "assets/frames/24/s2.mp4",
           "poster": "media/previews/FD41695D-6809-424E-B206-CE02B2EFEB66/view.jpg",
+          "thumb": "media/previews/FD41695D-6809-424E-B206-CE02B2EFEB66/thumb.jpg",
           "kind": "video",
           "position": "31% 100%",
           "zoom": 1.14,
@@ -756,6 +816,7 @@
         {
           "src": "assets/frames/25/s1.mp4",
           "poster": "media/previews/6108AA47-8311-428F-ACA9-47CCC87C4326/view.jpg",
+          "thumb": "media/previews/6108AA47-8311-428F-ACA9-47CCC87C4326/thumb.jpg",
           "kind": "video",
           "position": "50% 50%",
           "trimStart": 0
@@ -772,6 +833,7 @@
         {
           "src": "assets/frames/26/s1.mp4",
           "poster": "media/previews/591F098A-116C-4079-8D3F-0A2493DF2238/view.jpg",
+          "thumb": "media/previews/591F098A-116C-4079-8D3F-0A2493DF2238/thumb.jpg",
           "kind": "video",
           "position": "50% 50%",
           "trimStart": 0
@@ -788,6 +850,7 @@
         {
           "src": "assets/frames/27/s1.mp4",
           "poster": "media/previews/DFF289C8-5397-4156-8599-C9FDC9FE8FA5/view.jpg",
+          "thumb": "media/previews/DFF289C8-5397-4156-8599-C9FDC9FE8FA5/thumb.jpg",
           "kind": "video",
           "position": "50% 50%",
           "trimStart": 0
@@ -803,18 +866,21 @@
       "items": [
         {
           "src": "assets/frames/28/s1.jpg",
+          "thumb": "media/previews/72E87506-C1EA-454E-A6DD-2188286BFCE4/thumb.jpg",
           "kind": "photo",
           "position": "50% 50%",
           "trimStart": 0
         },
         {
           "src": "assets/frames/28/s2.jpg",
+          "thumb": "media/previews/1BE21AE8-5D44-40DB-8E0E-8513DBE7610F/thumb.jpg",
           "kind": "photo",
           "position": "50% 50%",
           "trimStart": 0
         },
         {
           "src": "assets/frames/28/s3.jpg",
+          "thumb": "media/previews/5A4A9D8F-0501-4BC2-BB56-1D4470A9D02D/thumb.jpg",
           "kind": "photo",
           "position": "50% 50%",
           "trimStart": 0
@@ -838,6 +904,7 @@
         {
           "src": "assets/frames/29/s1.mp4",
           "poster": "media/previews/C7E95B5A-4535-4C68-B8E2-6BB1C03AF174/view.jpg",
+          "thumb": "media/previews/C7E95B5A-4535-4C68-B8E2-6BB1C03AF174/thumb.jpg",
           "kind": "video",
           "position": "100% 45%",
           "zoom": 1.12,
@@ -845,6 +912,7 @@
         },
         {
           "src": "assets/frames/29/s2.jpg",
+          "thumb": "media/previews/32099F10-24AD-40DD-9659-509E1D9D3A39/thumb.jpg",
           "kind": "photo",
           "position": "50% 50%",
           "trimStart": 0
@@ -860,6 +928,7 @@
       "items": [
         {
           "src": "assets/frames/30/s1.jpg",
+          "thumb": "media/previews/A7D47E49-BC7D-4EA0-8D16-0194C48531F5/thumb.jpg",
           "kind": "photo",
           "position": "50% 50%",
           "trimStart": 0
@@ -876,6 +945,7 @@
         {
           "src": "assets/frames/31/s1.mp4",
           "poster": "media/previews/9ECC2F70-0529-4B51-A990-F5414CA31399/view.jpg",
+          "thumb": "media/previews/9ECC2F70-0529-4B51-A990-F5414CA31399/thumb.jpg",
           "kind": "video",
           "position": "50% 50%",
           "trimStart": 0
@@ -883,6 +953,7 @@
         {
           "src": "assets/frames/31/s2.mp4",
           "poster": "media/previews/A81E06B5-2C6A-4E14-9851-51BE4DED5D7D/view.jpg",
+          "thumb": "media/previews/A81E06B5-2C6A-4E14-9851-51BE4DED5D7D/thumb.jpg",
           "kind": "video",
           "position": "50% 50%",
           "trimStart": 0
@@ -890,6 +961,7 @@
         {
           "src": "assets/frames/31/s3.mp4",
           "poster": "media/previews/B98136E3-0524-4EE3-BBFC-8DCAFD78D04F/view.jpg",
+          "thumb": "media/previews/B98136E3-0524-4EE3-BBFC-8DCAFD78D04F/thumb.jpg",
           "kind": "video",
           "position": "6% 50%",
           "trimStart": 0
@@ -897,6 +969,7 @@
         {
           "src": "assets/frames/31/s4.mp4",
           "poster": "media/previews/D32CBDA0-AD1E-488E-ACA4-BCD5F6E6B26D/view.jpg",
+          "thumb": "media/previews/D32CBDA0-AD1E-488E-ACA4-BCD5F6E6B26D/thumb.jpg",
           "kind": "video",
           "position": "50% 50%",
           "trimStart": 0
@@ -913,6 +986,7 @@
         {
           "src": "assets/frames/32/s1.mp4",
           "poster": "media/previews/EEAD6B03-36E7-49E5-97AE-043670611A5A/view.jpg",
+          "thumb": "media/previews/EEAD6B03-36E7-49E5-97AE-043670611A5A/thumb.jpg",
           "kind": "video",
           "position": "50% 50%",
           "trimStart": 0
@@ -920,6 +994,7 @@
         {
           "src": "assets/frames/32/s2.mp4",
           "poster": "media/previews/26334F71-0552-47BC-A4BB-9C3A1D3FE71C/view.jpg",
+          "thumb": "media/previews/26334F71-0552-47BC-A4BB-9C3A1D3FE71C/thumb.jpg",
           "kind": "video",
           "position": "72% 50%",
           "trimStart": 0
@@ -927,6 +1002,7 @@
         {
           "src": "assets/frames/32/s3.mp4",
           "poster": "media/previews/C49632B3-0E35-4CC4-9D3A-DDAED1A17B17/view.jpg",
+          "thumb": "media/previews/C49632B3-0E35-4CC4-9D3A-DDAED1A17B17/thumb.jpg",
           "kind": "video",
           "position": "50% 50%",
           "trimStart": 0
@@ -934,6 +1010,7 @@
         {
           "src": "assets/frames/32/s4.mp4",
           "poster": "media/previews/D68F5953-E992-492E-8511-67B4F2D0AF55/view.jpg",
+          "thumb": "media/previews/D68F5953-E992-492E-8511-67B4F2D0AF55/thumb.jpg",
           "kind": "video",
           "position": "50% 50%",
           "trimStart": 0
@@ -949,24 +1026,28 @@
       "items": [
         {
           "src": "assets/frames/33/s1.jpg",
+          "thumb": "media/previews/57483595-7803-42E3-B0C8-CBE16B3018C7/thumb.jpg",
           "kind": "photo",
           "position": "50% 50%",
           "trimStart": 0
         },
         {
           "src": "assets/frames/33/s2.jpg",
+          "thumb": "media/previews/1E29D4BC-E3E5-453A-969B-D323BD687E5B/thumb.jpg",
           "kind": "photo",
           "position": "50% 50%",
           "trimStart": 0
         },
         {
           "src": "assets/frames/33/s3.jpg",
+          "thumb": "media/previews/888DB563-D1AC-46FF-9A7E-588013D8823E/thumb.jpg",
           "kind": "photo",
           "position": "50% 50%",
           "trimStart": 0
         },
         {
           "src": "assets/frames/33/s4.jpg",
+          "thumb": "media/previews/B1E5EE93-8C1E-43F3-8259-EF8BB5DBD6A2/thumb.jpg",
           "kind": "photo",
           "position": "50% 50%",
           "trimStart": 0
@@ -983,6 +1064,7 @@
         {
           "src": "assets/frames/34/s1.mp4",
           "poster": "media/previews/8E372E5E-1873-4D0D-B475-8067C8E1F5D8/view.jpg",
+          "thumb": "media/previews/8E372E5E-1873-4D0D-B475-8067C8E1F5D8/thumb.jpg",
           "kind": "video",
           "position": "50% 50%",
           "trimStart": 0
@@ -990,12 +1072,14 @@
         {
           "src": "assets/frames/34/s2.mp4",
           "poster": "media/previews/EBFCCBAC-6AA5-4DB6-9CBE-95824A6AB168/view.jpg",
+          "thumb": "media/previews/EBFCCBAC-6AA5-4DB6-9CBE-95824A6AB168/thumb.jpg",
           "kind": "video",
           "position": "50% 50%",
           "trimStart": 0
         },
         {
           "src": "assets/frames/34/s3.jpg",
+          "thumb": "media/previews/8B3CAB9E-06F6-47A5-A5DA-A2CC4D54569C/thumb.jpg",
           "kind": "photo",
           "position": "50% 27%",
           "trimStart": 0
@@ -1012,6 +1096,7 @@
         {
           "src": "assets/frames/35/s1.mp4",
           "poster": "media/previews/F132FB87-5B20-40A3-92A9-1AA3BB70C0CD/view.jpg",
+          "thumb": "media/previews/F132FB87-5B20-40A3-92A9-1AA3BB70C0CD/thumb.jpg",
           "kind": "video",
           "position": "50% 50%",
           "trimStart": 0
@@ -1028,6 +1113,7 @@
         {
           "src": "assets/frames/36/s1.mp4",
           "poster": "media/previews/80BC169F-5C95-463E-9EED-CB9F3C1B9F67/view.jpg",
+          "thumb": "media/previews/80BC169F-5C95-463E-9EED-CB9F3C1B9F67/thumb.jpg",
           "kind": "video",
           "position": "50% 50%",
           "trimStart": 0
@@ -1035,6 +1121,7 @@
         {
           "src": "assets/frames/36/s2.mp4",
           "poster": "media/previews/F97A7124-7A7D-487A-A9E8-620DD01A3AF6/view.jpg",
+          "thumb": "media/previews/F97A7124-7A7D-487A-A9E8-620DD01A3AF6/thumb.jpg",
           "kind": "video",
           "position": "50% 50%",
           "trimStart": 0
@@ -1042,6 +1129,7 @@
         {
           "src": "assets/frames/36/s3.mp4",
           "poster": "media/previews/E5C34577-1019-4434-BAE5-6116E54B5E07/view.jpg",
+          "thumb": "media/previews/E5C34577-1019-4434-BAE5-6116E54B5E07/thumb.jpg",
           "kind": "video",
           "position": "50% 50%",
           "trimStart": 0
@@ -1049,6 +1137,7 @@
         {
           "src": "assets/frames/36/s4.mp4",
           "poster": "media/previews/A9819EB4-4929-4573-8B96-F2DC7976D652/view.jpg",
+          "thumb": "media/previews/A9819EB4-4929-4573-8B96-F2DC7976D652/thumb.jpg",
           "kind": "video",
           "position": "50% 50%",
           "trimStart": 0
@@ -1065,6 +1154,7 @@
         {
           "src": "assets/frames/37/s1.mp4",
           "poster": "media/previews/08288448-F880-483F-BE3F-DCB6E75EC9BD/view.jpg",
+          "thumb": "media/previews/08288448-F880-483F-BE3F-DCB6E75EC9BD/thumb.jpg",
           "kind": "video",
           "position": "50% 50%",
           "trimStart": 0
@@ -1072,6 +1162,7 @@
         {
           "src": "assets/frames/37/s2.mp4",
           "poster": "media/previews/5763F20D-706F-4F40-9727-24E652FB7A76/view.jpg",
+          "thumb": "media/previews/5763F20D-706F-4F40-9727-24E652FB7A76/thumb.jpg",
           "kind": "video",
           "position": "50% 50%",
           "trimStart": 0
@@ -1079,6 +1170,7 @@
         {
           "src": "assets/frames/37/s3.mp4",
           "poster": "media/previews/46A5B982-A2E0-4EF2-A809-E6C0380F011F/view.jpg",
+          "thumb": "media/previews/46A5B982-A2E0-4EF2-A809-E6C0380F011F/thumb.jpg",
           "kind": "video",
           "position": "50% 50%",
           "trimStart": 0
@@ -1095,6 +1187,7 @@
         {
           "src": "assets/frames/38/s1.mp4",
           "poster": "media/previews/6BA12401-01C4-49A7-BA32-646C9BDF610C/view.jpg",
+          "thumb": "media/previews/6BA12401-01C4-49A7-BA32-646C9BDF610C/thumb.jpg",
           "kind": "video",
           "position": "50% 50%",
           "trimStart": 0
@@ -1111,6 +1204,7 @@
         {
           "src": "assets/frames/39/s1.mp4",
           "poster": "media/previews/38278153-32A7-41CC-BB20-B7D321393532/view.jpg",
+          "thumb": "media/previews/38278153-32A7-41CC-BB20-B7D321393532/thumb.jpg",
           "kind": "video",
           "position": "50% 50%",
           "trimStart": 0
@@ -1118,6 +1212,7 @@
         {
           "src": "assets/frames/39/s2.mp4",
           "poster": "media/previews/8BCF3C0F-1A0E-44D6-9913-A2A4E8B2470D/view.jpg",
+          "thumb": "media/previews/8BCF3C0F-1A0E-44D6-9913-A2A4E8B2470D/thumb.jpg",
           "kind": "video",
           "position": "50% 50%",
           "trimStart": 0
@@ -1125,6 +1220,7 @@
         {
           "src": "assets/frames/39/s3.mp4",
           "poster": "media/previews/343FF713-843A-4EB5-A8E3-AE56AD769B4C/view.jpg",
+          "thumb": "media/previews/343FF713-843A-4EB5-A8E3-AE56AD769B4C/thumb.jpg",
           "kind": "video",
           "position": "50% 50%",
           "trimStart": 0
@@ -1141,6 +1237,7 @@
         {
           "src": "assets/frames/40/s1.mp4",
           "poster": "media/previews/BB54842D-DEDA-4C6A-A46A-B9BED4B3636A/view.jpg",
+          "thumb": "media/previews/BB54842D-DEDA-4C6A-A46A-B9BED4B3636A/thumb.jpg",
           "kind": "video",
           "position": "50% 50%",
           "trimStart": 0
@@ -1148,6 +1245,7 @@
         {
           "src": "assets/frames/40/s2.mp4",
           "poster": "media/previews/A1D2D03F-A64B-4E7A-929A-137307F2FCDB/view.jpg",
+          "thumb": "media/previews/A1D2D03F-A64B-4E7A-929A-137307F2FCDB/thumb.jpg",
           "kind": "video",
           "position": "50% 50%",
           "trimStart": 0
@@ -1155,6 +1253,7 @@
         {
           "src": "assets/frames/40/s3.mp4",
           "poster": "media/previews/1B0D41BE-B233-4CDB-B089-56317F091A1B/view.jpg",
+          "thumb": "media/previews/1B0D41BE-B233-4CDB-B089-56317F091A1B/thumb.jpg",
           "kind": "video",
           "position": "50% 50%",
           "trimStart": 0
@@ -1170,24 +1269,28 @@
       "items": [
         {
           "src": "assets/frames/41/s1.jpg",
+          "thumb": "media/previews/C4B0C251-B86D-40D1-96D3-E3005FB11DF8/thumb.jpg",
           "kind": "photo",
           "position": "43% 50%",
           "trimStart": 0
         },
         {
           "src": "assets/frames/41/s2.jpg",
+          "thumb": "media/previews/D9DEF396-BB19-4E0A-BB23-8674BFE64E42/thumb.jpg",
           "kind": "photo",
           "position": "0% 50%",
           "trimStart": 0
         },
         {
           "src": "assets/frames/41/s3.jpg",
+          "thumb": "media/previews/F8FB11B7-BA4F-4DE1-84D1-408C9205BCE8/thumb.jpg",
           "kind": "photo",
           "position": "12% 50%",
           "trimStart": 0
         },
         {
           "src": "assets/frames/41/s4.jpg",
+          "thumb": "media/previews/F948175A-A62E-4F11-B107-5395809DA3A4/thumb.jpg",
           "kind": "photo",
           "position": "52% 50%",
           "trimStart": 0
@@ -1204,6 +1307,7 @@
         {
           "src": "assets/frames/42/s1.mp4",
           "poster": "media/previews/A79DE716-5C0F-4FB7-BF1E-A12CC3AB1A35/view.jpg",
+          "thumb": "media/previews/A79DE716-5C0F-4FB7-BF1E-A12CC3AB1A35/thumb.jpg",
           "kind": "video",
           "position": "50% 50%",
           "trimStart": 0
@@ -1211,12 +1315,14 @@
         {
           "src": "assets/frames/42/s2.mp4",
           "poster": "media/previews/00AF217E-296A-4A53-9D6C-52A8A62C38B3/view.jpg",
+          "thumb": "media/previews/00AF217E-296A-4A53-9D6C-52A8A62C38B3/thumb.jpg",
           "kind": "video",
           "position": "50% 50%",
           "trimStart": 0
         },
         {
           "src": "assets/frames/42/s3.jpg",
+          "thumb": "media/previews/0E6148A6-8904-4B6F-A4BD-1B532C667D6B/thumb.jpg",
           "kind": "photo",
           "position": "50% 50%",
           "trimStart": 0
@@ -1224,6 +1330,7 @@
         {
           "src": "assets/frames/42/s4.mp4",
           "poster": "media/previews/D38819B7-0104-4A74-9260-8AC831C1BA2F/view.jpg",
+          "thumb": "media/previews/D38819B7-0104-4A74-9260-8AC831C1BA2F/thumb.jpg",
           "kind": "video",
           "position": "50% 50%",
           "trimStart": 0
@@ -1252,6 +1359,7 @@
         {
           "src": "assets/frames/43/s1.mp4",
           "poster": "media/previews/43165546-6FD5-4977-A12A-ECC8C224345C/view.jpg",
+          "thumb": "media/previews/43165546-6FD5-4977-A12A-ECC8C224345C/thumb.jpg",
           "kind": "video",
           "position": "50% 50%",
           "trimStart": 0
@@ -1259,6 +1367,7 @@
         {
           "src": "assets/frames/43/s2.mp4",
           "poster": "media/previews/91E6F5E5-74C3-47E5-9666-59B0709159F9/view.jpg",
+          "thumb": "media/previews/91E6F5E5-74C3-47E5-9666-59B0709159F9/thumb.jpg",
           "kind": "video",
           "position": "50% 50%",
           "trimStart": 0
@@ -1266,6 +1375,7 @@
         {
           "src": "assets/frames/43/s3.mp4",
           "poster": "media/previews/2B902788-463F-4AA5-BA99-B0401347B0F9/view.jpg",
+          "thumb": "media/previews/2B902788-463F-4AA5-BA99-B0401347B0F9/thumb.jpg",
           "kind": "video",
           "position": "50% 50%",
           "trimStart": 0
@@ -1281,24 +1391,28 @@
       "items": [
         {
           "src": "assets/frames/44/s1.jpg",
+          "thumb": "media/previews/7987FAA3-CACD-4FB2-9594-8C7182CC94CF/thumb.jpg",
           "kind": "photo",
           "position": "45% 50%",
           "trimStart": 0
         },
         {
           "src": "assets/frames/44/s2.jpg",
+          "thumb": "media/previews/FE812AE7-E59D-4771-B35C-CB3587CB208E/thumb.jpg",
           "kind": "photo",
           "position": "45% 50%",
           "trimStart": 0
         },
         {
           "src": "assets/frames/44/s3.jpg",
+          "thumb": "media/previews/1423AD4A-FDCA-4044-A75F-3B85F758CCD1/thumb.jpg",
           "kind": "photo",
           "position": "48% 50%",
           "trimStart": 0
         },
         {
           "src": "assets/frames/44/s4.jpg",
+          "thumb": "media/previews/2AD5DB95-42C3-48AC-9FDE-B4E59665C600/thumb.jpg",
           "kind": "photo",
           "position": "73% 50%",
           "trimStart": 0
@@ -1315,6 +1429,7 @@
         {
           "src": "assets/frames/45/s1.mp4",
           "poster": "media/previews/07FF057C-5648-42A0-8D0A-BF417C6A83C6/view.jpg",
+          "thumb": "media/previews/07FF057C-5648-42A0-8D0A-BF417C6A83C6/thumb.jpg",
           "kind": "video",
           "position": "50% 50%",
           "trimStart": 0
@@ -1322,6 +1437,7 @@
         {
           "src": "assets/frames/45/s2.mp4",
           "poster": "media/previews/8C4D068A-36A1-42A7-8BD3-97F84905CD00/view.jpg",
+          "thumb": "media/previews/8C4D068A-36A1-42A7-8BD3-97F84905CD00/thumb.jpg",
           "kind": "video",
           "position": "35% 50%",
           "trimStart": 0
@@ -1329,6 +1445,7 @@
         {
           "src": "assets/frames/45/s3.mp4",
           "poster": "media/previews/E790D252-6B31-4184-8BA5-E1BD7B180F25/view.jpg",
+          "thumb": "media/previews/E790D252-6B31-4184-8BA5-E1BD7B180F25/thumb.jpg",
           "kind": "video",
           "position": "50% 50%",
           "trimStart": 0
@@ -1344,6 +1461,7 @@
       "items": [
         {
           "src": "assets/frames/46/s1.jpg",
+          "thumb": "media/previews/09F730EF-5C55-4D5B-80AA-457B79FA8111/thumb.jpg",
           "kind": "photo",
           "position": "52% 24%",
           "zoom": 1.16,
@@ -1352,6 +1470,7 @@
         {
           "src": "assets/frames/46/s2.mp4",
           "poster": "media/previews/70E000B6-BD61-49C5-B746-C4BE47668414/view.jpg",
+          "thumb": "media/previews/70E000B6-BD61-49C5-B746-C4BE47668414/thumb.jpg",
           "kind": "video",
           "position": "50% 50%",
           "trimStart": 0
@@ -1359,6 +1478,7 @@
         {
           "src": "assets/frames/46/s3.mp4",
           "poster": "media/previews/6FBBF538-57AE-45FA-BC27-466E33E965D2/view.jpg",
+          "thumb": "media/previews/6FBBF538-57AE-45FA-BC27-466E33E965D2/thumb.jpg",
           "kind": "video",
           "position": "50% 50%",
           "trimStart": 0
@@ -1366,6 +1486,7 @@
         {
           "src": "assets/frames/46/s4.mp4",
           "poster": "media/previews/ACD3DEC2-C134-444D-A74F-CECD28CB4F58/view.jpg",
+          "thumb": "media/previews/ACD3DEC2-C134-444D-A74F-CECD28CB4F58/thumb.jpg",
           "kind": "video",
           "position": "50% 50%",
           "trimStart": 0
@@ -1382,6 +1503,7 @@
         {
           "src": "assets/frames/47/s1.mp4",
           "poster": "media/previews/4056489B-3957-4E4F-83C0-1CC03CF8952A/view.jpg",
+          "thumb": "media/previews/4056489B-3957-4E4F-83C0-1CC03CF8952A/thumb.jpg",
           "kind": "video",
           "position": "50% 50%",
           "trimStart": 0
@@ -1389,6 +1511,7 @@
         {
           "src": "assets/frames/47/s2.mp4",
           "poster": "media/previews/90D25E89-FCEB-4BB9-B388-AD9366DC20A5/view.jpg",
+          "thumb": "media/previews/90D25E89-FCEB-4BB9-B388-AD9366DC20A5/thumb.jpg",
           "kind": "video",
           "position": "50% 50%",
           "trimStart": 0
@@ -1396,6 +1519,7 @@
         {
           "src": "assets/frames/47/s3.mp4",
           "poster": "media/previews/C415DAFD-75A6-48F7-BF4F-5603EB0BCE9B/view.jpg",
+          "thumb": "media/previews/C415DAFD-75A6-48F7-BF4F-5603EB0BCE9B/thumb.jpg",
           "kind": "video",
           "position": "50% 50%",
           "trimStart": 0
@@ -1403,6 +1527,7 @@
         {
           "src": "assets/frames/47/s4.mp4",
           "poster": "media/previews/268E9605-1F66-455F-A847-0AB5321FC13D/view.jpg",
+          "thumb": "media/previews/268E9605-1F66-455F-A847-0AB5321FC13D/thumb.jpg",
           "kind": "video",
           "position": "50% 50%",
           "trimStart": 0
@@ -1419,6 +1544,7 @@
         {
           "src": "assets/frames/48/s1.mp4",
           "poster": "media/previews/20446696-370C-4DF1-9463-AB1948220C0F/view.jpg",
+          "thumb": "media/previews/20446696-370C-4DF1-9463-AB1948220C0F/thumb.jpg",
           "kind": "video",
           "position": "87% 50%",
           "trimStart": 0
@@ -1434,6 +1560,7 @@
       "items": [
         {
           "src": "assets/frames/49/s1.jpg",
+          "thumb": "media/previews/3059A874-4852-4FEC-A73B-971E8B94DFA1/thumb.jpg",
           "kind": "photo",
           "position": "96% 50%",
           "trimStart": 0
@@ -1457,6 +1584,7 @@
         {
           "src": "assets/frames/50/s1.mp4",
           "poster": "media/previews/C2BC4B7F-8D0F-4277-87D9-E432BFB4BF33/view.jpg",
+          "thumb": "media/previews/C2BC4B7F-8D0F-4277-87D9-E432BFB4BF33/thumb.jpg",
           "kind": "video",
           "position": "25% 50%",
           "trimStart": 0
@@ -1464,6 +1592,7 @@
         {
           "src": "assets/frames/50/s2.mp4",
           "poster": "media/previews/8A83D824-3F75-42EA-A826-5BD5B643C166/view.jpg",
+          "thumb": "media/previews/8A83D824-3F75-42EA-A826-5BD5B643C166/thumb.jpg",
           "kind": "video",
           "position": "50% 50%",
           "trimStart": 0
@@ -1480,6 +1609,7 @@
         {
           "src": "assets/frames/51/s1.mp4",
           "poster": "media/previews/FE514CA5-5395-4851-BBB9-96C6289EF26E/view.jpg",
+          "thumb": "media/previews/FE514CA5-5395-4851-BBB9-96C6289EF26E/thumb.jpg",
           "kind": "video",
           "position": "50% 50%",
           "trimStart": 0
@@ -1487,6 +1617,7 @@
         {
           "src": "assets/frames/51/s2.mp4",
           "poster": "media/previews/BF27BE6B-4C67-4CD4-9C12-5407A96FB123/view.jpg",
+          "thumb": "media/previews/BF27BE6B-4C67-4CD4-9C12-5407A96FB123/thumb.jpg",
           "kind": "video",
           "position": "50% 50%",
           "trimStart": 0
@@ -1494,6 +1625,7 @@
         {
           "src": "assets/frames/51/s3.mp4",
           "poster": "media/previews/5D920176-1B4F-47D9-AB95-3463049F917D/view.jpg",
+          "thumb": "media/previews/5D920176-1B4F-47D9-AB95-3463049F917D/thumb.jpg",
           "kind": "video",
           "position": "100% 50%",
           "trimStart": 0
@@ -1509,6 +1641,7 @@
       "items": [
         {
           "src": "assets/frames/52/s1.jpg",
+          "thumb": "media/previews/7FB0FFA6-1460-43E6-8D35-43754582D923/thumb.jpg",
           "kind": "photo",
           "position": "50% 50%",
           "trimStart": 0
@@ -1516,6 +1649,7 @@
         {
           "src": "assets/frames/52/s2.mp4",
           "poster": "media/previews/F0FB4E69-46DC-4EB5-B747-4F7381F534DF/view.jpg",
+          "thumb": "media/previews/F0FB4E69-46DC-4EB5-B747-4F7381F534DF/thumb.jpg",
           "kind": "video",
           "position": "50% 50%",
           "trimStart": 0
@@ -1523,6 +1657,7 @@
         {
           "src": "assets/frames/52/s3.mp4",
           "poster": "media/previews/CC75C283-E809-4F9B-A2F6-A32C1C2E6FBA/view.jpg",
+          "thumb": "media/previews/CC75C283-E809-4F9B-A2F6-A32C1C2E6FBA/thumb.jpg",
           "kind": "video",
           "position": "50% 50%",
           "trimStart": 0
@@ -1539,6 +1674,7 @@
         {
           "src": "assets/frames/53/s1.mp4",
           "poster": "media/previews/D52DDBAD-9300-48A3-94BA-A532CA02051A/view.jpg",
+          "thumb": "media/previews/D52DDBAD-9300-48A3-94BA-A532CA02051A/thumb.jpg",
           "kind": "video",
           "position": "57% 50%",
           "trimStart": 0
@@ -1562,6 +1698,7 @@
         {
           "src": "assets/frames/54/s1.mp4",
           "poster": "media/previews/BA29CD6A-1B8F-4F8D-99F3-C673C26587FA/view.jpg",
+          "thumb": "media/previews/BA29CD6A-1B8F-4F8D-99F3-C673C26587FA/thumb.jpg",
           "kind": "video",
           "position": "74% 50%",
           "trimStart": 0
@@ -1569,6 +1706,7 @@
         {
           "src": "assets/frames/54/s2.mp4",
           "poster": "media/previews/FE752062-7B48-4C27-A8AD-38C4C1BA487F/view.jpg",
+          "thumb": "media/previews/FE752062-7B48-4C27-A8AD-38C4C1BA487F/thumb.jpg",
           "kind": "video",
           "position": "100% 76%",
           "zoom": 1.26,
@@ -1586,6 +1724,7 @@
         {
           "src": "assets/frames/55/s1.mp4",
           "poster": "media/previews/9B46649F-05C4-4023-AC0C-27BAB1D1030F/view.jpg",
+          "thumb": "media/previews/9B46649F-05C4-4023-AC0C-27BAB1D1030F/thumb.jpg",
           "kind": "video",
           "position": "50% 50%",
           "trimStart": 0
@@ -1593,6 +1732,7 @@
         {
           "src": "assets/frames/55/s2.mp4",
           "poster": "media/previews/BDC547C0-35A9-4864-9C25-DA65865F0596/view.jpg",
+          "thumb": "media/previews/BDC547C0-35A9-4864-9C25-DA65865F0596/thumb.jpg",
           "kind": "video",
           "position": "50% 50%",
           "trimStart": 0
@@ -1600,6 +1740,7 @@
         {
           "src": "assets/frames/55/s3.mp4",
           "poster": "media/previews/7F8B91C1-49FF-4EC5-A785-DFE941FC6CAE/view.jpg",
+          "thumb": "media/previews/7F8B91C1-49FF-4EC5-A785-DFE941FC6CAE/thumb.jpg",
           "kind": "video",
           "position": "50% 50%",
           "trimStart": 0
@@ -1616,6 +1757,7 @@
         {
           "src": "assets/frames/56/s1.mp4",
           "poster": "media/previews/6F191393-45BC-48D5-AD73-E14251861815/view.jpg",
+          "thumb": "media/previews/6F191393-45BC-48D5-AD73-E14251861815/thumb.jpg",
           "kind": "video",
           "position": "50% 50%",
           "trimStart": 0
@@ -1623,6 +1765,7 @@
         {
           "src": "assets/frames/56/s2.mp4",
           "poster": "media/previews/45490D6A-527D-45F3-9C63-F346DD330B4C/view.jpg",
+          "thumb": "media/previews/45490D6A-527D-45F3-9C63-F346DD330B4C/thumb.jpg",
           "kind": "video",
           "position": "50% 50%",
           "trimStart": 0
@@ -1630,6 +1773,7 @@
         {
           "src": "assets/frames/56/s3.mp4",
           "poster": "media/previews/4E454290-32A8-4C66-80A8-36823287A891/view.jpg",
+          "thumb": "media/previews/4E454290-32A8-4C66-80A8-36823287A891/thumb.jpg",
           "kind": "video",
           "position": "50% 50%",
           "trimStart": 0
@@ -1637,6 +1781,7 @@
         {
           "src": "assets/frames/56/s4.mp4",
           "poster": "media/previews/C0C64314-F18E-4ADA-9990-B4ACDE73C40C/view.jpg",
+          "thumb": "media/previews/C0C64314-F18E-4ADA-9990-B4ACDE73C40C/thumb.jpg",
           "kind": "video",
           "position": "50% 50%",
           "trimStart": 0
@@ -1665,12 +1810,14 @@
         {
           "src": "assets/frames/57/s1.mp4",
           "poster": "media/previews/D752B52E-6EE5-49EE-9A88-C9211F5B2FDC/view.jpg",
+          "thumb": "media/previews/D752B52E-6EE5-49EE-9A88-C9211F5B2FDC/thumb.jpg",
           "kind": "video",
           "position": "100% 50%",
           "trimStart": 0
         },
         {
           "src": "assets/frames/57/s2.jpg",
+          "thumb": "media/previews/5BD50484-EC5A-46F8-AC83-9DE5ED78E2B8/thumb.jpg",
           "kind": "photo",
           "position": "57% 8%",
           "zoom": 1.06,
@@ -1678,6 +1825,7 @@
         },
         {
           "src": "assets/frames/57/s3.jpg",
+          "thumb": "media/previews/5FA81E25-DD67-400F-AF3E-3E1FC910F524/thumb.jpg",
           "kind": "photo",
           "position": "50% 8%",
           "trimStart": 0
@@ -1693,6 +1841,7 @@
       "items": [
         {
           "src": "assets/frames/58/s1.jpg",
+          "thumb": "media/previews/92769629-BDBE-4405-8254-986E3538C926/thumb.jpg",
           "kind": "photo",
           "position": "45% 50%",
           "trimStart": 0
@@ -1708,12 +1857,14 @@
       "items": [
         {
           "src": "assets/frames/59/s1.jpg",
+          "thumb": "media/previews/F69252A1-52A0-443E-B97F-6D8A349CFF26/thumb.jpg",
           "kind": "photo",
           "position": "50% 37%",
           "trimStart": 0
         },
         {
           "src": "assets/frames/59/s2.jpg",
+          "thumb": "media/previews/44C093A7-1F81-4AF6-B2C1-045DB1B10AA5/thumb.jpg",
           "kind": "photo",
           "position": "100% 49%",
           "zoom": 1.04,
@@ -1721,6 +1872,7 @@
         },
         {
           "src": "assets/frames/59/s3.jpg",
+          "thumb": "media/previews/46B1F070-706D-41D2-80CA-7644229755E5/thumb.jpg",
           "kind": "photo",
           "position": "55% 50%",
           "trimStart": 0
@@ -1737,6 +1889,7 @@
         {
           "src": "assets/frames/60/s1.mp4",
           "poster": "media/previews/8D32ABE5-1593-4E8F-BC60-12DAA0ED7D1D/view.jpg",
+          "thumb": "media/previews/8D32ABE5-1593-4E8F-BC60-12DAA0ED7D1D/thumb.jpg",
           "kind": "video",
           "position": "50% 58%",
           "trimStart": 0
@@ -1744,6 +1897,7 @@
         {
           "src": "assets/frames/60/s2.mp4",
           "poster": "media/previews/2FD42508-2F5B-4F9F-A072-5D57977BBCFC/view.jpg",
+          "thumb": "media/previews/2FD42508-2F5B-4F9F-A072-5D57977BBCFC/thumb.jpg",
           "kind": "video",
           "position": "100% 100%",
           "zoom": 1.08,
@@ -1752,6 +1906,7 @@
         {
           "src": "assets/frames/60/s3.mp4",
           "poster": "media/previews/42B65AEA-23EA-44D6-BE72-904576611279/view.jpg",
+          "thumb": "media/previews/42B65AEA-23EA-44D6-BE72-904576611279/thumb.jpg",
           "kind": "video",
           "position": "50% 18%",
           "trimStart": 0
@@ -1768,6 +1923,7 @@
         {
           "src": "assets/frames/61/s1.mp4",
           "poster": "media/previews/245D6AF4-8981-48CC-B6B1-2D559C46CA8F/view.jpg",
+          "thumb": "media/previews/245D6AF4-8981-48CC-B6B1-2D559C46CA8F/thumb.jpg",
           "kind": "video",
           "position": "50% 50%",
           "trimStart": 0
@@ -1775,6 +1931,7 @@
         {
           "src": "assets/frames/61/s2.mp4",
           "poster": "media/previews/7AD191FA-920E-4B66-A13B-9BEAB0F87E2E/view.jpg",
+          "thumb": "media/previews/7AD191FA-920E-4B66-A13B-9BEAB0F87E2E/thumb.jpg",
           "kind": "video",
           "position": "17% 50%",
           "trimStart": 0
@@ -1782,6 +1939,7 @@
         {
           "src": "assets/frames/61/s3.mp4",
           "poster": "media/previews/46811F43-F7F5-4C25-A7C8-1DF776B20086/view.jpg",
+          "thumb": "media/previews/46811F43-F7F5-4C25-A7C8-1DF776B20086/thumb.jpg",
           "kind": "video",
           "position": "50% 50%",
           "trimStart": 0
@@ -1789,6 +1947,7 @@
         {
           "src": "assets/frames/61/s4.mp4",
           "poster": "media/previews/C5B62D6C-EE48-4AE6-8962-233BA6CAE95E/view.jpg",
+          "thumb": "media/previews/C5B62D6C-EE48-4AE6-8962-233BA6CAE95E/thumb.jpg",
           "kind": "video",
           "position": "50% 50%",
           "trimStart": 0
@@ -1805,6 +1964,7 @@
         {
           "src": "assets/frames/62/s1.mp4",
           "poster": "media/previews/0C7EDAE1-79F6-49D3-BFF3-224B65641599/view.jpg",
+          "thumb": "media/previews/0C7EDAE1-79F6-49D3-BFF3-224B65641599/thumb.jpg",
           "kind": "video",
           "position": "14% 50%",
           "trimStart": 0
@@ -1812,6 +1972,7 @@
         {
           "src": "assets/frames/62/s2.mp4",
           "poster": "media/previews/9AF6A62E-5EB9-4738-B4AA-56D732045789/view.jpg",
+          "thumb": "media/previews/9AF6A62E-5EB9-4738-B4AA-56D732045789/thumb.jpg",
           "kind": "video",
           "position": "50% 50%",
           "trimStart": 0
@@ -1819,6 +1980,7 @@
         {
           "src": "assets/frames/62/s3.mp4",
           "poster": "media/previews/88213782-B2AC-4CBB-AA14-AB43DA9E55AB/view.jpg",
+          "thumb": "media/previews/88213782-B2AC-4CBB-AA14-AB43DA9E55AB/thumb.jpg",
           "kind": "video",
           "position": "50% 50%",
           "trimStart": 0
@@ -1826,6 +1988,7 @@
         {
           "src": "assets/frames/62/s4.mp4",
           "poster": "media/previews/6E65FFCA-D6CB-4143-9C21-672378623C69/view.jpg",
+          "thumb": "media/previews/6E65FFCA-D6CB-4143-9C21-672378623C69/thumb.jpg",
           "kind": "video",
           "position": "59% 50%",
           "trimStart": 0
@@ -1841,6 +2004,7 @@
       "items": [
         {
           "src": "assets/frames/63/s1.jpg",
+          "thumb": "media/previews/8984AA03-866B-431E-89C2-2A8C9F5C0E41/thumb.jpg",
           "kind": "photo",
           "position": "50% 55%",
           "trimStart": 0
@@ -1848,6 +2012,7 @@
         {
           "src": "assets/frames/63/s2.mp4",
           "poster": "media/previews/1C25015C-DAF3-4411-ADF5-79E7DD6BFA14/view.jpg",
+          "thumb": "media/previews/1C25015C-DAF3-4411-ADF5-79E7DD6BFA14/thumb.jpg",
           "kind": "video",
           "position": "100% 100%",
           "zoom": 1.02,
@@ -1865,6 +2030,7 @@
         {
           "src": "assets/frames/64/s1.mp4",
           "poster": "media/previews/BA469171-1EA3-4947-9244-88EBBE98E041/view.jpg",
+          "thumb": "media/previews/BA469171-1EA3-4947-9244-88EBBE98E041/thumb.jpg",
           "kind": "video",
           "position": "50% 50%",
           "trimStart": 0
@@ -1872,6 +2038,7 @@
         {
           "src": "assets/frames/64/s2.mp4",
           "poster": "media/previews/2896F199-6BEB-47CB-AE47-1A27F57F7CA0/view.jpg",
+          "thumb": "media/previews/2896F199-6BEB-47CB-AE47-1A27F57F7CA0/thumb.jpg",
           "kind": "video",
           "position": "50% 50%",
           "trimStart": 0
@@ -1879,6 +2046,7 @@
         {
           "src": "assets/frames/64/s3.mp4",
           "poster": "media/previews/5DCB58CD-4B99-416A-A83E-F3138FBACC9A/view.jpg",
+          "thumb": "media/previews/5DCB58CD-4B99-416A-A83E-F3138FBACC9A/thumb.jpg",
           "kind": "video",
           "position": "60% 48%",
           "zoom": 1.66,
@@ -1887,6 +2055,7 @@
         {
           "src": "assets/frames/64/s4.mp4",
           "poster": "media/previews/A54A05CF-C2F3-46CE-B38F-1564A8FC4559/view.jpg",
+          "thumb": "media/previews/A54A05CF-C2F3-46CE-B38F-1564A8FC4559/thumb.jpg",
           "kind": "video",
           "position": "50% 50%",
           "trimStart": 0
@@ -1894,6 +2063,7 @@
         {
           "src": "assets/frames/64/s5.mp4",
           "poster": "media/previews/C986795D-2457-42CC-9C83-64E7BF22433E/view.jpg",
+          "thumb": "media/previews/C986795D-2457-42CC-9C83-64E7BF22433E/thumb.jpg",
           "kind": "video",
           "position": "64% 54%",
           "zoom": 1.46,
@@ -1902,6 +2072,7 @@
         {
           "src": "assets/frames/64/s6.mp4",
           "poster": "media/previews/63320244-B14C-4EDD-AF22-CC98AA1D5C1C/view.jpg",
+          "thumb": "media/previews/63320244-B14C-4EDD-AF22-CC98AA1D5C1C/thumb.jpg",
           "kind": "video",
           "position": "54% 48%",
           "zoom": 2.16,
@@ -1919,6 +2090,7 @@
         {
           "src": "assets/frames/65/s1.mp4",
           "poster": "media/previews/6441C1B4-1CCE-4746-A0C2-DA5B6AD90965/view.jpg",
+          "thumb": "media/previews/6441C1B4-1CCE-4746-A0C2-DA5B6AD90965/thumb.jpg",
           "kind": "video",
           "position": "50% 50%",
           "trimStart": 0
@@ -1935,6 +2107,7 @@
         {
           "src": "assets/frames/66/s1.mp4",
           "poster": "media/previews/E05AE211-C0D8-4D24-A32D-7E001115D775/view.jpg",
+          "thumb": "media/previews/E05AE211-C0D8-4D24-A32D-7E001115D775/thumb.jpg",
           "kind": "video",
           "position": "26% 50%",
           "trimStart": 0
@@ -1942,6 +2115,7 @@
         {
           "src": "assets/frames/66/s2.mp4",
           "poster": "media/previews/81A6CA0F-84CB-47B9-B61C-ACB1F23DF27E/view.jpg",
+          "thumb": "media/previews/81A6CA0F-84CB-47B9-B61C-ACB1F23DF27E/thumb.jpg",
           "kind": "video",
           "position": "11% 50%",
           "trimStart": 0
@@ -1949,6 +2123,7 @@
         {
           "src": "assets/frames/66/s3.mp4",
           "poster": "media/previews/95535C36-2DA7-48FE-931B-920645658404/view.jpg",
+          "thumb": "media/previews/95535C36-2DA7-48FE-931B-920645658404/thumb.jpg",
           "kind": "video",
           "position": "100% 50%",
           "trimStart": 0
@@ -1965,6 +2140,7 @@
         {
           "src": "assets/frames/67/s1.mp4",
           "poster": "media/previews/B9F2C175-83D3-4058-8280-AD0EF9BE276C/view.jpg",
+          "thumb": "media/previews/B9F2C175-83D3-4058-8280-AD0EF9BE276C/thumb.jpg",
           "kind": "video",
           "position": "50% 50%",
           "trimStart": 0
@@ -1981,6 +2157,7 @@
         {
           "src": "assets/frames/68/s1.mp4",
           "poster": "media/previews/E49AF023-E7E4-4E5C-93EB-C8731529A0C5/view.jpg",
+          "thumb": "media/previews/E49AF023-E7E4-4E5C-93EB-C8731529A0C5/thumb.jpg",
           "kind": "video",
           "position": "50% 50%",
           "trimStart": 0
@@ -1988,6 +2165,7 @@
         {
           "src": "assets/frames/68/s2.mp4",
           "poster": "media/previews/465059CA-8B72-4AB9-854F-DD6C519AD9BA/view.jpg",
+          "thumb": "media/previews/465059CA-8B72-4AB9-854F-DD6C519AD9BA/thumb.jpg",
           "kind": "video",
           "position": "50% 50%",
           "trimStart": 0
@@ -1995,6 +2173,7 @@
         {
           "src": "assets/frames/68/s3.mp4",
           "poster": "media/previews/5793627F-0022-4AF9-AAA1-0CA3EB9AE521/view.jpg",
+          "thumb": "media/previews/5793627F-0022-4AF9-AAA1-0CA3EB9AE521/thumb.jpg",
           "kind": "video",
           "position": "50% 50%",
           "trimStart": 0
@@ -2010,18 +2189,21 @@
       "items": [
         {
           "src": "assets/frames/69/s1.jpg",
+          "thumb": "media/previews/A705E850-AE44-4AFC-9EF2-C089C6950D85/thumb.jpg",
           "kind": "photo",
           "position": "50% 70%",
           "trimStart": 0
         },
         {
           "src": "assets/frames/69/s2.jpg",
+          "thumb": "media/previews/AFD4650D-A351-4DA2-80CC-D12591B47E3F/thumb.jpg",
           "kind": "photo",
           "position": "50% 50%",
           "trimStart": 0
         },
         {
           "src": "assets/frames/69/s3.jpg",
+          "thumb": "media/previews/AE1F7548-9DB6-4EF7-AC38-5F38923D89D6/thumb.jpg",
           "kind": "photo",
           "position": "50% 50%",
           "trimStart": 0
@@ -2037,18 +2219,21 @@
       "items": [
         {
           "src": "assets/frames/70/s1.jpg",
+          "thumb": "media/previews/0EBF9A7B-19DC-421D-BE4D-81894EF07C24/thumb.jpg",
           "kind": "photo",
           "position": "50% 65%",
           "trimStart": 0
         },
         {
           "src": "assets/frames/70/s2.jpg",
+          "thumb": "media/previews/0C4B2C63-3B52-494D-BBA1-2DB7EAECF84A/thumb.jpg",
           "kind": "photo",
           "position": "50% 100%",
           "trimStart": 0
         },
         {
           "src": "assets/frames/70/s3.jpg",
+          "thumb": "media/previews/99A4C7F4-ED78-4B7F-8F40-E3998669A610/thumb.jpg",
           "kind": "photo",
           "position": "50% 53%",
           "trimStart": 0
@@ -2065,6 +2250,7 @@
         {
           "src": "assets/frames/71/s1.mp4",
           "poster": "media/previews/0B715DC5-3A5C-4A59-A7C5-60678AA4B7F4/view.jpg",
+          "thumb": "media/previews/0B715DC5-3A5C-4A59-A7C5-60678AA4B7F4/thumb.jpg",
           "kind": "video",
           "position": "53% 50%",
           "trimStart": 0
@@ -2072,6 +2258,7 @@
         {
           "src": "assets/frames/71/s2.mp4",
           "poster": "media/previews/CBB82BE7-977A-4562-8B46-EE5C08AF65AE/view.jpg",
+          "thumb": "media/previews/CBB82BE7-977A-4562-8B46-EE5C08AF65AE/thumb.jpg",
           "kind": "video",
           "position": "58% 100%",
           "zoom": 1.1,
@@ -2080,6 +2267,7 @@
         {
           "src": "assets/frames/71/s3.mp4",
           "poster": "media/previews/91AA92EE-2A82-49BE-8C46-E7BF878E4D7C/view.jpg",
+          "thumb": "media/previews/91AA92EE-2A82-49BE-8C46-E7BF878E4D7C/thumb.jpg",
           "kind": "video",
           "position": "22% 50%",
           "trimStart": 0
@@ -2096,6 +2284,7 @@
         {
           "src": "assets/frames/72/s1.mp4",
           "poster": "media/previews/DE70B286-6B51-42C6-BDFD-ECA371087487/view.jpg",
+          "thumb": "media/previews/DE70B286-6B51-42C6-BDFD-ECA371087487/thumb.jpg",
           "kind": "video",
           "position": "50% 50%",
           "trimStart": 0
@@ -2112,6 +2301,7 @@
         {
           "src": "assets/frames/73/s1.mp4",
           "poster": "media/previews/3AC14CDC-D4DD-4602-A01B-29229678795C/view.jpg",
+          "thumb": "media/previews/3AC14CDC-D4DD-4602-A01B-29229678795C/thumb.jpg",
           "kind": "video",
           "position": "50% 10%",
           "trimStart": 0
@@ -2119,12 +2309,14 @@
         {
           "src": "assets/frames/73/s2.mp4",
           "poster": "media/previews/45709799-BA85-4769-ABE7-B1D9068017EA/view.jpg",
+          "thumb": "media/previews/45709799-BA85-4769-ABE7-B1D9068017EA/thumb.jpg",
           "kind": "video",
           "position": "100% 86%",
           "trimStart": 0
         },
         {
           "src": "assets/frames/73/s3.jpg",
+          "thumb": "media/previews/C828873E-06F7-44AD-87A9-F6BFB65FEDC3/thumb.jpg",
           "kind": "photo",
           "position": "50% 50%",
           "trimStart": 0
@@ -2141,6 +2333,7 @@
         {
           "src": "assets/frames/74/s1.mp4",
           "poster": "media/previews/58785E60-2B8F-461C-B4A7-20855035FBE0/view.jpg",
+          "thumb": "media/previews/58785E60-2B8F-461C-B4A7-20855035FBE0/thumb.jpg",
           "kind": "video",
           "position": "50% 50%",
           "trimStart": 0
@@ -2156,6 +2349,7 @@
       "items": [
         {
           "src": "assets/frames/75/s1.jpg",
+          "thumb": "media/previews/E6EEA879-C121-4C4F-8611-7D96FE3D77FA/thumb.jpg",
           "kind": "photo",
           "position": "50% 100%",
           "trimStart": 0
@@ -2163,12 +2357,14 @@
         {
           "src": "assets/frames/75/s2.mp4",
           "poster": "media/previews/5FD5791C-333D-4527-8B26-624E3A991751/view.jpg",
+          "thumb": "media/previews/5FD5791C-333D-4527-8B26-624E3A991751/thumb.jpg",
           "kind": "video",
           "position": "50% 50%",
           "trimStart": 0
         },
         {
           "src": "assets/frames/75/s3.jpg",
+          "thumb": "media/previews/04F9669D-DF22-4D47-91C6-2063AAD6A835/thumb.jpg",
           "kind": "photo",
           "position": "50% 50%",
           "trimStart": 0
@@ -2184,12 +2380,14 @@
       "items": [
         {
           "src": "assets/frames/76/s1.jpg",
+          "thumb": "media/previews/7143F5F4-2DC1-4236-B047-40D698858382/thumb.jpg",
           "kind": "photo",
           "position": "87% 50%",
           "trimStart": 0
         },
         {
           "src": "assets/frames/76/s2.jpg",
+          "thumb": "media/previews/27830DB2-5A54-47A9-8005-472F2AD1A7A0/thumb.jpg",
           "kind": "photo",
           "position": "61% 50%",
           "trimStart": 0
@@ -2197,6 +2395,7 @@
         {
           "src": "assets/frames/76/s3.mp4",
           "poster": "media/previews/7962CE22-ACC4-4EE8-BDCF-D7D3858EDCDB/view.jpg",
+          "thumb": "media/previews/7962CE22-ACC4-4EE8-BDCF-D7D3858EDCDB/thumb.jpg",
           "kind": "video",
           "position": "81% 50%",
           "trimStart": 0
@@ -2204,6 +2403,7 @@
         {
           "src": "assets/frames/76/s4.mp4",
           "poster": "media/previews/5699A0E4-8C8F-4D4A-8F5B-F8592AAA4242/view.jpg",
+          "thumb": "media/previews/5699A0E4-8C8F-4D4A-8F5B-F8592AAA4242/thumb.jpg",
           "kind": "video",
           "position": "71% 50%",
           "trimStart": 0
@@ -2227,6 +2427,7 @@
         {
           "src": "assets/frames/77/s1.mp4",
           "poster": "media/previews/4BF3E1A4-6C49-4DBC-8D37-7879154C0C01/view.jpg",
+          "thumb": "media/previews/4BF3E1A4-6C49-4DBC-8D37-7879154C0C01/thumb.jpg",
           "kind": "video",
           "position": "38% 50%",
           "trimStart": 0
@@ -2234,6 +2435,7 @@
         {
           "src": "assets/frames/77/s2.mp4",
           "poster": "media/previews/FADEBD60-415E-4897-8D0E-F3B65C82E401/view.jpg",
+          "thumb": "media/previews/FADEBD60-415E-4897-8D0E-F3B65C82E401/thumb.jpg",
           "kind": "video",
           "position": "68% 50%",
           "trimStart": 0
@@ -2249,6 +2451,7 @@
       "items": [
         {
           "src": "assets/frames/78/s1.jpg",
+          "thumb": "media/previews/44B57D3F-2BC9-4CE8-A94A-98A722E24096/thumb.jpg",
           "kind": "photo",
           "position": "50% 50%",
           "trimStart": 0
@@ -2264,6 +2467,7 @@
       "items": [
         {
           "src": "assets/frames/79/s1.jpg",
+          "thumb": "media/previews/B9B9B0E2-9444-4A32-A8F5-88A7E3CCDAB1/thumb.jpg",
           "kind": "photo",
           "position": "50% 50%",
           "trimStart": 0
@@ -2279,6 +2483,7 @@
       "items": [
         {
           "src": "assets/frames/80/s1.jpg",
+          "thumb": "media/previews/0772A8D7-566E-4BBC-A428-FB5459877CC9/thumb.jpg",
           "kind": "photo",
           "position": "50% 50%",
           "trimStart": 0
@@ -2294,6 +2499,7 @@
       "items": [
         {
           "src": "assets/frames/81/s1.jpg",
+          "thumb": "media/previews/2F5CF6DD-EB1F-46F6-B0A8-754C33397647/thumb.jpg",
           "kind": "photo",
           "position": "50% 50%",
           "trimStart": 0
