@@ -389,6 +389,15 @@
 			}
 		},
 		{
+			"title": "Tomahawk in camp",
+			"notes": "",
+			"items": [
+				{
+					"id": "6111F342-FE22-4DB6-A68C-C5E55AD652EB"
+				}
+			]
+		},
+		{
 			"title": "Tabernacle :)",
 			"notes": "",
 			"items": [
@@ -423,15 +432,6 @@
 					}
 				]
 			}
-		},
-		{
-			"title": "Tomahawk in camp",
-			"notes": "",
-			"items": [
-				{
-					"id": "6111F342-FE22-4DB6-A68C-C5E55AD652EB"
-				}
-			]
 		},
 		{
 			"title": "Favourite couple",
@@ -2084,19 +2084,20 @@
 	"burst": {
 		"notes": "",
 		"pattern": "random",
+		"patternSeed": 1,
 		"frames": [
 			{
 				"items": [
 					{
-						"id": "875F96DA-AF63-4EE0-A17D-5D42C57BA8F0",
-						"zoom": 1.04
+						"id": "B7C08678-068C-4DA0-8B05-A3E9482E59F3"
 					}
 				]
 			},
 			{
 				"items": [
 					{
-						"id": "B7C08678-068C-4DA0-8B05-A3E9482E59F3"
+						"id": "875F96DA-AF63-4EE0-A17D-5D42C57BA8F0",
+						"zoom": 1.04
 					}
 				]
 			},
@@ -2299,7 +2300,6 @@
 					}
 				]
 			}
-		],
-		"patternSeed": 1
+		]
 	}
 }
