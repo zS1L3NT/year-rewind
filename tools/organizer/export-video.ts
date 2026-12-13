@@ -147,6 +147,7 @@ const mainFrames = new Array<{
 	items: {
 		src: string
 		poster?: string
+		thumb?: string
 		kind: "photo" | "video"
 		position?: string
 		zoom?: number
@@ -181,6 +182,7 @@ const buildFrame = async (i: number) => {
 		mappedItems.push({
 			src: resolved.src,
 			poster: resolved.kind === "video" ? `media/${m.view}` : undefined,
+			thumb: `media/${m.thumb}`,
 			kind: resolved.kind,
 			position: `${fx}% ${fy}%`,
 			zoom: x.zoom && x.zoom > 1 ? x.zoom : undefined,

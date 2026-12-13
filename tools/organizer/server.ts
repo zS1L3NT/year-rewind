@@ -254,6 +254,7 @@ const buildLiveManifestJs = async () => {
 			return {
 				src: `media/${useVideo ? m.proxy : m.view}`,
 				poster: useVideo ? `media/${m.view}` : undefined,
+				thumb: `media/${m.thumb}`,
 				kind: useVideo ? "video" : "photo",
 				position: `${fx}% ${fy}%`,
 				zoom: x.zoom && x.zoom > 1 ? x.zoom : undefined,

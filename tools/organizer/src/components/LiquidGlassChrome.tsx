@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef, useState } from "react"
 import { frameDateMeta, MAIN_BEATS } from "@/lib/rewindTiming"
 import type { Frame, LibraryItem } from "@/lib/types"
-import { mediaSrc } from "@/lib/utils"
+import { FrameCanvas } from "./FrameCanvas"
 
 interface LiquidGlassChromeProps {
 	frames: Frame[]
@@ -71,16 +71,15 @@ export function LiquidGlassChrome({
 	// Only render thumbs within visible window around focus for 60fps speed while preserving exact coordinates.
 	const minIdx = Math.max(0, focus - 12)
 	const maxIdx = Math.min(totalThumbs - 1, focus + 12)
-	const thumbPositions: { idx: number; cx: number; w: number; thumb: string | null }[] = []
+	const thumbPositions: { idx: number; cx: number; w: number; frame: Frame }[] = []
 	let cursor = 0
 	for (let j = 0; j < totalThumbs; j++) {
 		const w = Math.max(0, 1 - Math.abs(j - focus))
 		const slotW = 48 + 72 * w
 		const cx = cursor + slotW * 0.5
 		cursor += slotW
-		if (j >= minIdx && j <= maxIdx) {
-			const first = frames[j]?.items.map(x => byId.get(x.id)).find(Boolean)
-			thumbPositions.push({ idx: j, cx, w, thumb: first ? mediaSrc(first.thumb) : null })
+		if (j >= minIdx && j <= maxIdx && frames[j]) {
+			thumbPositions.push({ idx: j, cx, w, frame: frames[j] })
 		}
 	}
 
@@ -251,7 +250,7 @@ export function LiquidGlassChrome({
 								transition: readyForTransition ? "transform 200ms cubic-bezier(0.23, 1, 0.32, 1)" : "none"
 							}}
 						>
-							{thumbPositions.map(({ idx, cx, w, thumb }) => {
+							{thumbPositions.map(({ idx, cx, w, frame: thumbFrame }) => {
 								const insetX = 18 * (1 - w)
 								const insetY = 9 * (1 - w)
 								return (
@@ -274,22 +273,15 @@ export function LiquidGlassChrome({
 												: "none"
 										}}
 									>
-										{thumb && (
-											<img
-												src={thumb}
-												alt=""
-												loading="eager"
-												decoding="sync"
-												style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }}
-											/>
-										)}
+										<FrameCanvas frame={thumbFrame} byId={byId} stillOnly aspectRatio={80 / 86} />
 										<div
 											style={{
 												position: "absolute",
 												inset: 0,
 												borderRadius: 10,
 												border: "2px solid rgba(255,255,255,0.94)",
-												opacity: w
+												opacity: w,
+												zIndex: 6
 											}}
 										/>
 									</div>

@@ -780,6 +780,20 @@
         display: block;
       }
 
+      .strip-thumb .comp,
+      .strip-thumb .sub-2c,
+      .strip-thumb .sub-2r,
+      .strip-thumb .sub-3r,
+      .strip-thumb .collage-3h,
+      .strip-thumb .collage-2v {
+        gap: 1.5px;
+      }
+
+      .strip-thumb .comp-bubbles .bubble {
+        border-width: 1.5px;
+        box-shadow: 0 2px 6px rgba(0, 0, 0, 0.5);
+      }
+
       .strip-ring {
         position: absolute;
         inset: 0;
@@ -787,6 +801,7 @@
         border: 2px solid rgba(255, 255, 255, 0.94);
         pointer-events: none;
         opacity: 0;
+        z-index: 6;
       }
 
       /* ===== ACT 3 & 4 · RAPID BURST (z: 45..68), FINALE YEAR (z: 70) & CLOSING STACK (z: 72..75) ===== */
@@ -1364,8 +1379,17 @@
       for (let i = 0; i < TOTAL_THUMBS; i++) {
         const thumb = document.createElement("div");
         thumb.className = "strip-thumb";
-        const src = slots[i].thumb || slots[i].items[0].poster || slots[i].items[0].src;
-        thumb.innerHTML = `<img src="${src}" alt="" /><div class="strip-ring"></div>`;
+        const slot = slots[i];
+        const thumbCard = {
+          type: slot.type,
+          bubbles: slot.bubbles,
+          items: (slot.items || []).map((it) => ({
+            ...it,
+            src: it.thumb || it.poster || it.src,
+            kind: "photo",
+          })),
+        };
+        thumb.innerHTML = `${buildStillCardHtml(thumbCard)}<div class="strip-ring"></div>`;
         stripTrack.appendChild(thumb);
         thumbEls.push(thumb);
         ringEls.push(thumb.querySelector(".strip-ring"));
