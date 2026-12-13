@@ -271,19 +271,42 @@ export function FrameBoard({
 				}}
 				className={cn(
 					"group relative flex cursor-pointer flex-col rounded-xl border p-1.5 transition-colors hover:bg-accent/50",
-					isPair ? "border-primary bg-primary/12" : "border-transparent hover:border-border/80",
+					isPair
+						? group === "closing"
+							? "border-pink-400 bg-pink-500/12"
+							: "border-sky-400 bg-sky-500/12"
+						: "border-transparent hover:border-border/80",
 					isDragging && "opacity-35"
 				)}
 			>
-				{isBefore && <div className="pointer-events-none absolute -left-2 inset-y-1 z-20 w-1 rounded-full bg-primary" />}
-				{isAfter && <div className="pointer-events-none absolute -right-2 inset-y-1 z-20 w-1 rounded-full bg-primary" />}
+				{isBefore && (
+					<div
+						className={cn(
+							"pointer-events-none absolute -left-2 inset-y-1 z-20 w-1 rounded-full",
+							group === "closing" ? "bg-pink-400" : "bg-sky-400"
+						)}
+					/>
+				)}
+				{isAfter && (
+					<div
+						className={cn(
+							"pointer-events-none absolute -right-2 inset-y-1 z-20 w-1 rounded-full",
+							group === "closing" ? "bg-pink-400" : "bg-sky-400"
+						)}
+					/>
+				)}
 
 				<div className="relative aspect-[580/760] w-full overflow-hidden rounded-lg bg-black ring-1 ring-white/10 transition-transform duration-150 group-hover:ring-white/25">
 					<FrameCanvas frame={burstCardAsFrame(card)} byId={byId} stillOnly aspectRatio={CARD_ASPECT} />
 
 					{isPair && (
 						<div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center bg-black/55 backdrop-blur-[2px]">
-							<span className="rounded-md bg-primary px-2 py-0.5 text-[10px] font-bold text-primary-foreground shadow">
+							<span
+								className={cn(
+									"rounded-md px-2 py-0.5 text-[10px] font-bold text-black shadow",
+									group === "closing" ? "bg-pink-400" : "bg-sky-400"
+								)}
+							>
 								+ Pair
 							</span>
 						</div>
@@ -296,7 +319,7 @@ export function FrameBoard({
 							</span>
 						)}
 						{group === "main" && card.placement && (
-							<span className="flex h-4 w-4 items-center justify-center rounded bg-black/80 text-primary shadow">
+							<span className="flex h-4 w-4 items-center justify-center rounded bg-black/80 text-sky-300 shadow">
 								<MapPin className="h-2.5 w-2.5" />
 							</span>
 						)}
@@ -304,16 +327,18 @@ export function FrameBoard({
 				</div>
 
 				<div className="mt-1.5 flex items-baseline gap-1.5 px-0.5 text-xs">
-					<span className={cn("font-mono font-semibold tabular-nums", group === "closing" ? "text-primary" : "text-foreground")}>
+					<span className={cn("font-mono font-semibold tabular-nums", group === "closing" ? "text-pink-300" : "text-foreground")}>
 						{group === "closing" ? `C${idx + 1}` : pad(idx + 1)}
 					</span>
 					<span className="min-w-0 flex-1 truncate text-muted-foreground">
 						{validItems.length > 1 ? `${validItems.length} images` : primaryLib?.filename ?? ""}
 					</span>
 					{validItems.length > 1 ? (
-						<span className="font-mono text-[11px] font-semibold text-primary tabular-nums">{validItems.length}</span>
+						<span className={cn("font-mono text-[11px] font-semibold tabular-nums", group === "closing" ? "text-pink-300" : "text-sky-300")}>
+							{validItems.length}
+						</span>
 					) : closingScale ? (
-						<span className="font-mono text-[10px] font-semibold text-primary/90 tabular-nums">{Math.round(closingScale * 100)}%</span>
+						<span className="font-mono text-[10px] font-semibold text-pink-300/90 tabular-nums">{Math.round(closingScale * 100)}%</span>
 					) : beatTime !== null ? (
 						<span className="font-mono text-[10px] text-muted-foreground tabular-nums">{beatTime.toFixed(1)}s</span>
 					) : null}
@@ -327,21 +352,12 @@ export function FrameBoard({
 			{/* SECTION 0: Intro (Act 1 — 0.0s – 2.6s) */}
 			<section className="rounded-2xl border border-border/80 bg-card/70 p-3.5">
 				<div className="mb-3 flex flex-wrap items-center gap-2 px-1">
-					<User className="h-3.5 w-3.5 text-primary" />
+					<User className="h-3.5 w-3.5 text-violet-400" />
 					<h2 className="text-xs font-semibold text-foreground">Intro · Library & Collections</h2>
 					<span className="text-xs text-muted-foreground tabular-nums">
 						{introPreview.coverTitle} · {introPreview.coverSubtitle} · {introPreview.handle}
 					</span>
-					<span className="ml-auto flex items-center gap-2">
-						<span className="font-mono text-[11px] text-muted-foreground tabular-nums">0.0s – 2.6s</span>
-						<button
-							type="button"
-							onClick={onOpenIntro}
-							className="rounded-md bg-primary/15 px-2.5 py-1 text-[11px] font-medium text-primary transition-colors hover:bg-primary/25 cursor-pointer"
-						>
-							Edit Intro
-						</button>
-					</span>
+					<span className="ml-auto font-mono text-[11px] text-muted-foreground tabular-nums">0.0s – 2.6s</span>
 				</div>
 
 				<div
@@ -354,7 +370,7 @@ export function FrameBoard({
 							onOpenIntro()
 						}
 					}}
-					className="group flex flex-wrap items-center gap-3 rounded-xl border border-border/60 bg-background/50 p-2.5 transition-colors hover:border-primary/50 hover:bg-accent/40 cursor-pointer"
+					className="group flex flex-wrap items-center gap-3 rounded-xl border border-border/60 bg-background/50 p-2.5 transition-colors hover:border-violet-400/50 hover:bg-accent/40 cursor-pointer"
 				>
 					<div className="flex items-center gap-2.5 pr-2 border-r border-border/60">
 						<div className="h-11 w-11 shrink-0 overflow-hidden rounded-full border border-white/25 bg-black">
@@ -564,7 +580,7 @@ export function FrameBoard({
 				onDrop={e => handleBurstSectionDrop(e, "main")}
 				className={cn(
 					"rounded-2xl border bg-card/70 p-3.5 transition-colors",
-					burstDropGroup === "main" ? "border-primary/70 bg-primary/[0.05]" : "border-border/80"
+					burstDropGroup === "main" ? "border-sky-400/70 bg-sky-500/[0.05]" : "border-border/80"
 				)}
 			>
 				<div className="mb-3 flex flex-wrap items-center gap-2 px-1">
@@ -614,17 +630,20 @@ export function FrameBoard({
 				}}
 				onDrop={e => handleBurstSectionDrop(e, "closing")}
 				className={cn(
-					"rounded-2xl border bg-primary/[0.04] p-3.5 transition-colors",
-					burstDropGroup === "closing" ? "border-primary bg-primary/10" : "border-primary/35"
+					"rounded-2xl border bg-card/70 p-3.5 transition-colors",
+					burstDropGroup === "closing" ? "border-pink-400/70 bg-pink-500/[0.05]" : "border-border/80"
 				)}
 			>
 				<div className="mb-3 flex flex-wrap items-center gap-2 px-1">
-					<Crown className="h-3.5 w-3.5 text-primary" />
+					<Crown className="h-3.5 w-3.5 text-pink-400" />
 					<h2 className="text-xs font-semibold text-foreground">Closing Stack · Last 4</h2>
-					<span className="rounded bg-primary/20 px-1.5 py-0.5 font-mono text-[11px] font-semibold text-primary tabular-nums">
+					<span className="rounded bg-pink-500/15 px-1.5 py-0.5 font-mono text-[11px] font-semibold text-pink-300 tabular-nums">
 						{burst.closing.length} / {BURST_CLOSING_TARGET}
 					</span>
-					<span className="text-xs text-muted-foreground">{OUTRO_BEATS[0].toFixed(1)}s – {REWIND_TOTAL_DURATION.toFixed(1)}s · Overlays on top of 2026 &amp; burst</span>
+					<span className="text-xs text-muted-foreground">Overlays on top of {year || "2026"} &amp; burst</span>
+					<span className="ml-auto font-mono text-[11px] text-muted-foreground tabular-nums">
+						{OUTRO_BEATS[0].toFixed(1)}s – {REWIND_TOTAL_DURATION.toFixed(1)}s
+					</span>
 				</div>
 
 				<div className="grid grid-cols-[repeat(auto-fill,minmax(122px,1fr))] gap-3">
@@ -637,8 +656,8 @@ export function FrameBoard({
 								onClick={() => onOpenFrame(BURST)}
 								className="flex flex-col p-1.5 cursor-pointer"
 							>
-								<div className="flex aspect-[580/760] flex-col items-center justify-center gap-1 rounded-lg border border-dashed border-primary/35 bg-background/50 p-2 text-center text-muted-foreground">
-									<span className="font-mono text-xs font-bold text-primary/80">C{slotNum}</span>
+								<div className="flex aspect-[580/760] flex-col items-center justify-center gap-1 rounded-lg border border-dashed border-pink-400/35 bg-background/50 p-2 text-center text-muted-foreground transition-colors hover:border-pink-400/60">
+									<span className="font-mono text-xs font-bold text-pink-300/80">C{slotNum}</span>
 									<span className="text-[10px]">Drop here</span>
 								</div>
 							</div>

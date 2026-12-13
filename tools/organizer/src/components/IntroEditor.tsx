@@ -680,7 +680,7 @@ export function IntroEditor({
 				<div className="h-4 w-px bg-border" />
 
 				<div className="flex items-center gap-1.5 px-1">
-					<Sparkles className="h-3.5 w-3.5 text-primary" />
+					<Sparkles className="h-3.5 w-3.5 text-violet-400" />
 					<span className="text-sm font-semibold tracking-tight">Intro Studio</span>
 					<span className="hidden font-mono text-[11px] text-muted-foreground sm:inline">0.0s – 2.6s</span>
 				</div>

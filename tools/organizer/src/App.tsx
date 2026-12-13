@@ -1,5 +1,5 @@
 import * as DialogPrimitive from "@radix-ui/react-dialog"
-import { Download, Film, Images, Minus, Plus, Redo2, RefreshCw, Sparkles, Trash2, Undo2 } from "lucide-react"
+import { Download, Film, Images, Minus, Plus, Redo2, RefreshCw, Trash2, Undo2 } from "lucide-react"
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { toast } from "sonner"
 import { type BurstSelection } from "@/components/BurstStagePreview"
@@ -1120,20 +1120,12 @@ export function App() {
 								)}
 							</Button>
 
-							<Button variant="ghost" size="sm" onClick={() => setIntroOpen(true)}>
-								<Sparkles className="h-3.5 w-3.5 text-primary" />
-								<span>Intro</span>
-							</Button>
-
 							<div className="hidden min-w-0 flex-1 items-center gap-4 overflow-hidden text-xs text-muted-foreground md:flex">
 								<span className="whitespace-nowrap tabular-nums">
 									<b className="font-semibold text-foreground">{filledCount}</b>/{plan.frames.length} frames
 								</span>
 								<span className="whitespace-nowrap tabular-nums text-emerald-400">
 									<b className="font-semibold">{doneCount}</b>/{plan.frames.length} done
-								</span>
-								<span className={cn("whitespace-nowrap tabular-nums", gap > 0 && "text-primary font-medium")}>
-									{gap > 0 ? `${gap} to cut` : gap < 0 ? `${-gap} to fill` : "On target"}
 								</span>
 								<span className="hidden whitespace-nowrap tabular-nums xl:inline">
 									<b className="font-semibold text-foreground">{placement.size}</b>/{items.length} placed
@@ -1213,24 +1205,38 @@ export function App() {
 									</Button>
 								)}
 
-								<label
-									title="Final number of frames needed for the finished rewind"
-									className="hidden items-center gap-1.5 text-xs text-muted-foreground lg:inline-flex"
-								>
-									<span>Target</span>
-									<input
-										type="number"
-										min={1}
-										value={targetCount}
-										onChange={e => {
-											const t = Math.max(1, Math.floor(Number(e.target.value)) || 1)
-											mutate(d => {
-												d.target = t
-											})
-										}}
-										className="w-12 rounded-md border border-border bg-background px-1.5 py-1 text-center font-mono text-xs text-foreground outline-none focus:border-primary tabular-nums"
-									/>
-								</label>
+								<div className="hidden items-center gap-1.5 text-xs text-muted-foreground lg:inline-flex">
+									<label
+										title="Final number of frames needed for the finished rewind"
+										className="inline-flex items-center gap-1.5"
+									>
+										<span>Target</span>
+										<input
+											type="number"
+											min={1}
+											value={targetCount}
+											onChange={e => {
+												const t = Math.max(1, Math.floor(Number(e.target.value)) || 1)
+												mutate(d => {
+													d.target = t
+												})
+											}}
+											className="w-12 rounded-md border border-border bg-background px-1.5 py-1 text-center font-mono text-xs text-foreground outline-none focus:border-primary tabular-nums"
+										/>
+									</label>
+									<span
+										className={cn(
+											"rounded-md px-1.5 py-0.5 text-[11px] font-medium whitespace-nowrap tabular-nums",
+											gap > 0
+												? "bg-primary/15 text-primary"
+												: gap < 0
+													? "bg-muted text-muted-foreground"
+													: "bg-emerald-500/15 text-emerald-400"
+										)}
+									>
+										{gap > 0 ? `${gap} to cut` : gap < 0 ? `${-gap} to fill` : "On target"}
+									</span>
+								</div>
 							</div>
 
 							<div className="flex items-center gap-0.5">

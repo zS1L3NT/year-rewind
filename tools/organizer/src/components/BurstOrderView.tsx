@@ -585,11 +585,11 @@ export function BurstOrderView({
 								}}
 								onDrop={e => handleSectionDrop(e, "closing")}
 								className={cn(
-									"space-y-1 rounded-lg border border-primary/30 bg-primary/[0.04] p-1 transition-colors",
-									dropZoneGroup === "closing" && "border-primary bg-primary/12"
+									"space-y-1 rounded-lg border border-pink-400/30 bg-pink-500/[0.04] p-1 transition-colors",
+									dropZoneGroup === "closing" && "border-pink-400 bg-pink-500/12"
 								)}
 							>
-								<div className="flex items-center justify-between px-1 pt-0.5 text-[10px] font-semibold uppercase tracking-wider text-primary">
+								<div className="flex items-center justify-between px-1 pt-0.5 text-[10px] font-semibold uppercase tracking-wider text-pink-300">
 									<span className="flex items-center gap-1">
 										<Crown className="h-2.5 w-2.5" />
 										Closing 4
@@ -600,7 +600,7 @@ export function BurstOrderView({
 								{Array.from({ length: Math.max(0, BURST_CLOSING_TARGET - burst.closing.length) }, (_, ei) => (
 									<div
 										key={`rail-closing-empty-${ei}`}
-										className="rounded-md border border-dashed border-primary/30 px-2 py-2 text-center font-mono text-[10px] text-primary/70"
+										className="rounded-md border border-dashed border-pink-400/30 px-2 py-2 text-center font-mono text-[10px] text-pink-300/70"
 									>
 										C{burst.closing.length + ei + 1} · Drop here
 									</div>
@@ -1289,12 +1289,12 @@ export function BurstOrderView({
 
 					{beatInfo && (
 						<div className="flex items-center gap-2 rounded-full border border-border/80 bg-card/80 px-3 py-1 text-[11px] backdrop-blur-md">
-							<Music className={cn("h-3 w-3", beatInfo.isClosing ? "text-primary" : "text-sky-400")} />
+							<Music className={cn("h-3 w-3", beatInfo.isClosing ? "text-pink-400" : "text-sky-400")} />
 							<span className="font-medium text-foreground tabular-nums">{beatInfo.label}</span>
 							<span
 								className={cn(
 									"rounded px-1.5 py-px font-mono text-[10px] font-semibold tabular-nums",
-									beatInfo.isClosing ? "bg-primary/15 text-primary" : "bg-sky-500/15 text-sky-300"
+									beatInfo.isClosing ? "bg-pink-500/15 text-pink-300" : "bg-sky-500/15 text-sky-300"
 								)}
 							>
 								{beatInfo.detail}
@@ -1369,7 +1369,7 @@ export function BurstOrderView({
 										>
 											{selection.group === "main" ? (
 												<>
-													<Crown className="h-3 w-3 text-primary" />
+													<Crown className="h-3 w-3 text-pink-400" />
 													<span>Move to Closing 4</span>
 												</>
 											) : (

@@ -751,7 +751,7 @@ export function FrameEditor({
 											setJumpOpen(false)
 											setJumpQuery("")
 										}}
-										className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-xs text-primary transition-colors hover:bg-accent cursor-pointer"
+										className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-xs text-violet-300 transition-colors hover:bg-accent cursor-pointer"
 									>
 										<Sparkles className="h-3 w-3 shrink-0" />
 										<span className="flex-1 font-medium">Intro Studio</span>
