@@ -11,7 +11,7 @@
   FOUR-ACT TIMELINE MAP
   ---------------------
   Act 1 · Intro (0.000s -> 3.233s)
-    - Opens on the 5-column Apple Photos Library grid behind the darkened "2026 / 1,248 MEMORIES" cover.
+    - Opens on the 5-column Apple Photos Library grid behind the darkened "@zectsw / 2026 / MEMORIES" cover.
     - Holds briefly (0.00s -> 0.18s), then scrolls via TWO decelerating human thumb flicks (power3.out):
       a long initial sweep (0.18s -> 1.20s) immediately followed by a shorter 0.80s scroll (1.20s -> 2.00s).
     - At 1.76s -> 1.84s ("side"): iOS 26 Liquid Glass tab bar switches Library -> Collections.
@@ -28,13 +28,15 @@
   Act 3 · Transition + Rapid-Fire Burst (33.800s -> 38.367s, 24 half-beats, ~0.191s/half-beat)
     - Beat 81 hero photo stays visible underneath with a slow push-in while Main Timeline chrome glides
       away over 8 rapid frames (1.53s, 33.80s -> 35.33s).
-    - 24 large Liquid Glass cards (580x760) burst across the full 1080x1920 frame.
-    - Giant "2026" linearly fades in dead-center across the entire burst (0% -> 100%, ease: "none").
+    - 24 large Liquid Glass cards (580x760, single or multi-image stills) burst across the full 1080x1920 frame
+      using the chosen burst pattern & per-card placements.
+    - Giant "2026" (z: 70) linearly fades in from 0% -> 100% across the FIRST HALF of the burst and holds at
+      100% for the entire second half.
 
   Act 4 · Closing Stack Finale (38.367s -> 40.200s, 4 beats)
     - Burst cards STAY in place as the textured backdrop (never slide them off-screen).
-    - 4 centered, alternatingly rotated, progressively LARGER Liquid Glass frames stack directly over
-      the burst behind "2026" + "@ZEC.HAR.IAH".
+    - 4 centered, alternatingly rotated, progressively LARGER Liquid Glass frames (z: 72..75) overlay ON TOP of
+      both the burst and "2026" since they are the most important hero frames.
 
   NON-REGRESSION INVARIANTS (DO NOT BREAK)
   ----------------------------------------
@@ -43,7 +45,8 @@
   2. Z-index ladder (low -> high):
      15 collectionsScreen · 24 libraryScreen · 26 lib-header · 28 heroAlbumCard · 29 ios-tab-bar ·
      30 introCoverOverlay · 32 photoStage · 40 chromeVignette · 45..68 burstCards (cards 0..7 are 45..52,
-     below the exiting chrome at 60) · 60 timeline chrome · 72..75 closingFrames · 80 finaleYearOverlay.
+     below the exiting chrome at 60) · 60 timeline chrome · 70 finaleYearOverlay ("2026") ·
+     72..75 closingFrames (overlay on top of 2026).
   3. Whole-frame cuts only in Act 2: no partial half-frame swaps, no corner viewfinder brackets,
      no flickering LIVE badge, and no black letterbox mattes.
   4. Deterministic seeking: never use tl.call() or async fetch(); read tl.time() in onUpdate and
@@ -239,6 +242,9 @@
         width: 100%;
         height: 100%;
         object-fit: cover;
+        object-position: 50% 22%;
+        transform: scale(1.35);
+        transform-origin: 50% 22%;
         display: block;
       }
 
@@ -263,12 +269,6 @@
       .sec-chev {
         width: 22px;
         height: 32px;
-        color: #77777c;
-      }
-
-      .sub-chev {
-        width: 12px;
-        height: 20px;
         color: #77777c;
       }
 
@@ -789,7 +789,7 @@
         opacity: 0;
       }
 
-      /* ===== ACT 3 & 4 · RAPID BURST (z: 45..68), CLOSING STACK (z: 72..75) & FINALE TYPE (z: 80) ===== */
+      /* ===== ACT 3 & 4 · RAPID BURST (z: 45..68), FINALE YEAR (z: 70) & CLOSING STACK (z: 72..75) ===== */
       .burst-layer {
         position: absolute;
         inset: 0;
@@ -811,21 +811,43 @@
         );
         border: 1px solid rgba(255, 255, 255, 0.42);
         box-shadow: 0 28px 64px rgba(0, 0, 0, 0.54), inset 0 1.5px 0 rgba(255, 255, 255, 0.56);
+        transform-origin: center center;
         opacity: 0;
       }
 
-      .big-card img {
+      .big-card-inner {
+        position: relative;
+        width: 100%;
+        height: 100%;
+        border-radius: 25px;
+        overflow: hidden;
+        background: #000000;
+      }
+
+      .big-card-inner img {
         width: 100%;
         height: 100%;
         object-fit: cover;
-        border-radius: 25px;
         display: block;
+      }
+
+      .big-card-inner .comp,
+      .big-card-inner .sub-2c,
+      .big-card-inner .sub-2r,
+      .big-card-inner .sub-3r {
+        gap: 4px;
+      }
+
+      .big-card-inner .comp-bubbles .bubble {
+        border-width: 3.5px;
+        box-shadow: 0 10px 28px rgba(0, 0, 0, 0.52);
       }
 
       /*
         Closing stack frames share exact canvas-centered geometry (center at x=540, y=960) and
-        scale up progressively across the final 4 beats (see CLOSING_FRAMES in script) while
-        alternating rotation so each print lands cleanly centered and larger than the last.
+        scale up progressively across the final 4 beats (see CLOSING_POSE in script) while
+        alternating rotation so each print lands cleanly centered and larger than the last,
+        overlaying ON TOP of both the burst collage and "2026".
       */
       .closing-frame {
         position: absolute;
@@ -854,6 +876,7 @@
         height: 100%;
         border-radius: 34px;
         overflow: hidden;
+        background: #000000;
       }
 
       .closing-frame img {
@@ -866,7 +889,9 @@
       .closing-scrim {
         position: absolute;
         inset: 0;
-        background: linear-gradient(180deg, rgba(0, 0, 0, 0.08) 0%, rgba(0, 0, 0, 0.34) 100%);
+        background: linear-gradient(180deg, rgba(0, 0, 0, 0.04) 0%, rgba(0, 0, 0, 0.16) 100%);
+        pointer-events: none;
+        z-index: 4;
       }
 
       .finale-year-overlay {
@@ -876,7 +901,7 @@
         flex-direction: column;
         align-items: center;
         justify-content: center;
-        z-index: 80;
+        z-index: 70;
         pointer-events: none;
       }
 
@@ -887,17 +912,6 @@
         line-height: 0.92;
         color: #ffffff;
         text-shadow: 0 14px 44px rgba(0, 0, 0, 0.68);
-        opacity: 0;
-      }
-
-      .finale-handle-pill {
-        margin-top: 24px;
-        padding: 14px 32px;
-        border-radius: 999px;
-        font-size: 22px;
-        font-weight: 600;
-        letter-spacing: 0.14em;
-        color: #ffffff;
         opacity: 0;
       }
     </style>
@@ -942,9 +956,6 @@
             <div class="col-title">Collections</div>
             <div class="col-sub">
               <span id="colHandle"></span>
-              <svg class="sub-chev" viewBox="0 0 12 20" fill="none">
-                <path d="m3 4 6 6-6 6" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" />
-              </svg>
             </div>
           </div>
           <div class="col-actions">
@@ -1099,14 +1110,14 @@
         </div>
       </div>
 
-      <!-- ACT 3 & 4 · Rapid-Fire Burst, 4 Increasing Centered Rotated Closing Frames & Finale Type -->
+      <!-- ACT 3 & 4 · Rapid-Fire Burst (z: 45..68), "2026" (z: 70) & Closing Stack (z: 72..75) -->
       <div id="burstLayer" class="burst-layer"></div>
-      <div id="closingLayer"></div>
 
       <div class="finale-year-overlay">
-        <div id="finaleYearBig" class="finale-year-big"></div>
-        <div id="finaleHandlePill" class="finale-handle-pill liquid-glass"></div>
+        <div id="finaleYearBig" class="finale-year-big" data-layout-allow-occlusion></div>
       </div>
+
+      <div id="closingLayer"></div>
     </div>
 
     <script>
@@ -1227,7 +1238,6 @@
       document.getElementById("introCoverSub").textContent = DATA.intro.coverSubtitle;
       document.getElementById("yrTag").textContent = DATA.yearShort;
       document.getElementById("finaleYearBig").textContent = DATA.year;
-      document.getElementById("finaleHandlePill").textContent = DATA.handleUpper;
 
       const renderMiniCards = (containerId, cards) => {
         document.getElementById(containerId).innerHTML = cards
@@ -1297,7 +1307,7 @@
       const heroFrameContent = document.getElementById("heroFrameContent");
       const frameEls = slots.map((slot, i) => {
         const beatStart = MAIN_BEATS[i];
-        const beatEnd = i === MAIN_BEATS.length - 1 ? OUTRO_BEATS[0] : MAIN_BEATS[i + 1];
+        const beatEnd = i === MAIN_BEATS.length - 1 ? 40.2 : MAIN_BEATS[i + 1];
         const beatDur = beatEnd - beatStart;
         const html = buildSlotHtml(slot, beatStart, beatDur);
         if (i === 0) {
@@ -1352,29 +1362,49 @@
         stripTrack.style.transform = `translate3d(${tx.toFixed(2)}px, 0, 0)`;
       }
 
+      // Still-image card renderer for Act 3 burst cards and Act 4 closing frames (supports single or multi-image layouts).
+      function buildStillCardHtml(card) {
+        if (!card) return "";
+        const items = Array.isArray(card.items) && card.items.length ? card.items : [{ src: card.src }];
+        const normalized = {
+          type: card.type || "full",
+          bubbles: card.bubbles,
+          items: items.map((it) => ({ ...it, kind: "photo" })),
+        };
+        return buildSlotHtml(normalized, 0, 0.2);
+      }
+
       // 3e. Rapid-fire burst cards (z-index 45..68; cards 0..7 stay below exiting chrome at z: 60)
       const burstLayer = document.getElementById("burstLayer");
       const burstCards = RAPID_BEATS.map((_, i) => {
-        const spot = BURST_LAYOUT[i % BURST_LAYOUT.length];
-        const item = DATA.burstFrames[i % DATA.burstFrames.length];
+        const card = DATA.burstFrames[i % DATA.burstFrames.length];
+        const fallbackSpot = BURST_LAYOUT[i % BURST_LAYOUT.length];
+        const spot = card && card.placement
+          ? {
+              x: Math.round(card.placement.x * 1080 - 290),
+              y: Math.round(card.placement.y * 1920 - 380),
+              r: card.placement.r ?? 0,
+              scale: card.placement.scale ?? 1,
+            }
+          : { ...fallbackSpot, scale: 1 };
         const el = document.createElement("div");
         el.className = "big-card";
         el.style.left = `${spot.x}px`;
         el.style.top = `${spot.y}px`;
         el.style.zIndex = String(45 + i);
-        el.innerHTML = `<img src="${item.src}" alt="" />`;
+        el.innerHTML = `<div class="big-card-inner">${buildStillCardHtml(card)}</div>`;
         burstLayer.appendChild(el);
         return { el, spot };
       });
 
-      // 3f. Closing stack frames (z-index 72..75)
+      // 3f. Closing stack frames (z-index 72..75; overlays on top of "2026" at z: 70)
       const closingLayer = document.getElementById("closingLayer");
       const closingEls = CLOSING_POSE.map((_, i) => {
-        const item = DATA.closingFrames[i % DATA.closingFrames.length];
+        const card = DATA.closingFrames[i % DATA.closingFrames.length];
         const el = document.createElement("div");
         el.className = "closing-frame";
         el.style.zIndex = String(72 + i);
-        el.innerHTML = `<div class="closing-frame-inner"><img src="${item.src}" alt="" /><div class="closing-scrim"></div></div>`;
+        el.innerHTML = `<div class="closing-frame-inner">${buildStillCardHtml(card)}<div class="closing-scrim"></div></div>`;
         closingLayer.appendChild(el);
         return el;
       });
@@ -1459,9 +1489,8 @@
           if (!isLastMain) {
             tl.set(frameEls[i], { opacity: 0 }, MAIN_BEATS[i + 1]);
           } else {
-            // Beat 81 hero stays visible beneath the rapid-fire burst with a slow push-in until Act 4.
-            tl.fromTo(frameEls[i], { scale: 1.0 }, { scale: 1.05, duration: 5.0, ease: "none" }, t);
-            tl.set(frameEls[i], { opacity: 0 }, OUTRO_BEATS[0]);
+            // Beat 81 hero stays visible beneath the rapid-fire burst and closing stack with a slow push-in to the end.
+            tl.fromTo(frameEls[i], { scale: 1.0 }, { scale: 1.06, duration: 40.2 - t, ease: "none" }, t);
           }
           // Advance bottom filmstrip focus smoothly to thumb i (0..80; 0 is Frame 1).
           tl.to(filmstripState, { focus: i, duration: 0.19, ease: "power2.out" }, t);
@@ -1483,16 +1512,17 @@
 
       RAPID_BEATS.forEach((t, i) => {
         const { el, spot } = burstCards[i];
+        const targetScale = spot.scale ?? 1;
         tl.fromTo(
           el,
-          { opacity: 0, scale: 1.08, rotation: spot.r },
-          { opacity: 1, scale: 1.0, rotation: spot.r, duration: 0.1, ease: "power2.out" },
+          { opacity: 0, scale: targetScale * 1.08, rotation: spot.r },
+          { opacity: 1, scale: targetScale, rotation: spot.r, duration: 0.1, ease: "power2.out" },
           t
         );
       });
 
-      // Linearly fade "2026" in from 0% -> 100% across the entire rapid-fire burst.
-      tl.fromTo("#finaleYearBig", { opacity: 0 }, { opacity: 1, duration: burstDur, ease: "none" }, burstStart);
+      // Fade "2026" in fully (0% -> 100%) by halfway through the burst, holding at 100% for the second half.
+      tl.fromTo("#finaleYearBig", { opacity: 0 }, { opacity: 1, duration: burstDur * 0.5, ease: "none" }, burstStart);
 
       // --- ACT 4: Closing Stack Finale (38.367s -> 40.200s, 4 beats) ---
       // Each closing frame lands centered over the burst stack with an alternating rotation and
@@ -1505,7 +1535,6 @@
           OUTRO_BEATS[i]
         );
       });
-      tl.fromTo("#finaleHandlePill", { opacity: 0, y: 12 }, { opacity: 1, y: 0, duration: 0.36, ease: "power2.out" }, outroStart + 0.08);
 
       // ===== 5. DETERMINISTIC SEEKING & HYPERFRAMES REGISTRATION =====
       const metaLoc = document.getElementById("metaLoc");
