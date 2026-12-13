@@ -23,7 +23,7 @@ OUTPUT_PATH = PROJECT_DIR / "spectrum_6band.js"
 SAMPLE_RATE = 44100
 FPS = 60
 NUM_BANDS = 6
-ACTIVE_START_SEC = 3.2  # Skip quiet intro when calibrating per-band dynamic range
+ACTIVE_START_SEC = 0.0  # The Unknown Planet cut is loud from the first frame
 
 
 def main() -> None:

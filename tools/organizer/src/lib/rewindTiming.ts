@@ -1,28 +1,27 @@
 import type { Frame, FrameItem, LibraryItem } from "./types"
 import { round2 } from "./utils"
 
-// Exact 109 cut timestamps from src/2026/index.html ("Everything Goes On" — Porter Robinson, 157 BPM, 40.20s):
-// Beat 1 (2.620s) = vocal onset of "SAID" (Frame 1 zooms in), Beats 2..81 (3.233s..33.400s) = 80 main drum beats.
-export const MAIN_BEATS = [
-	2.62,
-	3.233, 3.6, 4.0, 4.367, 4.767, 5.133, 5.5, 5.867, 6.233, 6.633,
-	7.0, 7.4, 7.8, 8.167, 8.567, 8.967, 9.333, 9.7, 10.067, 10.467,
-	10.867, 11.233, 11.6, 11.967, 12.367, 12.767, 13.133, 13.5, 13.9, 14.267,
-	14.667, 15.033, 15.433, 15.8, 16.167, 16.567, 16.933, 17.333, 17.7, 18.1,
-	18.467, 18.867, 19.233, 19.633, 20.033, 20.4, 20.767, 21.167, 21.533, 21.933,
-	22.3, 22.7, 23.1, 23.467, 23.833, 24.233, 24.6, 24.967, 25.367, 25.733,
-	26.133, 26.5, 26.867, 27.267, 27.667, 28.033, 28.433, 28.8, 29.2, 29.567,
-	29.933, 30.333, 30.7, 31.067, 31.467, 31.867, 32.233, 32.6, 33.0, 33.4
-] as const
+// EXPERIMENT: "Unknown Planet" — IU, song 2:18.900 (just before "적어낼 순 없겠지요") to 2 beats past the last closing frame cut into src/2026/assets/audio.mp3.
+// Must match section 1 of src/2026/index.html. Times are written in song seconds and shifted to video time.
+// Starts in the breath before 적, so the whole phrase "적어낼 순 없겠지요" is heard
+const SONG_START = 138.9
+const at = (songTime: number) => Math.round((songTime - SONG_START) * 1000) / 1000
 
-export const RAPID_BEATS = [
-	33.8, 33.967, 34.167, 34.333, 34.533, 34.7, 34.9, 35.1,
-	35.267, 35.5, 35.667, 35.867, 36.067, 36.233, 36.433, 36.633,
-	36.833, 37.033, 37.2, 37.4, 37.6, 37.767, 37.967, 38.167
-] as const
+// The band plays to an exact 94.000 BPM click: beat n sits at 2:23.4371 + n * 60/94 seconds (fitted to 100 crisp
+// drum transients above 2kHz, residual 0.37ms, no drift), so every cut uses the grid instead of snapping to onsets.
+const beat = (n: number) => at(143.4371 + (n * 60) / 94)
 
-export const OUTRO_BEATS = [38.367, 38.767, 39.167, 39.533] as const
-export const REWIND_TOTAL_DURATION = 40.2
+// Frame 1 = the crash into the next line (zooms in), Frames 2..85 = beats 1..84.
+export const MAIN_BEATS = [at(143.13), ...Array.from({ length: 84 }, (_, n) => beat(n + 1))]
+
+// Frames 113..116 (the 4 closing frames) land one per beat on beats 113..116, starting on the big stop hit at
+// 3:35.56; the last one holds for 2 beats, then the video ends.
+const closing = (i: number) => beat(113 + i)
+export const OUTRO_BEATS = [0, 1, 2, 3].map(closing)
+export const REWIND_TOTAL_DURATION = closing(5)
+
+// The band re-enters on beat 85: burst shots 1..112 at 4 per beat, up to the closing frames on beat 113.
+export const RAPID_BEATS = Array.from({ length: 112 }, (_, q) => beat(85 + q / 4))
 
 // The composition and the exported clips both render at 60fps (index.html data-fps, export-video.ts -r 60).
 export const RENDER_FPS = 60
