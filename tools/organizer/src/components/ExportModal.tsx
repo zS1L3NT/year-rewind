@@ -124,7 +124,7 @@ export function ExportModal({ open, year, frameCount, targetCount, onClose, onFl
 
 					<div className="flex-1 space-y-4 overflow-y-auto p-5">
 						{frameCount > targetCount && (
-							<div className="rounded-lg border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-xs text-amber-200">
+							<div className="rounded-lg border border-warning/40 bg-warning/10 px-3 py-2 text-xs text-foreground/90">
 								Your board has <b>{frameCount}</b> frames (target is <b>{targetCount}</b>). Export uses the first {targetCount} frames
 								matching the {MAIN_BEATS.length}-beat song cutlist.
 							</div>

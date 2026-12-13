@@ -13,7 +13,7 @@ interface MediaBadgeProps {
  * Single consistent media-type pill used across Clips list, Inspector, Library, and Lightbox:
  * - Photo: neutral zinc
  * - Video: indigo/violet
- * - Live (active motion): amber
+ * - Live (active motion): emerald
  * - Still (Live Photo switched to still): sky
  */
 export function MediaBadge({ kind, still = false, compact = false, className }: MediaBadgeProps) {

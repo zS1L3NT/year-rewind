@@ -762,7 +762,7 @@ export function FrameEditor({
 															{pad(i + 1)}
 														</span>
 														{f.done && <CheckCircle2 className="h-3 w-3 shrink-0 text-emerald-400" />}
-														{conflict && <AlertTriangle className="h-3 w-3 shrink-0 text-amber-400" />}
+														{conflict && <AlertTriangle className="h-3 w-3 shrink-0 text-warning" />}
 													</span>
 													<span className="text-[10px] text-muted-foreground tabular-nums">{f.items.length}</span>
 												</div>
@@ -835,9 +835,9 @@ export function FrameEditor({
 							<div className="collapse-inner">
 								<div
 									role={hiddenCount > 0 ? "alert" : undefined}
-									className="flex items-start gap-2 rounded-lg border border-amber-500/40 bg-amber-500/10 px-2.5 py-2 text-[11px] text-amber-200"
+									className="flex items-start gap-2 rounded-lg border border-warning/40 bg-warning/10 px-2.5 py-2 text-[11px] text-foreground/90"
 								>
-									<AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-primary" />
+									<AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-warning" />
 									<span>
 										Showing <b>{capacity}</b> of <b>{shownItems.length}</b> clips in this layout. {Math.max(1, hiddenCount)}{" "}
 										{hiddenCount === 1 ? "clip is" : "clips are"} hidden — reorder clips or remove extras.
@@ -966,12 +966,12 @@ export function FrameEditor({
 															<span>· {m.width > m.height * 1.15 ? "Landscape" : m.height > m.width * 1.15 ? "Portrait" : "Square"}</span>
 															{m.duration && !x.trim && !(m.kind === "live" && x.still) ? <span>· {m.duration.toFixed(2)}s</span> : null}
 															{isHidden && (
-																<span className="rounded border border-amber-400/35 bg-amber-500/20 px-1 py-0.5 text-[9px] font-semibold leading-none text-amber-300">
+																<span className="rounded border border-warning/40 bg-warning/15 text-warning px-1 py-0.5 text-[9px] font-semibold leading-none">
 																	Hidden
 																</span>
 															)}
 															{x.trim && !(m.kind === "live" && x.still) && (
-																<span className="inline-flex items-center gap-0.5 rounded border border-primary/35 bg-primary/15 px-1 py-0.5 font-mono text-[9px] font-semibold leading-none text-primary">
+																<span className="inline-flex items-center gap-0.5 rounded border px-1 py-0.5 font-mono text-[9px] leading-none border-zinc-700 bg-zinc-800/80 text-zinc-200">
 																	<Scissors className="h-2.5 w-2.5" />
 																	{(x.trim.end - x.trim.start).toFixed(2)}s
 																</span>
@@ -980,10 +980,8 @@ export function FrameEditor({
 																<span
 																	title={clip.cadence && !clip.cadence.clean ? "Judders at 60fps" : undefined}
 																	className={cn(
-																		"inline-flex items-center gap-0.5 rounded border px-1 py-0.5 font-mono text-[9px] font-semibold leading-none",
-																		clip.cadence && !clip.cadence.clean
-																			? "border-amber-400/40 bg-amber-500/15 text-amber-300"
-																			: "border-fuchsia-400/35 bg-fuchsia-500/15 text-fuchsia-300"
+																		"inline-flex items-center gap-0.5 rounded border px-1 py-0.5 font-mono text-[9px] leading-none",
+																		clip.cadence && !clip.cadence.clean ? "border-warning/40 bg-warning/15 text-warning" : "border-zinc-700 bg-zinc-800/80 text-zinc-200"
 																	)}
 																>
 																	<Gauge className="h-2.5 w-2.5" />
@@ -991,7 +989,7 @@ export function FrameEditor({
 																</span>
 															)}
 															{x.zoom && x.zoom > 1 && (
-																<span className="inline-flex items-center gap-0.5 rounded border border-zinc-700 bg-zinc-800/80 px-1 py-0.5 font-mono text-[9px] leading-none text-zinc-200">
+																<span className="inline-flex items-center gap-0.5 rounded border px-1 py-0.5 font-mono text-[9px] leading-none border-zinc-700 bg-zinc-800/80 text-zinc-200">
 																	<ZoomIn className="h-2.5 w-2.5" />
 																	{Math.round(x.zoom * 100)}%
 																</span>
@@ -1333,39 +1331,55 @@ export function FrameEditor({
 															<span
 																className={cn(
 																	"inline-flex items-center gap-1 font-mono text-[11px] tabular-nums transition-colors duration-150",
-																	judders ? "text-amber-300" : "text-muted-foreground"
+																	judders ? "text-warning" : "text-muted-foreground"
 																)}
 															>
 																{judders ? <AlertTriangle className="h-3 w-3" /> : <Check className="h-3 w-3 text-emerald-400" />}
-																{round2(speed)}× · {judders ? "judders" : pattern}
+																{Number(speed.toFixed(judders ? 2 : 1))}× · {judders ? "judders" : pattern}
 															</span>
 														</div>
 
 														{evenLengths.length > 0 && (
 															<div className="flex flex-wrap gap-1">
-																{evenLengths.map(d => {
-																	const active = Math.abs(d - clipLen) < 0.015
-																	return (
-																		<button
-																			key={d}
-																			type="button"
-																			aria-pressed={active}
-																			onClick={() => {
-																				const t = trimToDuration(selectedEntry.trim?.start ?? 0, fullDur, d)
-																				onSetTrim(selectedLib.id, t.start <= 0.05 && t.end >= fullDur - 0.05 ? undefined : t)
-																			}}
-																			className={cn(
-																				"pressable inline-flex items-baseline gap-1 rounded-md border px-1.5 py-0.5 font-mono text-[10px] tabular-nums cursor-pointer",
-																				active
-																					? "border-emerald-400/45 bg-emerald-500/15 text-emerald-300"
-																					: "border-border bg-card text-muted-foreground hover:border-zinc-500 hover:text-foreground"
-																			)}
-																		>
-																			{Number((d / bw.duration).toFixed(1))}×
-																			<span className="opacity-60">{d.toFixed(2)}s</span>
-																		</button>
-																	)
-																})}
+																{/* A juddering trim sits between the even speeds, so it shows which way to trim */}
+																{[...evenLengths.map(d => ({ d, current: false })), ...(judders ? [{ d: clipLen, current: true }] : [])]
+																	.sort((a, b) => a.d - b.d)
+																	.map(({ d, current }) => {
+																		if (current) {
+																			return (
+																				<span
+																					key="current"
+																					aria-current="true"
+																					title="Current trim: judders"
+																					className="inline-flex items-baseline gap-1 rounded-md border border-dashed border-warning/60 bg-warning/10 px-1.5 py-0.5 font-mono text-[10px] text-warning tabular-nums"
+																				>
+																					{round2(speed)}×
+																					<span className="opacity-70">{clipLen.toFixed(2)}s</span>
+																				</span>
+																			)
+																		}
+																		const active = Math.abs(d - clipLen) < 0.015
+																		return (
+																			<button
+																				key={d}
+																				type="button"
+																				aria-pressed={active}
+																				onClick={() => {
+																					const t = trimToDuration(selectedEntry.trim?.start ?? 0, fullDur, d)
+																					onSetTrim(selectedLib.id, t.start <= 0.05 && t.end >= fullDur - 0.05 ? undefined : t)
+																				}}
+																				className={cn(
+																					"pressable inline-flex items-baseline gap-1 rounded-md border px-1.5 py-0.5 font-mono text-[10px] tabular-nums cursor-pointer",
+																					active
+																						? "border-emerald-400/45 bg-emerald-500/15 text-emerald-300"
+																						: "border-border bg-card text-muted-foreground hover:border-zinc-500 hover:text-foreground"
+																				)}
+																			>
+																				{Number((d / bw.duration).toFixed(1))}×
+																				<span className="opacity-60">{d.toFixed(2)}s</span>
+																			</button>
+																		)
+																	})}
 															</div>
 														)}
 
@@ -1439,7 +1453,7 @@ export function FrameEditor({
 													</span>
 												</>
 											) : (
-												<span className="relative text-amber-300">
+												<span className="relative text-warning">
 													Frame {pad(frameIdx + 1)} is past the {MAIN_BEATS.length}-beat song cutline
 												</span>
 											)}

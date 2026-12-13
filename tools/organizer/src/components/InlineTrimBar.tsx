@@ -533,9 +533,7 @@ export function InlineTrimBar({
 						) : !moving ? (
 							"Still"
 						) : (
-							<span className={cn("transition-colors duration-150", trimLen <= 1.02 ? "text-foreground" : "text-amber-300")}>
-								{trimLen.toFixed(2)}s
-							</span>
+							<span className="text-foreground">{trimLen.toFixed(2)}s</span>
 						)}
 					</span>
 				</div>
