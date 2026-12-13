@@ -1,10 +1,7 @@
 import {
 	AlignCenterHorizontal,
 	ArrowDown,
-	ArrowDownToLine,
-	ArrowLeft,
 	ArrowLeftRight,
-	ArrowRight,
 	ArrowUp,
 	ArrowUpToLine,
 	ChevronDown,
@@ -16,7 +13,6 @@ import {
 	Hand,
 	Image,
 	ImagePlus,
-	LayoutGrid,
 	MapPin,
 	Maximize2,
 	Move,
@@ -45,6 +41,7 @@ import {
 import { defaultBubbles, isBubbleLayout, resolveLayout } from "@/lib/layouts"
 import { OUTRO_BEATS, RAPID_BEATS } from "@/lib/rewindTiming"
 import type { BurstCard, BurstPatternId, BurstPlacement, Frame, LibraryItem, NormalizedBurst } from "@/lib/types"
+import { useFlipSort } from "@/lib/useFlipSort"
 import { cn, pad, round2 } from "@/lib/utils"
 import { BurstPatternPanel, type BurstSelection, BurstStageCanvas } from "./BurstStagePreview"
 import { clampBubble, FrameCanvas } from "./FrameCanvas"
@@ -75,7 +72,7 @@ interface BurstOrderViewProps {
 	onToggleLibrary: () => void
 }
 
-type StageMode = "card" | "stage" | "board"
+type StageMode = "card" | "stage"
 type DragCardPayload = { group: "main" | "closing"; idx: number }
 type DropHint = { group: "main" | "closing"; idx: number; mode: "before" | "after" | "pair" }
 
@@ -112,6 +109,8 @@ export function BurstOrderView({
 	const [dragCard, setDragCard] = useState<DragCardPayload | null>(null)
 	const [dropHint, setDropHint] = useState<DropHint | null>(null)
 	const [dropZoneGroup, setDropZoneGroup] = useState<"main" | "closing" | null>(null)
+	const [dragImageIdx, setDragImageIdx] = useState<number | null>(null)
+	const [imageDropTarget, setImageDropTarget] = useState<{ idx: number; side: "before" | "after" } | null>(null)
 	const [dropIntoCardPanel, setDropIntoCardPanel] = useState(false)
 	const [liveAnnouncement, setLiveAnnouncement] = useState("")
 
@@ -142,6 +141,11 @@ export function BurstOrderView({
 	const selectedList = selection ? (selection.group === "main" ? burst.frames : burst.closing) : []
 	const selectedCard: BurstCard | null = selection ? (selectedList[selection.idx] ?? null) : null
 	const selectedCardItems = selectedCard ? selectedCard.items.filter(x => byId.has(x.id)) : []
+
+	const railFlip = useFlipSort(burst)
+	const imagesFlip = useFlipSort(selectedCardItems)
+	const cardFlipId = (card: BurstCard, group: "main" | "closing", idx: number) =>
+		card.items.length ? `b:${card.items.map(x => x.id).join("+")}` : `b-empty:${group}:${idx}`
 
 	useEffect(() => {
 		setSelectedSlot(0)
@@ -187,6 +191,24 @@ export function BurstOrderView({
 		setDropZoneGroup(null)
 	}
 
+	const clearImageDrag = () => {
+		setDragImageIdx(null)
+		setImageDropTarget(null)
+		setDropIntoCardPanel(false)
+	}
+
+	const reorderCardImage = (fromIdx: number, insertIdx: number, dropEvent?: React.DragEvent) => {
+		const toIdx = fromIdx < insertIdx ? insertIdx - 1 : insertIdx
+		if (fromIdx === toIdx || toIdx < 0 || toIdx >= selectedCardItems.length) return
+		imagesFlip.capture(selectedCardItems[fromIdx]?.id, dropEvent)
+		updateSelectedCard(card => {
+			if (fromIdx < 0 || fromIdx >= card.items.length || toIdx < 0 || toIdx >= card.items.length) return
+			const [moved] = card.items.splice(fromIdx, 1)
+			card.items.splice(toIdx, 0, moved)
+		})
+		setSelectedSlot(toIdx)
+	}
+
 	const getDropMode = (e: React.DragEvent, el: HTMLElement, axis: "x" | "y", isCardReorder: boolean): "before" | "after" | "pair" => {
 		const rect = el.getBoundingClientRect()
 		const frac = axis === "y"
@@ -198,8 +220,10 @@ export function BurstOrderView({
 		return "pair"
 	}
 
-	const moveCard = (from: DragCardPayload, toGroup: "main" | "closing", insertIdx: number) => {
+	const moveCard = (from: DragCardPayload, toGroup: "main" | "closing", insertIdx: number, dropEvent?: React.DragEvent) => {
 		let finalIdx = insertIdx
+		const srcCard = (from.group === "main" ? burst.frames : burst.closing)[from.idx]
+		if (srcCard) railFlip.capture(cardFlipId(srcCard, from.group, from.idx), dropEvent)
 		onMutateBurst(draft => {
 			const src = from.group === "main" ? draft.frames : draft.closing
 			const dst = toGroup === "main" ? draft.frames : draft.closing
@@ -226,6 +250,8 @@ export function BurstOrderView({
 		const list = group === "main" ? burst.frames : burst.closing
 		const nextIdx = idx + delta
 		if (nextIdx < 0 || nextIdx >= list.length) return
+		const movedCard = list[idx]
+		if (movedCard) railFlip.capture(cardFlipId(movedCard, group, idx))
 		onMutateBurst(draft => {
 			const arr = group === "main" ? draft.frames : draft.closing
 			const [moved] = arr.splice(idx, 1)
@@ -271,7 +297,8 @@ export function BurstOrderView({
 		}, skipHistory)
 	}
 
-	const handleCardDragStart = (e: React.DragEvent, group: "main" | "closing", idx: number, card: BurstCard) => {
+	const handleCardDragStart = (e: React.DragEvent<HTMLElement>, group: "main" | "closing", idx: number, card: BurstCard) => {
+		railFlip.recordGrab(e)
 		setDragCard({ group, idx })
 		onSelect({ group, idx })
 		e.dataTransfer.setData("application/x-rewind-burst-card", JSON.stringify({ group, idx }))
@@ -285,17 +312,15 @@ export function BurstOrderView({
 		e.stopPropagation()
 		const isCardReorder = dragCard !== null || e.dataTransfer.types.includes("application/x-rewind-burst-card")
 		const mode = getDropMode(e, e.currentTarget as HTMLElement, axis, isCardReorder)
-		setDropZoneGroup(null)
+		setDropZoneGroup(prev => (prev === null ? prev : null))
 		if (dragCard && dragCard.group === group) {
 			const insertIdx = mode === "before" ? idx : idx + 1
 			if (insertIdx === dragCard.idx || insertIdx === dragCard.idx + 1) {
-				setDropHint(null)
+				setDropHint(prev => (prev === null ? prev : null))
 				return
 			}
 		}
-		if (dropHint?.group !== group || dropHint.idx !== idx || dropHint.mode !== mode) {
-			setDropHint({ group, idx, mode })
-		}
+		setDropHint(prev => (prev?.group === group && prev.idx === idx && prev.mode === mode ? prev : { group, idx, mode }))
 	}
 
 	const handleCardDrop = (e: React.DragEvent, group: "main" | "closing", idx: number, axis: "x" | "y") => {
@@ -310,7 +335,7 @@ export function BurstOrderView({
 			try {
 				const from = JSON.parse(rawCard) as DragCardPayload
 				const insertIdx = mode === "before" ? idx : idx + 1
-				moveCard(from, group, insertIdx)
+				moveCard(from, group, insertIdx, e)
 			} catch {}
 			return
 		}
@@ -332,13 +357,15 @@ export function BurstOrderView({
 	const handleSectionDrop = (e: React.DragEvent, group: "main" | "closing") => {
 		e.preventDefault()
 		const rawCard = e.dataTransfer.getData("application/x-rewind-burst-card")
+		const activeHint = dropHint?.group === group ? dropHint : null
 		clearDrag()
 		const dstLen = group === "main" ? burst.frames.length : burst.closing.length
+		const insertIdx = activeHint ? (activeHint.mode === "before" ? activeHint.idx : activeHint.idx + 1) : dstLen
 
 		if (rawCard !== "") {
 			try {
 				const from = JSON.parse(rawCard) as DragCardPayload
-				moveCard(from, group, dstLen)
+				moveCard(from, group, insertIdx, e)
 			} catch {}
 			return
 		}
@@ -346,8 +373,13 @@ export function BurstOrderView({
 		try {
 			const ids: string[] = JSON.parse(e.dataTransfer.getData("text/plain") || "[]")
 			if (ids.length) {
-				onPlaceInBurst(ids, { group, mode: "insert", idx: dstLen })
-				onSelect({ group, idx: dstLen })
+				if (activeHint?.mode === "pair") {
+					onPlaceInBurst(ids, { group, mode: "pair", idx: activeHint.idx })
+					onSelect({ group, idx: activeHint.idx })
+				} else {
+					onPlaceInBurst(ids, { group, mode: "insert", idx: insertIdx })
+					onSelect({ group, idx: insertIdx })
+				}
 			}
 		} catch {}
 	}
@@ -419,6 +451,7 @@ export function BurstOrderView({
 			<div
 				key={`${group}-${idx}-${validItems[0]?.id ?? "empty"}`}
 				ref={active ? activeRailItemRef : undefined}
+				data-flip-id={cardFlipId(card, group, idx)}
 				role="button"
 				tabIndex={0}
 				draggable
@@ -450,11 +483,15 @@ export function BurstOrderView({
 						: isDropPair
 							? "bg-primary/15 ring-1 ring-primary"
 							: "hover:bg-accent/70",
-					isDragging && "opacity-35",
-					isDropBefore && "border-t-2 border-t-primary",
-					isDropAfter && "border-b-2 border-b-primary"
+					isDragging && "opacity-35"
 				)}
 			>
+				{isDropBefore && (
+					<div className="pointer-events-none absolute -top-[3px] inset-x-1 z-20 h-0.5 rounded-full bg-primary shadow-[0_0_8px_rgba(255,159,10,0.85)]" />
+				)}
+				{isDropAfter && (
+					<div className="pointer-events-none absolute -bottom-[3px] inset-x-1 z-20 h-0.5 rounded-full bg-primary shadow-[0_0_8px_rgba(255,159,10,0.85)]" />
+				)}
 				<div className="relative h-12 w-9 shrink-0 overflow-hidden rounded-[4px] bg-black ring-1 ring-white/10">
 					<FrameCanvas frame={burstCardAsFrame(card)} byId={byId} stillOnly aspectRatio={CARD_ASPECT} />
 				</div>
@@ -484,169 +521,6 @@ export function BurstOrderView({
 		)
 	}
 
-	const renderBoardCard = (card: BurstCard, group: "main" | "closing", idx: number) => {
-		const validItems = card.items.filter(x => byId.has(x.id))
-		const primaryLib = validItems[0] ? byId.get(validItems[0].id) : undefined
-		const isSelected = selection?.group === group && selection.idx === idx
-		const isDragging = dragCard?.group === group && dragCard.idx === idx
-		const isDropBefore = dropHint?.group === group && dropHint.idx === idx && dropHint.mode === "before"
-		const isDropAfter = dropHint?.group === group && dropHint.idx === idx && dropHint.mode === "after"
-		const isDropPair = dropHint?.group === group && dropHint.idx === idx && dropHint.mode === "pair"
-		const listLen = group === "main" ? burst.frames.length : burst.closing.length
-		const hasCustomFrame = validItems.some(x => x.stillTime !== undefined)
-		const beatTime = group === "main" ? (RAPID_BEATS[idx] ?? null) : (OUTRO_BEATS[idx] ?? null)
-		const closingScale = group === "closing" ? CLOSING_POSES[idx]?.scale : undefined
-
-		return (
-			<div
-				key={`board-${group}-${idx}-${validItems[0]?.id ?? "empty"}`}
-				role="button"
-				tabIndex={0}
-				draggable
-				onClick={() => onSelect({ group, idx })}
-				onDoubleClick={() => {
-					onSelect({ group, idx })
-					setStageMode("card")
-				}}
-				onDragStart={e => handleCardDragStart(e, group, idx, card)}
-				onDragEnd={clearDrag}
-				onDragOver={e => handleCardDragOver(e, group, idx, "x")}
-				onDrop={e => handleCardDrop(e, group, idx, "x")}
-				className={cn(
-					"group relative flex cursor-grab flex-col rounded-xl border p-1.5 outline-none transition-all active:cursor-grabbing focus-visible:ring-2 focus-visible:ring-ring",
-					isSelected
-						? "border-primary bg-primary/12"
-						: isDropPair
-							? "border-primary bg-primary/15 ring-2 ring-primary/50"
-							: group === "closing"
-								? "border-primary/25 bg-background/75 hover:border-primary/60"
-								: "border-border/65 bg-background/60 hover:border-zinc-600 hover:bg-accent/40",
-					isDragging && "scale-[0.97] opacity-35"
-				)}
-			>
-				{isDropBefore && (
-					<div className="pointer-events-none absolute -left-2 inset-y-1 z-20 w-1 rounded-full bg-primary shadow-[0_0_8px_rgba(255,159,10,0.8)]" />
-				)}
-				{isDropAfter && (
-					<div className="pointer-events-none absolute -right-2 inset-y-1 z-20 w-1 rounded-full bg-primary shadow-[0_0_8px_rgba(255,159,10,0.8)]" />
-				)}
-
-				<div className="relative aspect-[580/760] w-full overflow-hidden rounded-lg bg-black ring-1 ring-white/10">
-					<FrameCanvas frame={burstCardAsFrame(card)} byId={byId} stillOnly aspectRatio={CARD_ASPECT} />
-
-					{isDropPair && (
-						<div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center bg-black/55 backdrop-blur-[2px]">
-							<span className="rounded-md bg-primary px-2 py-1 text-[10px] font-bold text-primary-foreground shadow">
-								+ Pair in {group === "closing" ? `C${idx + 1}` : `#${pad(idx + 1)}`}
-							</span>
-						</div>
-					)}
-
-					<span
-						className={cn(
-							"pointer-events-none absolute left-1.5 top-1.5 z-[6] rounded-md px-1.5 py-0.5 font-mono text-[10px] font-bold tabular-nums shadow backdrop-blur-sm",
-							isSelected
-								? "bg-primary text-primary-foreground"
-								: group === "closing"
-									? "bg-primary/85 text-primary-foreground"
-									: "bg-black/75 text-white"
-						)}
-					>
-						{group === "closing" ? `C${idx + 1}` : pad(idx + 1)}
-					</span>
-
-					<div className="pointer-events-none absolute right-1.5 top-1.5 z-[6] flex items-center gap-1">
-						{validItems.length > 1 && (
-							<span className="rounded bg-black/80 px-1 py-0.5 font-mono text-[9px] font-bold text-primary shadow backdrop-blur-sm">
-								{validItems.length}×
-							</span>
-						)}
-						{hasCustomFrame && (
-							<span className="flex h-4 w-4 items-center justify-center rounded bg-black/80 text-sky-300 shadow backdrop-blur-sm">
-								<Film className="h-2.5 w-2.5" />
-							</span>
-						)}
-						{group === "main" && card.placement && (
-							<span className="flex h-4 w-4 items-center justify-center rounded bg-black/80 text-primary shadow backdrop-blur-sm">
-								<MapPin className="h-2.5 w-2.5" />
-							</span>
-						)}
-					</div>
-
-					<div
-						className={cn(
-							"absolute inset-x-1 bottom-1 z-[7] flex items-center justify-between gap-0.5 rounded-md bg-black/80 p-0.5 backdrop-blur-md transition-opacity duration-150",
-							isSelected ? "opacity-100" : "opacity-0 group-hover:opacity-100 group-focus-within:opacity-100"
-						)}
-					>
-						<div className="flex items-center gap-0.5">
-							<button
-								type="button"
-								disabled={idx === 0}
-								onClick={e => {
-									e.stopPropagation()
-									nudgeCard(group, idx, -1)
-								}}
-								aria-label="Move earlier"
-								className="flex h-5 w-5 items-center justify-center rounded text-white/90 hover:bg-white/15 disabled:opacity-30 cursor-pointer disabled:cursor-default"
-							>
-								<ArrowLeft className="h-3 w-3" />
-							</button>
-							<button
-								type="button"
-								disabled={idx === listLen - 1}
-								onClick={e => {
-									e.stopPropagation()
-									nudgeCard(group, idx, 1)
-								}}
-								aria-label="Move later"
-								className="flex h-5 w-5 items-center justify-center rounded text-white/90 hover:bg-white/15 disabled:opacity-30 cursor-pointer disabled:cursor-default"
-							>
-								<ArrowRight className="h-3 w-3" />
-							</button>
-						</div>
-						<div className="flex items-center gap-0.5">
-							<button
-								type="button"
-								title={group === "main" ? "Move to Closing 4" : "Move to Main Burst"}
-								onClick={e => {
-									e.stopPropagation()
-									if (group === "main") moveCard({ group: "main", idx }, "closing", burst.closing.length)
-									else moveCard({ group: "closing", idx }, "main", burst.frames.length)
-								}}
-								className="flex h-5 w-5 items-center justify-center rounded text-white/90 hover:bg-white/15 cursor-pointer"
-							>
-								{group === "main" ? <ArrowDownToLine className="h-3 w-3 text-primary" /> : <ArrowUpToLine className="h-3 w-3 text-sky-300" />}
-							</button>
-							<button
-								type="button"
-								title="Remove card"
-								onClick={e => {
-									e.stopPropagation()
-									onUnplace(card.items.map(x => x.id))
-								}}
-								className="flex h-5 w-5 items-center justify-center rounded text-white/80 hover:bg-destructive/80 hover:text-white cursor-pointer"
-							>
-								<X className="h-3 w-3" />
-							</button>
-						</div>
-					</div>
-				</div>
-
-				<div className="mt-1.5 flex items-center justify-between gap-1 px-0.5">
-					<span className="truncate text-[10px] font-medium text-foreground">
-						{validItems.length > 1 ? `${validItems.length} images` : primaryLib?.filename ?? "Empty"}
-					</span>
-					{closingScale ? (
-						<span className="font-mono text-[9px] font-semibold text-primary tabular-nums">{Math.round(closingScale * 100)}%</span>
-					) : beatTime !== null ? (
-						<span className="font-mono text-[9px] text-muted-foreground tabular-nums">{beatTime.toFixed(1)}s</span>
-					) : null}
-				</div>
-			</div>
-		)
-	}
-
 	return (
 		<>
 			<div aria-live="polite" className="sr-only">
@@ -664,22 +538,24 @@ export function BurstOrderView({
 							</span>
 						</div>
 
-						<div className="flex-1 overflow-y-auto p-1.5 space-y-2">
+						<div ref={railFlip.containerRef} className="flex-1 overflow-y-auto p-1.5 space-y-2">
 							{/* Main Burst group */}
 							<div
 								onDragOver={e => {
 									e.preventDefault()
-									setDropHint(null)
-									setDropZoneGroup("main")
+									// Only highlight empty/cross-section drop target, never flash when crossing gaps between rows
+									if (burst.frames.length === 0 || (dragCard && dragCard.group !== "main")) {
+										setDropZoneGroup(prev => (prev === "main" ? prev : "main"))
+									}
 								}}
 								onDragLeave={e => {
 									if (!e.currentTarget.contains(e.relatedTarget as Node)) {
-										setDropHint(null)
-										setDropZoneGroup(null)
+										setDropHint(prev => (prev?.group === "main" ? null : prev))
+										setDropZoneGroup(prev => (prev === "main" ? null : prev))
 									}
 								}}
 								onDrop={e => handleSectionDrop(e, "main")}
-								className={cn("space-y-1 rounded-lg transition-colors", dropZoneGroup === "main" && "bg-sky-500/10 ring-1 ring-sky-400/50")}
+								className={cn("space-y-1 rounded-lg transition-colors", dropZoneGroup === "main" && "bg-primary/8 ring-1 ring-primary/50")}
 							>
 								<div className="flex items-center justify-between px-1.5 pt-0.5 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
 									<span>Main Burst</span>
@@ -697,13 +573,14 @@ export function BurstOrderView({
 							<div
 								onDragOver={e => {
 									e.preventDefault()
-									setDropHint(null)
-									setDropZoneGroup("closing")
+									if (burst.closing.length === 0 || (dragCard && dragCard.group !== "closing")) {
+										setDropZoneGroup(prev => (prev === "closing" ? prev : "closing"))
+									}
 								}}
 								onDragLeave={e => {
 									if (!e.currentTarget.contains(e.relatedTarget as Node)) {
-										setDropHint(null)
-										setDropZoneGroup(null)
+										setDropHint(prev => (prev?.group === "closing" ? null : prev))
+										setDropZoneGroup(prev => (prev === "closing" ? null : prev))
 									}
 								}}
 								onDrop={e => handleSectionDrop(e, "closing")}
@@ -845,18 +722,34 @@ export function BurstOrderView({
 							<div className={cn("collapse-panel", !clipsCollapsed ? "mt-2" : "mt-0")} data-open={!clipsCollapsed} aria-hidden={clipsCollapsed}>
 								<div className="collapse-inner">
 									<div
+										ref={imagesFlip.containerRef}
 										onDragOver={e => {
 											if (e.dataTransfer.types.includes("application/x-rewind-burst-card")) return
 											e.preventDefault()
-											setDropIntoCardPanel(true)
+											if (dragImageIdx === null) setDropIntoCardPanel(prev => (prev ? prev : true))
 										}}
 										onDragLeave={e => {
-											if (!e.currentTarget.contains(e.relatedTarget as Node)) setDropIntoCardPanel(false)
+											if (!e.currentTarget.contains(e.relatedTarget as Node)) {
+												setImageDropTarget(null)
+												setDropIntoCardPanel(false)
+											}
 										}}
 										onDrop={e => {
-											setDropIntoCardPanel(false)
 											if (e.dataTransfer.types.includes("application/x-rewind-burst-card")) return
 											e.preventDefault()
+											const slotRaw = e.dataTransfer.getData("application/x-rewind-card-slot")
+											const activeTarget = imageDropTarget
+											clearImageDrag()
+											if (slotRaw !== "") {
+												const fromIdx = Number(slotRaw)
+												const insertIdx = activeTarget
+													? activeTarget.side === "before"
+														? activeTarget.idx
+														: activeTarget.idx + 1
+													: selectedCardItems.length
+												if (!Number.isNaN(fromIdx)) reorderCardImage(fromIdx, insertIdx, e)
+												return
+											}
 											try {
 												const ids: string[] = JSON.parse(e.dataTransfer.getData("text/plain") || "[]")
 												if (ids.length) onPlaceInBurst(ids, { group: selection.group, mode: "pair", idx: selection.idx })
@@ -864,7 +757,7 @@ export function BurstOrderView({
 										}}
 										className={cn(
 											"space-y-1.5 rounded-lg transition-colors",
-											dropIntoCardPanel && "ring-1 ring-primary/60 bg-primary/5 p-1"
+											dropIntoCardPanel && "ring-1 ring-primary/60 bg-primary/5"
 										)}
 									>
 										{selectedCardItems.map((x, idx) => {
@@ -872,22 +765,84 @@ export function BurstOrderView({
 											if (!m) return null
 											const isSlotSelected = selectedSlot === idx
 											const role = cardIsBubble ? (idx === 0 ? "Main" : `B${idx}`) : String(idx + 1)
+											const showBefore = imageDropTarget?.idx === idx && imageDropTarget.side === "before"
+											const showAfter = imageDropTarget?.idx === idx && imageDropTarget.side === "after"
 											return (
 												<div
 													key={x.id}
+													data-flip-id={x.id}
+													draggable
+													onDragStart={e => {
+														imagesFlip.recordGrab(e)
+														setDragImageIdx(idx)
+														e.dataTransfer.setData("application/x-rewind-card-slot", String(idx))
+														e.dataTransfer.setData("application/x-rewind-slot", String(idx))
+														e.dataTransfer.setData("text/plain", JSON.stringify([x.id]))
+														e.dataTransfer.effectAllowed = "move"
+													}}
+													onDragEnd={clearImageDrag}
+													onDragOver={e => {
+														if (e.dataTransfer.types.includes("application/x-rewind-burst-card")) return
+														e.preventDefault()
+														e.stopPropagation()
+														const rect = e.currentTarget.getBoundingClientRect()
+														const side = e.clientY < rect.top + rect.height / 2 ? "before" : "after"
+														const insertIdx = side === "before" ? idx : idx + 1
+														setDropIntoCardPanel(prev => (prev ? false : prev))
+														if (dragImageIdx !== null && (insertIdx === dragImageIdx || insertIdx === dragImageIdx + 1)) {
+															setImageDropTarget(prev => (prev === null ? prev : null))
+															return
+														}
+														setImageDropTarget(prev => (prev?.idx === idx && prev.side === side ? prev : { idx, side }))
+													}}
+													onDrop={e => {
+														if (e.dataTransfer.types.includes("application/x-rewind-burst-card")) return
+														e.preventDefault()
+														e.stopPropagation()
+														const rect = e.currentTarget.getBoundingClientRect()
+														const side = e.clientY < rect.top + rect.height / 2 ? "before" : "after"
+														const insertIdx = side === "before" ? idx : idx + 1
+														const slotRaw = e.dataTransfer.getData("application/x-rewind-card-slot")
+														clearImageDrag()
+														if (slotRaw !== "") {
+															const fromIdx = Number(slotRaw)
+															if (!Number.isNaN(fromIdx)) reorderCardImage(fromIdx, insertIdx, e)
+															return
+														}
+														try {
+															const ids: string[] = JSON.parse(e.dataTransfer.getData("text/plain") || "[]")
+															if (ids.length) onPlaceInBurst(ids, { group: selection.group, mode: "pair", idx: selection.idx })
+														} catch {}
+													}}
 													onDoubleClick={() => onOpenViewer(x.id)}
 													className={cn(
-														"group flex items-center gap-1.5 rounded-lg border p-1.5 transition-colors",
+														"group relative flex items-center gap-1.5 rounded-lg border p-1.5 transition-colors",
 														isSlotSelected
 															? "border-primary/70 bg-primary/10"
-															: "border-border/70 bg-background/70 hover:border-zinc-600 hover:bg-accent/40"
+															: "border-border/70 bg-background/70 hover:border-zinc-600 hover:bg-accent/40",
+														dragImageIdx === idx && "opacity-40"
 													)}
 												>
-													<GripVertical className="h-3.5 w-3.5 shrink-0 text-muted-foreground/40" />
+													{showBefore && (
+														<div className="pointer-events-none absolute -top-1 inset-x-1 z-20 h-0.5 rounded-full bg-primary shadow-[0_0_8px_rgba(255,159,10,0.85)]" />
+													)}
+													{showAfter && (
+														<div className="pointer-events-none absolute -bottom-1 inset-x-1 z-20 h-0.5 rounded-full bg-primary shadow-[0_0_8px_rgba(255,159,10,0.85)]" />
+													)}
+													<GripVertical className="h-3.5 w-3.5 shrink-0 text-muted-foreground/50 group-hover:text-muted-foreground cursor-grab" />
 													<button
 														type="button"
 														aria-pressed={isSlotSelected}
 														onClick={() => setSelectedSlot(idx)}
+														onKeyDown={e => {
+															if (e.altKey && e.key === "ArrowUp" && idx > 0) {
+																e.preventDefault()
+																reorderCardImage(idx, idx - 1)
+															} else if (e.altKey && e.key === "ArrowDown" && idx < selectedCardItems.length - 1) {
+																e.preventDefault()
+																reorderCardImage(idx, idx + 2)
+															}
+														}}
 														className="flex min-w-0 flex-1 items-center gap-2 rounded-md text-left outline-none focus-visible:ring-2 focus-visible:ring-ring cursor-pointer"
 													>
 														<div className="relative flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-[4px] bg-black">
@@ -940,6 +895,7 @@ export function BurstOrderView({
 																	size="icon-xs"
 																	disabled={idx === 0}
 																	onClick={() => {
+																		imagesFlip.capture(x.id)
 																		updateSelectedCard(card => {
 																			;[card.items[idx - 1], card.items[idx]] = [card.items[idx], card.items[idx - 1]]
 																		})
@@ -954,6 +910,7 @@ export function BurstOrderView({
 																	size="icon-xs"
 																	disabled={idx === selectedCardItems.length - 1}
 																	onClick={() => {
+																		imagesFlip.capture(x.id)
 																		updateSelectedCard(card => {
 																			;[card.items[idx + 1], card.items[idx]] = [card.items[idx], card.items[idx + 1]]
 																		})
@@ -1328,19 +1285,6 @@ export function BurstOrderView({
 							<Square className="h-3 w-3" />
 							<span>9:16 Stage</span>
 						</button>
-						<button
-							type="button"
-							role="tab"
-							aria-selected={stageMode === "board"}
-							onClick={() => setStageMode("board")}
-							className={cn(
-								"pressable inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-medium cursor-pointer",
-								stageMode === "board" ? "bg-secondary text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"
-							)}
-						>
-							<LayoutGrid className="h-3 w-3" />
-							<span>All Cards</span>
-						</button>
 					</div>
 
 					{beatInfo && (
@@ -1529,7 +1473,7 @@ export function BurstOrderView({
 							</Button>
 						</div>
 					)
-				) : stageMode === "stage" ? (
+				) : (
 					/* Stage Mode 2: Full-Height 9:16 Burst Pattern & Placement Stage */
 					<BurstStageCanvas
 						burst={burst}
@@ -1552,101 +1496,6 @@ export function BurstOrderView({
 							}, skipHistory)
 						}}
 					/>
-				) : (
-					/* Stage Mode 3: All Cards Spatial Board (Main Burst 24 + Separated Closing 4) */
-					<div className="w-full flex-1 overflow-y-auto px-1 pb-2 space-y-5">
-						<div
-							onDragOver={e => {
-								e.preventDefault()
-								setDropHint(null)
-								setDropZoneGroup("main")
-							}}
-							onDragLeave={e => {
-								if (!e.currentTarget.contains(e.relatedTarget as Node)) {
-									setDropHint(null)
-									setDropZoneGroup(null)
-								}
-							}}
-							onDrop={e => handleSectionDrop(e, "main")}
-							className={cn(
-								"rounded-2xl border border-border/70 bg-card/55 p-3.5 backdrop-blur-sm transition-colors",
-								dropZoneGroup === "main" && "border-sky-400/60 bg-sky-500/[0.06]"
-							)}
-						>
-							<div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-								<div className="flex items-center gap-2">
-									<Sparkles className="h-3.5 w-3.5 text-sky-400" />
-									<span className="text-xs font-semibold text-foreground">Main Burst</span>
-									<span className="rounded bg-sky-500/15 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-sky-300 tabular-nums">
-										{burst.frames.length} / {BURST_MAIN_TARGET}
-									</span>
-								</div>
-								<span className="text-[10px] text-muted-foreground">
-									Drag to reorder · double-click to edit · drop library photo on center to pair
-								</span>
-							</div>
-
-							{burst.frames.length === 0 ? (
-								<div className="flex flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-border py-10 text-center">
-									<p className="text-xs text-muted-foreground">No main burst cards yet</p>
-									<Button variant="secondary" size="xs" onClick={onToggleLibrary}>
-										<ImagePlus className="h-3 w-3" />
-										Open Media Library
-									</Button>
-								</div>
-							) : (
-								<div className="grid grid-cols-[repeat(auto-fill,minmax(108px,1fr))] gap-2.5">
-									{burst.frames.map((card, idx) => renderBoardCard(card, "main", idx))}
-								</div>
-							)}
-						</div>
-
-						<div
-							onDragOver={e => {
-								e.preventDefault()
-								setDropHint(null)
-								setDropZoneGroup("closing")
-							}}
-							onDragLeave={e => {
-								if (!e.currentTarget.contains(e.relatedTarget as Node)) {
-									setDropHint(null)
-									setDropZoneGroup(null)
-								}
-							}}
-							onDrop={e => handleSectionDrop(e, "closing")}
-							className={cn(
-								"rounded-2xl border border-primary/35 bg-primary/[0.05] p-3.5 backdrop-blur-sm transition-colors",
-								dropZoneGroup === "closing" && "border-primary bg-primary/12"
-							)}
-						>
-							<div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-								<div className="flex items-center gap-2">
-									<Crown className="h-3.5 w-3.5 text-primary" />
-									<span className="text-xs font-semibold text-foreground">Closing Stack · Last 4 Hero Frames</span>
-									<span className="rounded bg-primary/20 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-primary tabular-nums">
-										{burst.closing.length} / {BURST_CLOSING_TARGET}
-									</span>
-								</div>
-								<span className="text-[11px] text-muted-foreground">Overlays on top of {year} &amp; the burst</span>
-							</div>
-
-							<div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-								{burst.closing.map((card, idx) => renderBoardCard(card, "closing", idx))}
-								{Array.from({ length: Math.max(0, BURST_CLOSING_TARGET - burst.closing.length) }, (_, ei) => {
-									const slotNum = burst.closing.length + ei + 1
-									return (
-										<div
-											key={`board-empty-closing-${slotNum}`}
-											className="flex aspect-[580/760] flex-col items-center justify-center gap-1 rounded-xl border border-dashed border-primary/35 bg-background/40 p-3 text-center text-muted-foreground"
-										>
-											<span className="font-mono text-xs font-bold text-primary/80">C{slotNum}</span>
-											<span className="text-[10px]">Drag card or photo here</span>
-										</div>
-									)
-								})}
-							</div>
-						</div>
-					</div>
 				)}
 			</section>
 		</>

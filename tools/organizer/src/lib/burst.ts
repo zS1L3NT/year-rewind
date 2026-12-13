@@ -392,13 +392,16 @@ export const allBurstItems = (burst?: BurstSection): FrameItem[] => {
 	return [...norm.frames.flatMap(c => c.items), ...norm.closing.flatMap(c => c.items)]
 }
 
-/** Adapts a BurstCard to the Frame shape so FrameCanvas / resolveLayout can render & edit it directly. */
-export const burstCardAsFrame = (card: BurstCard): Frame => ({
-	title: "",
-	notes: "",
-	items: card.items,
-	layout: card.layout
-})
+const burstFrameCache = new WeakMap<BurstCard, Frame>()
+
+/** Adapts a BurstCard to the Frame shape (cached by card identity so React.memo(FrameCanvas) stays warm). */
+export const burstCardAsFrame = (card: BurstCard): Frame => {
+	const cached = burstFrameCache.get(card)
+	if (cached && cached.items === card.items && cached.layout === card.layout) return cached
+	const next: Frame = { title: "", notes: "", items: card.items, layout: card.layout }
+	burstFrameCache.set(card, next)
+	return next
+}
 
 /** Image URL for a still item in the Organizer UI (uses server-cached extracted still when stillTime is set). */
 export const burstStillUrl = (item: LibraryItem, entry: FrameItem, highRes = false): string => {

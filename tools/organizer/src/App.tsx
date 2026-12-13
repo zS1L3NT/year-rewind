@@ -2,6 +2,7 @@ import * as DialogPrimitive from "@radix-ui/react-dialog"
 import { Download, Film, Images, Minus, Plus, Redo2, RefreshCw, Trash2, Undo2 } from "lucide-react"
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { toast } from "sonner"
+import { type BurstSelection } from "@/components/BurstStagePreview"
 import { ExportModal } from "@/components/ExportModal"
 import { FrameBoard } from "@/components/FrameBoard"
 import { FrameEditor } from "@/components/FrameEditor"
@@ -99,6 +100,7 @@ export function App() {
 	const [tileSize, setTileSize] = useState<number>(Number(stored.size) || 128)
 	const [panes, setPanes] = useState<PaneWidths>(readStoredPanes)
 	const [activeFrame, setActiveFrame] = useState<FrameKey | null>(stored.frame ?? null)
+	const [burstSelection, setBurstSelection] = useState<BurstSelection | null>(null)
 	const [libraryOpen, setLibraryOpen] = useState<boolean>(false)
 	const [isWideDesktop, setIsWideDesktop] = useState<boolean>(() =>
 		typeof window !== "undefined" ? window.matchMedia("(min-width: 1280px)").matches : true
@@ -457,15 +459,33 @@ export function App() {
 			if (where === "over" ? from === at : to === from || to === from + 1) return
 			mutate(draft => {
 				const frames = draft.frames
-				const moving = frames[from]
+				if (from < 0 || from >= frames.length || at < 0 || at >= frames.length) return
 				if (where === "over") {
-					;[frames[from], frames[at]] = [frames[at], moving]
+					;[frames[from], frames[at]] = [frames[at], frames[from]]
 					return
 				}
-				frames[from] = { title: "", notes: "", items: [] }
-				const hole = frames.findIndex((f, i) => i >= to && isBlankFrame(f))
-				if (hole !== -1) frames.splice(hole, 1)
-				frames.splice(to, 0, moving)
+				const [moving] = frames.splice(from, 1)
+				const targetIdx = from < to ? to - 1 : to
+				frames.splice(targetIdx, 0, moving)
+			})
+		},
+		[mutate]
+	)
+
+	const handleReorderFrame = useCallback(
+		(fromIdx: number, toIdx: number) => {
+			if (fromIdx === toIdx) return
+			mutate(draft => {
+				if (fromIdx < 0 || fromIdx >= draft.frames.length || toIdx < 0 || toIdx >= draft.frames.length) return
+				const [moved] = draft.frames.splice(fromIdx, 1)
+				draft.frames.splice(toIdx, 0, moved)
+			})
+			setActiveFrame(cur => {
+				if (typeof cur !== "number") return cur
+				if (cur === fromIdx) return toIdx
+				if (fromIdx < cur && toIdx >= cur) return cur - 1
+				if (fromIdx > cur && toIdx <= cur) return cur + 1
+				return cur
 			})
 		},
 		[mutate]
@@ -972,6 +992,7 @@ export function App() {
 								plan={plan}
 								year={year}
 								frameKey={activeFrame}
+								burstSelection={burstSelection}
 								byId={byId}
 								saveStatus={saveStatus}
 								canUndo={undoCount > 0}
@@ -989,9 +1010,11 @@ export function App() {
 									setLibraryOpen(false)
 								}}
 								onSelectFrame={setActiveFrame}
+								onSelectBurst={setBurstSelection}
 								onUndo={undo}
 								onRedo={redo}
 								onFrameOp={handleFrameOp}
+								onReorderFrame={handleReorderFrame}
 								onUpdateText={handleUpdateText}
 								onSetLayout={handleSetLayout}
 								onUpdateFocus={handleUpdateFocus}
@@ -1240,9 +1263,14 @@ export function App() {
 								plan={plan}
 								byId={byId}
 								nextEmptyFrame={nextEmptyFrame}
-								onOpenFrame={setActiveFrame}
+								onOpenFrame={(key, burstSel) => {
+									if (burstSel) setBurstSelection(burstSel)
+									setActiveFrame(key)
+								}}
 								onPlace={placeItems}
 								onMoveFrame={moveFrame}
+								onMutateBurst={handleMutateBurst}
+								onPlaceInBurst={handlePlaceInBurst}
 							/>
 						</main>
 					</>

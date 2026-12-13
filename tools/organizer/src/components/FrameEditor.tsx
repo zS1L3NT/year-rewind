@@ -36,7 +36,7 @@ import {
 	X,
 	ZoomIn
 } from "lucide-react"
-import { useEffect, useRef, useState } from "react"
+import { useEffect, useMemo, useRef, useState } from "react"
 import {
 	AlertDialog,
 	AlertDialogAction,
@@ -69,6 +69,7 @@ import {
 } from "@/lib/rewindTiming"
 import { smoothSeek } from "@/lib/seek"
 import { BURST, type BubbleConfig, type Frame, type FrameKey, type LibraryItem, type NormalizedBurst, type Plan } from "@/lib/types"
+import { useFlipSort } from "@/lib/useFlipSort"
 import { clamp, cn, mediaSrc, pad, round2 } from "@/lib/utils"
 import { BurstOrderView } from "./BurstOrderView"
 import type { BurstSelection } from "./BurstStagePreview"
@@ -83,6 +84,7 @@ interface FrameEditorProps {
 	plan: Plan
 	year: string
 	frameKey: FrameKey
+	burstSelection: BurstSelection | null
 	byId: Map<string, LibraryItem>
 	saveStatus: string
 	canUndo: boolean
@@ -97,9 +99,11 @@ interface FrameEditorProps {
 	onToggleLibrary: () => void
 	onBack: () => void
 	onSelectFrame: (key: FrameKey) => void
+	onSelectBurst: (sel: BurstSelection | null) => void
 	onUndo: () => void
 	onRedo: () => void
 	onFrameOp: (op: "earlier" | "later" | "insert" | "delete", idx: number) => void
+	onReorderFrame: (fromIdx: number, toIdx: number) => void
 	onUpdateText: (key: FrameKey, field: "title" | "notes", value: string) => void
 	onSetLayout: (idx: number, kind: string) => void
 	onUpdateFocus: (idx: number, slotIdx: number, focus: { x: number; y: number } | undefined) => void
@@ -126,6 +130,7 @@ export function FrameEditor({
 	plan,
 	year,
 	frameKey,
+	burstSelection,
 	byId,
 	saveStatus,
 	canUndo,
@@ -140,9 +145,11 @@ export function FrameEditor({
 	onToggleLibrary,
 	onBack,
 	onSelectFrame,
+	onSelectBurst,
 	onUndo,
 	onRedo,
 	onFrameOp,
+	onReorderFrame,
 	onUpdateText,
 	onSetLayout,
 	onUpdateFocus,
@@ -164,8 +171,9 @@ export function FrameEditor({
 	onOpenExport
 }: FrameEditorProps) {
 	const [railOpen, setRailOpen] = useState(true)
-	const [burstSelection, setBurstSelection] = useState<BurstSelection | null>(null)
 	const [burstJumpOpen, setBurstJumpOpen] = useState(false)
+	const [dragRailFrameIdx, setDragRailFrameIdx] = useState<number | null>(null)
+	const [railDropTarget, setRailDropTarget] = useState<{ idx: number; side: "before" | "after" } | null>(null)
 	const [selectedSlot, setSelectedSlot] = useState<number>(0)
 	const [playing, setPlaying] = useState(false)
 	const [showRewindChrome, setShowRewindChrome] = useState(false)
@@ -207,27 +215,37 @@ export function FrameEditor({
 
 	const isBurst = frameKey === BURST
 	const frameIdx = isBurst ? -1 : frameKey
-	const normalizedBurst = normalizeBurst(plan.burst)
+	const normalizedBurst = useMemo(() => normalizeBurst(plan.burst), [plan.burst])
+	const railJudder = useMemo(
+		() => plan.frames.map((f, i) => analyzeFrameTiming(f, byId, i).hasJudder),
+		[plan.frames, byId]
+	)
 	const frameObj: Frame | null = !isBurst ? (plan.frames[frameIdx] ?? null) : null
 	const sectionItems = isBurst ? allBurstItems(plan.burst) : (frameObj?.items ?? [])
+	const railFlip = useFlipSort(plan.frames)
+	const clipsFlip = useFlipSort(sectionItems)
+	const railFlipId = (idx: number) => {
+		const f = plan.frames[idx]
+		return f?.items.length ? `f:${f.items.map(x => x.id).join("+")}` : `f-empty:${idx}`
+	}
 
 	// Keep burstSelection valid whenever cards are added/moved/removed or entering Burst Studio
 	useEffect(() => {
 		if (!isBurst) return
 		if (!burstSelection) {
-			if (normalizedBurst.frames.length > 0) setBurstSelection({ group: "main", idx: 0 })
-			else if (normalizedBurst.closing.length > 0) setBurstSelection({ group: "closing", idx: 0 })
+			if (normalizedBurst.frames.length > 0) onSelectBurst({ group: "main", idx: 0 })
+			else if (normalizedBurst.closing.length > 0) onSelectBurst({ group: "closing", idx: 0 })
 			return
 		}
 		const list = burstSelection.group === "main" ? normalizedBurst.frames : normalizedBurst.closing
 		if (list.length === 0) {
 			const otherGroup = burstSelection.group === "main" ? "closing" : "main"
 			const otherList = otherGroup === "main" ? normalizedBurst.frames : normalizedBurst.closing
-			setBurstSelection(otherList.length > 0 ? { group: otherGroup, idx: 0 } : null)
+			onSelectBurst(otherList.length > 0 ? { group: otherGroup, idx: 0 } : null)
 		} else if (burstSelection.idx >= list.length) {
-			setBurstSelection({ group: burstSelection.group, idx: list.length - 1 })
+			onSelectBurst({ group: burstSelection.group, idx: list.length - 1 })
 		}
-	}, [isBurst, normalizedBurst.frames.length, normalizedBurst.closing.length, burstSelection])
+	}, [isBurst, normalizedBurst.frames.length, normalizedBurst.closing.length, burstSelection, onSelectBurst])
 
 	useEffect(() => {
 		songAudioRef.current?.pause()
@@ -469,7 +487,8 @@ export function FrameEditor({
 		setClipDropEnd(false)
 	}
 
-	const handleClipDragStart = (e: React.DragEvent, idx: number, id: string) => {
+	const handleClipDragStart = (e: React.DragEvent<HTMLElement>, idx: number, id: string) => {
+		clipsFlip.recordGrab(e)
 		setDragClipIdx(idx)
 		e.dataTransfer.setData("application/x-rewind-slot", String(idx))
 		e.dataTransfer.setData("text/plain", JSON.stringify([id]))
@@ -486,6 +505,7 @@ export function FrameEditor({
 				const rawInsert = insertIdx ?? sectionItems.length
 				const toIdx = fromIdx < rawInsert ? rawInsert - 1 : rawInsert
 				if (fromIdx !== toIdx && toIdx >= 0 && toIdx < sectionItems.length) {
+					clipsFlip.capture(sectionItems[fromIdx]?.id, e)
 					onReorderClip(frameKey, fromIdx, toIdx)
 					setSelectedSlot(toIdx)
 				}
@@ -557,7 +577,7 @@ export function FrameEditor({
 											variant="ghost"
 											size="icon-sm"
 											disabled={flatIdx <= 0}
-											onClick={() => flatIdx > 0 && setBurstSelection(flat[flatIdx - 1])}
+											onClick={() => flatIdx > 0 && onSelectBurst(flat[flatIdx - 1])}
 											aria-label="Previous burst card"
 										>
 											<ChevronLeft className="h-4 w-4" />
@@ -588,7 +608,7 @@ export function FrameEditor({
 														key={`m-${i}`}
 														type="button"
 														onClick={() => {
-															setBurstSelection({ group: "main", idx: i })
+															onSelectBurst({ group: "main", idx: i })
 															setBurstJumpOpen(false)
 														}}
 														className={cn(
@@ -612,7 +632,7 @@ export function FrameEditor({
 														key={`c-${i}`}
 														type="button"
 														onClick={() => {
-															setBurstSelection({ group: "closing", idx: i })
+															onSelectBurst({ group: "closing", idx: i })
 															setBurstJumpOpen(false)
 														}}
 														className={cn(
@@ -635,7 +655,7 @@ export function FrameEditor({
 											variant="ghost"
 											size="icon-sm"
 											disabled={flatIdx < 0 || flatIdx >= flat.length - 1}
-											onClick={() => flatIdx >= 0 && flatIdx < flat.length - 1 && setBurstSelection(flat[flatIdx + 1])}
+											onClick={() => flatIdx >= 0 && flatIdx < flat.length - 1 && onSelectBurst(flat[flatIdx + 1])}
 											aria-label="Next burst card"
 										>
 											<ChevronRight className="h-4 w-4" />
@@ -916,22 +936,106 @@ export function FrameEditor({
 									<span className="text-emerald-400">{plan.frames.filter(f => f.done).length}</span>/{plan.frames.length} done
 								</span>
 							</div>
-							<div className="flex-1 overflow-y-auto p-1.5 space-y-1">
+							<div
+								ref={railFlip.containerRef}
+								onDragOver={e => {
+									if (dragRailFrameIdx !== null) e.preventDefault()
+								}}
+								onDragLeave={e => {
+									if (!e.currentTarget.contains(e.relatedTarget as Node)) setRailDropTarget(null)
+								}}
+								onDrop={e => {
+									const railRaw = e.dataTransfer.getData("application/x-rewind-rail-frame")
+									if (railRaw === "") return
+									e.preventDefault()
+									const active = railDropTarget
+									setDragRailFrameIdx(null)
+									setRailDropTarget(null)
+									const fromIdx = Number(railRaw)
+									if (!Number.isNaN(fromIdx) && active) {
+										const insertIdx = active.side === "before" ? active.idx : active.idx + 1
+										const toIdx = fromIdx < insertIdx ? insertIdx - 1 : insertIdx
+										if (toIdx !== fromIdx && toIdx >= 0 && toIdx < plan.frames.length) {
+											railFlip.capture(railFlipId(fromIdx), e)
+											onReorderFrame(fromIdx, toIdx)
+										}
+									}
+								}}
+								className="flex-1 overflow-y-auto p-1.5 space-y-1"
+							>
 								{plan.frames.map((f, i) => {
 									const active = i === frameIdx
-									const conflict = analyzeFrameTiming(f, byId, i).hasJudder
+									const conflict = railJudder[i]
+									const showBefore = railDropTarget?.idx === i && railDropTarget.side === "before"
+									const showAfter = railDropTarget?.idx === i && railDropTarget.side === "after"
 									return (
 										<button
 											key={i}
 											ref={active ? activeRailItemRef : undefined}
+											data-flip-id={railFlipId(i)}
 											type="button"
+											draggable
 											title={f.title || `Frame ${pad(i + 1)}`}
 											onClick={() => onSelectFrame(i)}
+											onDragStart={e => {
+												railFlip.recordGrab(e)
+												setDragRailFrameIdx(i)
+												e.dataTransfer.setData("application/x-rewind-rail-frame", String(i))
+												e.dataTransfer.effectAllowed = "move"
+											}}
+											onDragEnd={() => {
+												setDragRailFrameIdx(null)
+												setRailDropTarget(null)
+											}}
+											onDragOver={e => {
+												e.preventDefault()
+												e.stopPropagation()
+												const rect = e.currentTarget.getBoundingClientRect()
+												const side = e.clientY < rect.top + rect.height / 2 ? "before" : "after"
+												const insertIdx = side === "before" ? i : i + 1
+												if (dragRailFrameIdx !== null && (insertIdx === dragRailFrameIdx || insertIdx === dragRailFrameIdx + 1)) {
+													setRailDropTarget(prev => (prev === null ? prev : null))
+													return
+												}
+												setRailDropTarget(prev => (prev?.idx === i && prev.side === side ? prev : { idx: i, side }))
+											}}
+											onDrop={e => {
+												e.preventDefault()
+												e.stopPropagation()
+												const rect = e.currentTarget.getBoundingClientRect()
+												const side = e.clientY < rect.top + rect.height / 2 ? "before" : "after"
+												const insertIdx = side === "before" ? i : i + 1
+												const railRaw = e.dataTransfer.getData("application/x-rewind-rail-frame")
+												setDragRailFrameIdx(null)
+												setRailDropTarget(null)
+												if (railRaw !== "") {
+													const fromIdx = Number(railRaw)
+													if (!Number.isNaN(fromIdx)) {
+														const toIdx = fromIdx < insertIdx ? insertIdx - 1 : insertIdx
+														if (toIdx !== fromIdx && toIdx >= 0 && toIdx < plan.frames.length) {
+															railFlip.capture(railFlipId(fromIdx), e)
+															onReorderFrame(fromIdx, toIdx)
+														}
+													}
+													return
+												}
+												try {
+													const ids: string[] = JSON.parse(e.dataTransfer.getData("text/plain") || "[]")
+													if (ids.length) onDropMediaIntoFrame(ids, i)
+												} catch {}
+											}}
 											className={cn(
-												"group flex w-full items-center gap-2 rounded-lg p-1.5 text-left transition-colors cursor-pointer",
-												active ? "bg-primary/15 ring-1 ring-primary/50" : "hover:bg-accent/70"
+												"group relative flex w-full items-center gap-2 rounded-lg p-1.5 text-left transition-colors cursor-pointer",
+												active ? "bg-primary/15 ring-1 ring-primary/50" : "hover:bg-accent/70",
+												dragRailFrameIdx === i && "opacity-35"
 											)}
 										>
+											{showBefore && (
+												<div className="pointer-events-none absolute -top-[3px] inset-x-1 z-20 h-0.5 rounded-full bg-primary shadow-[0_0_8px_rgba(255,159,10,0.85)]" />
+											)}
+											{showAfter && (
+												<div className="pointer-events-none absolute -bottom-[3px] inset-x-1 z-20 h-0.5 rounded-full bg-primary shadow-[0_0_8px_rgba(255,159,10,0.85)]" />
+											)}
 											<div className="h-12 w-[27px] shrink-0 overflow-hidden rounded-[3px] bg-black ring-1 ring-white/10">
 												<FrameCanvas frame={f} byId={byId} />
 											</div>
@@ -990,7 +1094,7 @@ export function FrameEditor({
 						byId={byId}
 						backdropFrame={plan.frames[MAIN_BEATS.length - 1] ?? plan.frames.at(-1)}
 						selection={burstSelection}
-						onSelect={setBurstSelection}
+						onSelect={onSelectBurst}
 						railOpen={railOpen}
 						railWidth={railWidth}
 						inspectorWidth={inspectorWidth}
@@ -1085,10 +1189,10 @@ export function FrameEditor({
 							<div className={cn("collapse-panel", !clipsCollapsed ? "mt-2" : "mt-0")} data-open={!clipsCollapsed} aria-hidden={clipsCollapsed}>
 								<div className="collapse-inner">
 								<div
+									ref={clipsFlip.containerRef}
 									onDragOver={e => {
 										e.preventDefault()
-										setClipDropTarget(null)
-										if (dragClipIdx === null || dragClipIdx !== sectionItems.length - 1) setClipDropEnd(true)
+										if (dragClipIdx === null) setClipDropEnd(prev => (prev ? prev : true))
 									}}
 									onDragLeave={e => {
 										if (!e.currentTarget.contains(e.relatedTarget as Node)) {
@@ -1096,7 +1200,14 @@ export function FrameEditor({
 											setClipDropEnd(false)
 										}
 									}}
-									onDrop={e => handleClipDrop(e)}
+									onDrop={e => {
+										const insertIdx = clipDropTarget
+											? clipDropTarget.side === "before"
+												? clipDropTarget.idx
+												: clipDropTarget.idx + 1
+											: undefined
+										handleClipDrop(e, insertIdx)
+									}}
 									className={cn(
 										"space-y-1.5 rounded-lg transition-colors",
 										shownItems.length === 0 && "border border-dashed border-border p-6 text-center",
@@ -1122,6 +1233,7 @@ export function FrameEditor({
 										return (
 											<div
 												key={x.id}
+												data-flip-id={x.id}
 												draggable
 												onDragStart={e => handleClipDragStart(e, idx, x.id)}
 												onDragEnd={clearClipDrag}
@@ -1131,12 +1243,12 @@ export function FrameEditor({
 													const rect = e.currentTarget.getBoundingClientRect()
 													const side = e.clientY < rect.top + rect.height / 2 ? "before" : "after"
 													const insertIdx = side === "before" ? idx : idx + 1
-													setClipDropEnd(false)
+													setClipDropEnd(prev => (prev ? false : prev))
 													if (dragClipIdx !== null && (insertIdx === dragClipIdx || insertIdx === dragClipIdx + 1)) {
-														setClipDropTarget(null)
+														setClipDropTarget(prev => (prev === null ? prev : null))
 														return
 													}
-													setClipDropTarget({ idx, side })
+													setClipDropTarget(prev => (prev?.idx === idx && prev.side === side ? prev : { idx, side }))
 												}}
 												onDrop={e => {
 													e.stopPropagation()
@@ -1146,16 +1258,20 @@ export function FrameEditor({
 												}}
 												onDoubleClick={() => onOpenViewer(x.id, frameKey)}
 												className={cn(
-													"group flex items-center gap-1.5 rounded-lg border p-1.5 transition-colors",
+													"group relative flex items-center gap-1.5 rounded-lg border p-1.5 transition-colors",
 													selected
 														? "border-primary/70 bg-primary/10"
 														: "border-border/70 bg-background/70 hover:border-zinc-600 hover:bg-accent/40",
 													isHidden && "opacity-60",
-													dragClipIdx === idx && "opacity-40",
-													clipDropTarget?.idx === idx && clipDropTarget.side === "before" && "border-t-2 border-t-primary",
-													clipDropTarget?.idx === idx && clipDropTarget.side === "after" && "border-b-2 border-b-primary"
+													dragClipIdx === idx && "opacity-40"
 												)}
 											>
+												{clipDropTarget?.idx === idx && clipDropTarget.side === "before" && (
+													<div className="pointer-events-none absolute -top-1 inset-x-1 z-20 h-0.5 rounded-full bg-primary shadow-[0_0_8px_rgba(255,159,10,0.85)]" />
+												)}
+												{clipDropTarget?.idx === idx && clipDropTarget.side === "after" && (
+													<div className="pointer-events-none absolute -bottom-1 inset-x-1 z-20 h-0.5 rounded-full bg-primary shadow-[0_0_8px_rgba(255,159,10,0.85)]" />
+												)}
 												<GripVertical className="h-3.5 w-3.5 shrink-0 text-muted-foreground/50 group-hover:text-muted-foreground cursor-grab" />
 
 												<button
@@ -1166,11 +1282,13 @@ export function FrameEditor({
 													onKeyDown={e => {
 														if (e.altKey && e.key === "ArrowUp" && idx > 0) {
 															e.preventDefault()
+															clipsFlip.capture(x.id)
 															onReorderClip(frameKey, idx, idx - 1)
 															setSelectedSlot(idx - 1)
 															setLiveAnnouncement(`Moved ${m.filename} to position ${idx}`)
 														} else if (e.altKey && e.key === "ArrowDown" && idx < shownItems.length - 1) {
 															e.preventDefault()
+															clipsFlip.capture(x.id)
 															onReorderClip(frameKey, idx, idx + 1)
 															setSelectedSlot(idx + 1)
 															setLiveAnnouncement(`Moved ${m.filename} to position ${idx + 2}`)
@@ -1242,6 +1360,7 @@ export function FrameEditor({
 																		disabled={idx === 0}
 																		onClick={e => {
 																			e.stopPropagation()
+																			clipsFlip.capture(x.id)
 																			onReorderClip(frameKey, idx, idx - 1)
 																			setSelectedSlot(idx - 1)
 																			setLiveAnnouncement(`Moved ${m.filename} to position ${idx}`)
@@ -1261,6 +1380,7 @@ export function FrameEditor({
 																		disabled={idx === shownItems.length - 1}
 																		onClick={e => {
 																			e.stopPropagation()
+																			clipsFlip.capture(x.id)
 																			onReorderClip(frameKey, idx, idx + 1)
 																			setSelectedSlot(idx + 1)
 																			setLiveAnnouncement(`Moved ${m.filename} to position ${idx + 2}`)

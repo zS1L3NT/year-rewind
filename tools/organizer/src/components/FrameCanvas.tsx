@@ -1,5 +1,5 @@
 import { ImageOff } from "lucide-react"
-import { useEffect, useRef, useState } from "react"
+import { memo, useEffect, useRef, useState } from "react"
 import { burstStillUrl } from "@/lib/burst"
 import { computePanOverflow, isBubbleLayout, layoutCapacity, resolveLayout } from "@/lib/layouts"
 import { analyzeFrameTiming } from "@/lib/rewindTiming"
@@ -121,7 +121,7 @@ const outerCornerClass = (kind: string, idx: number) => {
 	return ""
 }
 
-export function FrameCanvas({
+function FrameCanvasInner({
 	frame,
 	byId,
 	interactive = false,
@@ -648,3 +648,22 @@ export function FrameCanvas({
 		</div>
 	)
 }
+
+export const FrameCanvas = memo(
+	FrameCanvasInner,
+	(prev, next) =>
+		prev.frame.items === next.frame.items &&
+		prev.frame.layout === next.frame.layout &&
+		prev.byId === next.byId &&
+		prev.interactive === next.interactive &&
+		prev.stillOnly === next.stillOnly &&
+		prev.aspectRatio === next.aspectRatio &&
+		(!next.interactive ||
+			(prev.playing === next.playing &&
+				prev.beatControlled === next.beatControlled &&
+				prev.frameIdx === next.frameIdx &&
+				prev.bubblePanMode === next.bubblePanMode &&
+				prev.scrubbingSlot === next.scrubbingSlot &&
+				prev.scrubTime === next.scrubTime &&
+				prev.selectedSlot === next.selectedSlot))
+)

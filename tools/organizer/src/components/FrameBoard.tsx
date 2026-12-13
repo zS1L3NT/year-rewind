@@ -1,199 +1,521 @@
-import { AlertTriangle, CheckCircle2, Sparkles } from "lucide-react"
-import { useState } from "react"
-import { allBurstItems, burstStillUrl, normalizeBurst } from "@/lib/burst"
-import { analyzeFrameTiming, MAIN_BEATS } from "@/lib/rewindTiming"
-import { BURST, type FrameKey, type LibraryItem, type Plan } from "@/lib/types"
+import { AlertTriangle, CheckCircle2, Crown, Film, MapPin, Sparkles } from "lucide-react"
+import { useMemo, useState } from "react"
+import {
+	BURST_CARD_H,
+	BURST_CARD_W,
+	BURST_CLOSING_TARGET,
+	BURST_MAIN_TARGET,
+	burstCardAsFrame,
+	CLOSING_POSES,
+	normalizeBurst
+} from "@/lib/burst"
+import { analyzeFrameTiming, MAIN_BEATS, OUTRO_BEATS, RAPID_BEATS } from "@/lib/rewindTiming"
+import { BURST, type BurstCard, type FrameKey, type LibraryItem, type NormalizedBurst, type Plan } from "@/lib/types"
+import { useFlipSort } from "@/lib/useFlipSort"
 import { cn, pad } from "@/lib/utils"
+import type { BurstSelection } from "./BurstStagePreview"
 import { FrameCanvas } from "./FrameCanvas"
 
 interface FrameBoardProps {
 	plan: Plan
 	byId: Map<string, LibraryItem>
 	nextEmptyFrame: number
-	onOpenFrame: (key: FrameKey) => void
+	onOpenFrame: (key: FrameKey, burstSel?: BurstSelection) => void
 	onPlace: (ids: string[], dest: FrameKey) => void
 	onMoveFrame: (from: number, at: number, where: "over" | "gap-before" | "gap-after") => void
+	onMutateBurst: (fn: (burst: NormalizedBurst) => void) => void
+	onPlaceInBurst: (ids: string[], target: { group: "main" | "closing"; mode: "insert" | "pair"; idx?: number }) => void
 }
 
-export function FrameBoard({ plan, byId, nextEmptyFrame, onOpenFrame, onPlace, onMoveFrame }: FrameBoardProps) {
+type DragBurstPayload = { group: "main" | "closing"; idx: number }
+type BurstDropHint = { group: "main" | "closing"; idx: number; mode: "before" | "after" | "pair" }
+
+const CARD_ASPECT = BURST_CARD_W / BURST_CARD_H
+
+export function FrameBoard({
+	plan,
+	byId,
+	nextEmptyFrame,
+	onOpenFrame,
+	onPlace,
+	onMoveFrame,
+	onMutateBurst,
+	onPlaceInBurst
+}: FrameBoardProps) {
 	const [dragFrame, setDragFrame] = useState<number | null>(null)
-	const [dropTarget, setDropTarget] = useState<{ key: FrameKey; spot: "over" | "gap-before" | "gap-after" } | null>(null)
+	const [frameDropTarget, setFrameDropTarget] = useState<{ idx: number; spot: "over" | "gap-before" | "gap-after" } | null>(null)
+
+	const [dragBurst, setDragBurst] = useState<DragBurstPayload | null>(null)
+	const [burstDropHint, setBurstDropHint] = useState<BurstDropHint | null>(null)
+	const [burstDropGroup, setBurstDropGroup] = useState<"main" | "closing" | null>(null)
 
 	const target = plan.target ?? MAIN_BEATS.length
-	const burstNorm = normalizeBurst(plan.burst)
-	const burstItems = allBurstItems(plan.burst).filter(x => byId.has(x.id))
+	const burst = useMemo(() => normalizeBurst(plan.burst), [plan.burst])
+	const { containerRef: boardRef, recordGrab, capture: captureFlip } = useFlipSort(plan)
+	const judderByFrame = useMemo(
+		() => plan.frames.map((f, i) => analyzeFrameTiming(f, byId, i).hasJudder),
+		[plan.frames, byId]
+	)
+	const filledCount = plan.frames.filter(f => f.items.length > 0).length
+	const doneCount = plan.frames.filter(f => f.done).length
 
-	const spotFor = (e: React.DragEvent, el: HTMLElement): "over" | "gap-before" | "gap-after" => {
+	const frameFlipId = (idx: number) => {
+		const f = plan.frames[idx]
+		return f?.items.length ? `f:${f.items.map(x => x.id).join("+")}` : `f-empty:${idx}`
+	}
+	const burstFlipId = (card: BurstCard, group: "main" | "closing", idx: number) =>
+		card.items.length ? `b:${card.items.map(x => x.id).join("+")}` : `b-empty:${group}:${idx}`
+
+	const spotForFrame = (e: React.DragEvent, el: HTMLElement): "over" | "gap-before" | "gap-after" => {
 		if (dragFrame === null) return "over"
 		const r = el.getBoundingClientRect()
-		const x = (e.clientX - r.left) / r.width
+		const x = (e.clientX - r.left) / Math.max(1, r.width)
 		return x < 0.25 ? "gap-before" : x > 0.75 ? "gap-after" : "over"
 	}
 
-	return (
-		<div className="flex-1 overflow-y-auto bg-card/40 p-4">
-			<div className="grid grid-cols-[repeat(auto-fill,minmax(122px,1fr))] gap-3">
-				{/* Burst Strip across the top */}
-				<div
-					data-frame={BURST}
-					onClick={() => onOpenFrame(BURST)}
-					onDragOver={e => {
-						if (dragFrame !== null) return
+	const clearBurstDrag = () => {
+		setDragBurst(null)
+		setBurstDropHint(null)
+		setBurstDropGroup(null)
+	}
+
+	const burstDropMode = (e: React.DragEvent, el: HTMLElement, isCardReorder: boolean): "before" | "after" | "pair" => {
+		const r = el.getBoundingClientRect()
+		const frac = (e.clientX - r.left) / Math.max(1, r.width)
+		if (isCardReorder) return frac < 0.5 ? "before" : "after"
+		if (frac < 0.25) return "before"
+		if (frac > 0.75) return "after"
+		return "pair"
+	}
+
+	const moveBurstCard = (from: DragBurstPayload, toGroup: "main" | "closing", insertIdx: number, dropEvent?: React.DragEvent) => {
+		const srcList = from.group === "main" ? burst.frames : burst.closing
+		const movedCard = srcList[from.idx]
+		if (movedCard) captureFlip(burstFlipId(movedCard, from.group, from.idx), dropEvent)
+		onMutateBurst(draft => {
+			const src = from.group === "main" ? draft.frames : draft.closing
+			const dst = toGroup === "main" ? draft.frames : draft.closing
+			if (from.idx < 0 || from.idx >= src.length) return
+			if (from.group === toGroup) {
+				const targetIdx = from.idx < insertIdx ? insertIdx - 1 : insertIdx
+				if (targetIdx === from.idx || targetIdx < 0 || targetIdx >= src.length) return
+				const [moved] = src.splice(from.idx, 1)
+				src.splice(targetIdx, 0, moved)
+				return
+			}
+			const [moved] = src.splice(from.idx, 1)
+			if (toGroup === "closing") delete moved.placement
+			dst.splice(Math.max(0, Math.min(dst.length, insertIdx)), 0, moved)
+		})
+	}
+
+	const handleBurstSectionDrop = (e: React.DragEvent, group: "main" | "closing") => {
+		if (dragFrame !== null) return
+		e.preventDefault()
+		const rawCard = e.dataTransfer.getData("application/x-rewind-burst-card")
+		const activeHint = burstDropHint?.group === group ? burstDropHint : null
+		clearBurstDrag()
+		const dstLen = group === "main" ? burst.frames.length : burst.closing.length
+		const insertIdx = activeHint ? (activeHint.mode === "before" ? activeHint.idx : activeHint.idx + 1) : dstLen
+		if (rawCard !== "") {
+			try {
+				moveBurstCard(JSON.parse(rawCard) as DragBurstPayload, group, insertIdx, e)
+			} catch {}
+			return
+		}
+		try {
+			const ids: string[] = JSON.parse(e.dataTransfer.getData("text/plain") || "[]")
+			if (!ids.length) return
+			if (activeHint?.mode === "pair") onPlaceInBurst(ids, { group, mode: "pair", idx: activeHint.idx })
+			else onPlaceInBurst(ids, { group, mode: "insert", idx: insertIdx })
+		} catch {}
+	}
+
+	const renderBurstCard = (card: BurstCard, group: "main" | "closing", idx: number) => {
+		const validItems = card.items.filter(x => byId.has(x.id))
+		const primaryLib = validItems[0] ? byId.get(validItems[0].id) : undefined
+		const isDragging = dragBurst?.group === group && dragBurst.idx === idx
+		const isBefore = burstDropHint?.group === group && burstDropHint.idx === idx && burstDropHint.mode === "before"
+		const isAfter = burstDropHint?.group === group && burstDropHint.idx === idx && burstDropHint.mode === "after"
+		const isPair = burstDropHint?.group === group && burstDropHint.idx === idx && burstDropHint.mode === "pair"
+		const hasCustomStill = validItems.some(x => x.stillTime !== undefined)
+		const beatTime = group === "main" ? (RAPID_BEATS[idx] ?? null) : (OUTRO_BEATS[idx] ?? null)
+		const closingScale = group === "closing" ? CLOSING_POSES[idx]?.scale : undefined
+
+		return (
+			<div
+				key={`board-${group}-${idx}-${validItems[0]?.id ?? "empty"}`}
+				data-flip-id={burstFlipId(card, group, idx)}
+				role="button"
+				tabIndex={0}
+				aria-label={group === "closing" ? `Closing C${idx + 1}` : `Burst #${pad(idx + 1)}`}
+				draggable
+				onClick={() => onOpenFrame(BURST, { group, idx })}
+				onKeyDown={e => {
+					if (e.key === "Enter" || e.key === " ") {
 						e.preventDefault()
-						setDropTarget({ key: BURST, spot: "over" })
-					}}
-					onDragLeave={e => {
-						if (!e.currentTarget.contains(e.relatedTarget as Node)) setDropTarget(null)
-					}}
-					onDrop={e => {
-						e.preventDefault()
-						setDropTarget(null)
-						if (dragFrame !== null) return
+						onOpenFrame(BURST, { group, idx })
+					}
+				}}
+				onDragStart={e => {
+					recordGrab(e)
+					setDragBurst({ group, idx })
+					e.dataTransfer.setData("application/x-rewind-burst-card", JSON.stringify({ group, idx }))
+					e.dataTransfer.setData("application/x-rewind-slot", String(idx))
+					e.dataTransfer.setData("text/plain", JSON.stringify(card.items.map(x => x.id)))
+					e.dataTransfer.effectAllowed = "move"
+				}}
+				onDragEnd={clearBurstDrag}
+				onDragOver={e => {
+					if (dragFrame !== null) return
+					e.preventDefault()
+					e.stopPropagation()
+					const isCardReorder = dragBurst !== null || e.dataTransfer.types.includes("application/x-rewind-burst-card")
+					const mode = burstDropMode(e, e.currentTarget, isCardReorder)
+					setBurstDropGroup(prev => (prev === null ? prev : null))
+					if (dragBurst && dragBurst.group === group) {
+						const insertIdx = mode === "before" ? idx : idx + 1
+						if (insertIdx === dragBurst.idx || insertIdx === dragBurst.idx + 1) {
+							setBurstDropHint(prev => (prev === null ? prev : null))
+							return
+						}
+					}
+					setBurstDropHint(prev => (prev?.group === group && prev.idx === idx && prev.mode === mode ? prev : { group, idx, mode }))
+				}}
+				onDrop={e => {
+					if (dragFrame !== null) return
+					e.preventDefault()
+					e.stopPropagation()
+					const rawCard = e.dataTransfer.getData("application/x-rewind-burst-card")
+					const isCardReorder = rawCard !== ""
+					const mode = burstDropMode(e, e.currentTarget, isCardReorder)
+					clearBurstDrag()
+					if (isCardReorder) {
 						try {
-							const ids: string[] = JSON.parse(e.dataTransfer.getData("text/plain") || "[]")
-							if (ids.length) onPlace(ids, BURST)
+							moveBurstCard(JSON.parse(rawCard) as DragBurstPayload, group, mode === "before" ? idx : idx + 1, e)
 						} catch {}
-					}}
-					className={cn(
-						"col-span-full cursor-pointer rounded-xl border p-2 transition-colors hover:bg-accent/50",
-						dropTarget?.key === BURST ? "border-primary bg-primary/10" : "border-border/80 bg-card/70"
+						return
+					}
+					try {
+						const ids: string[] = JSON.parse(e.dataTransfer.getData("text/plain") || "[]")
+						if (!ids.length) return
+						if (mode === "pair") onPlaceInBurst(ids, { group, mode: "pair", idx })
+						else onPlaceInBurst(ids, { group, mode: "insert", idx: mode === "before" ? idx : idx + 1 })
+					} catch {}
+				}}
+				className={cn(
+					"group relative flex cursor-pointer flex-col rounded-xl border p-1.5 transition-colors hover:bg-accent/50",
+					isPair ? "border-primary bg-primary/12" : "border-transparent hover:border-border/80",
+					isDragging && "opacity-35"
+				)}
+			>
+				{isBefore && <div className="pointer-events-none absolute -left-2 inset-y-1 z-20 w-1 rounded-full bg-primary" />}
+				{isAfter && <div className="pointer-events-none absolute -right-2 inset-y-1 z-20 w-1 rounded-full bg-primary" />}
+
+				<div className="relative aspect-[580/760] w-full overflow-hidden rounded-lg bg-black ring-1 ring-white/10 transition-transform duration-150 group-hover:ring-white/25">
+					<FrameCanvas frame={burstCardAsFrame(card)} byId={byId} stillOnly aspectRatio={CARD_ASPECT} />
+
+					{isPair && (
+						<div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center bg-black/55 backdrop-blur-[2px]">
+							<span className="rounded-md bg-primary px-2 py-0.5 text-[10px] font-bold text-primary-foreground shadow">
+								+ Pair
+							</span>
+						</div>
 					)}
-				>
-					<div
-						className={cn(
-							"flex h-16 items-center gap-0.5 overflow-hidden rounded-lg bg-background",
-							burstItems.length === 0 && "justify-center border border-dashed border-border"
+
+					<div className="pointer-events-none absolute right-1.5 top-1.5 z-[6] flex items-center gap-1">
+						{hasCustomStill && (
+							<span className="flex h-4 w-4 items-center justify-center rounded bg-black/80 text-sky-300 shadow">
+								<Film className="h-2.5 w-2.5" />
+							</span>
 						)}
-					>
-						{burstItems.length > 0 ? (
-							burstItems.map(x => {
-								const m = byId.get(x.id)
-								return m ? <img key={x.id} src={burstStillUrl(m, x, false)} alt="" className="h-full shrink-0 object-cover" draggable={false} /> : null
-							})
-						) : (
-							<span className="text-xs text-muted-foreground">Drop burst shots here, or select and press B</span>
+						{group === "main" && card.placement && (
+							<span className="flex h-4 w-4 items-center justify-center rounded bg-black/80 text-primary shadow">
+								<MapPin className="h-2.5 w-2.5" />
+							</span>
 						)}
-					</div>
-					<div className="mt-1.5 flex items-center gap-2 px-0.5 text-xs">
-						<Sparkles className="h-3.5 w-3.5 text-sky-400" />
-						<span className="font-semibold text-foreground">Burst Studio</span>
-						<span className="text-muted-foreground">
-							{burstNorm.frames.length} burst · {burstNorm.closing.length} closing
-						</span>
-						<span className="ml-auto font-mono text-[11px] font-semibold text-sky-400 tabular-nums">{burstItems.length}</span>
 					</div>
 				</div>
 
-				{/* Frame Cards */}
-				{plan.frames.map((frame, i) => {
-					const isNext = i === nextEmptyFrame && frame.items.length === 0
-					const isTarget = dropTarget?.key === i
-					const hasJudder = analyzeFrameTiming(frame, byId, i).hasJudder
-					return (
-						<div key={i} className="contents">
-							{i === target && (
-								<div className="col-span-full mt-2 flex items-center gap-2 border-t border-dashed border-primary/80 pt-2 text-xs font-medium text-primary">
-									<span>Past target of {target} frames — cut, merge, or move frames above this line</span>
-								</div>
-							)}
-							<div
-								data-frame={i}
-								role="button"
-								tabIndex={0}
-								aria-label={`Frame ${pad(i + 1)}${frame.title ? `: ${frame.title}` : ""}, ${frame.items.length} clips`}
-								draggable
-								onClick={() => onOpenFrame(i)}
-								onKeyDown={e => {
-									if (e.key === "Enter" || e.key === " ") {
-										e.preventDefault()
-										onOpenFrame(i)
-									}
-								}}
-								onDragStart={e => {
-									setDragFrame(i)
-									e.dataTransfer.setData("application/x-rewind-frame", String(i))
-									e.dataTransfer.effectAllowed = "move"
-								}}
-								onDragEnd={() => {
-									setDragFrame(null)
-									setDropTarget(null)
-								}}
-								onDragOver={e => {
-									e.preventDefault()
-									const spot = spotFor(e, e.currentTarget)
-									setDropTarget({ key: i, spot })
-								}}
-								onDragLeave={e => {
-									if (!e.currentTarget.contains(e.relatedTarget as Node)) setDropTarget(null)
-								}}
-								onDrop={e => {
-									e.preventDefault()
-									const spot = spotFor(e, e.currentTarget)
-									setDropTarget(null)
-									if (dragFrame !== null) {
-										onMoveFrame(dragFrame, i, spot)
-										setDragFrame(null)
-										return
-									}
-									try {
-										const ids: string[] = JSON.parse(e.dataTransfer.getData("text/plain") || "[]")
-										if (ids.length) onPlace(ids, i)
-									} catch {}
-								}}
-								className={cn(
-									"group relative flex cursor-pointer flex-col rounded-xl border p-1.5 transition-colors hover:bg-accent/50",
-									isTarget && dropTarget?.spot === "over"
-										? "border-primary bg-primary/12"
-										: "border-transparent hover:border-border/80"
-								)}
-							>
-								{/* Gap insertion indicators */}
-								{isTarget && dropTarget?.spot === "gap-before" && (
-									<div className="pointer-events-none absolute -left-2 inset-y-1 w-1 rounded-full bg-primary" />
-								)}
-								{isTarget && dropTarget?.spot === "gap-after" && (
-									<div className="pointer-events-none absolute -right-2 inset-y-1 w-1 rounded-full bg-primary" />
-								)}
+				<div className="mt-1.5 flex items-baseline gap-1.5 px-0.5 text-xs">
+					<span className={cn("font-mono font-semibold tabular-nums", group === "closing" ? "text-primary" : "text-foreground")}>
+						{group === "closing" ? `C${idx + 1}` : pad(idx + 1)}
+					</span>
+					<span className="min-w-0 flex-1 truncate text-muted-foreground">
+						{validItems.length > 1 ? `${validItems.length} images` : primaryLib?.filename ?? ""}
+					</span>
+					{validItems.length > 1 ? (
+						<span className="font-mono text-[11px] font-semibold text-primary tabular-nums">{validItems.length}</span>
+					) : closingScale ? (
+						<span className="font-mono text-[10px] font-semibold text-primary/90 tabular-nums">{Math.round(closingScale * 100)}%</span>
+					) : beatTime !== null ? (
+						<span className="font-mono text-[10px] text-muted-foreground tabular-nums">{beatTime.toFixed(1)}s</span>
+					) : null}
+				</div>
+			</div>
+		)
+	}
 
+	return (
+		<div ref={boardRef} className="flex-1 overflow-y-auto bg-card/40 p-4 space-y-5">
+			{/* SECTION 1: Main Timeline (Act 2) */}
+			<section
+				onDragOver={e => {
+					if (dragFrame !== null) e.preventDefault()
+				}}
+				onDragLeave={e => {
+					if (!e.currentTarget.contains(e.relatedTarget as Node)) setFrameDropTarget(null)
+				}}
+				onDrop={e => {
+					if (dragFrame === null || !frameDropTarget) return
+					e.preventDefault()
+					const targetSpot = frameDropTarget
+					const from = dragFrame
+					setDragFrame(null)
+					setFrameDropTarget(null)
+					captureFlip(frameFlipId(from), e)
+					onMoveFrame(from, targetSpot.idx, targetSpot.spot)
+				}}
+				className="rounded-2xl border border-border/80 bg-card/70 p-3.5"
+			>
+				<div className="mb-3 flex flex-wrap items-center gap-2 px-1">
+					<Film className="h-3.5 w-3.5 text-primary" />
+					<h2 className="text-xs font-semibold text-foreground">Main Timeline</h2>
+					<span className="text-xs text-muted-foreground tabular-nums">
+						{filledCount}/{plan.frames.length} frames
+						{doneCount > 0 ? ` · ${doneCount} done` : ""}
+					</span>
+					<span className="ml-auto font-mono text-[11px] text-muted-foreground tabular-nums">2.6s – 33.8s</span>
+				</div>
+
+				<div className="grid grid-cols-[repeat(auto-fill,minmax(122px,1fr))] gap-3">
+					{plan.frames.map((frame, i) => {
+						const isNext = i === nextEmptyFrame && frame.items.length === 0
+						const isTarget = frameDropTarget?.idx === i
+						const hasJudder = judderByFrame[i]
+						return (
+							<div key={i} className="contents">
+								{i === target && (
+									<div className="col-span-full mt-2 flex items-center gap-2 border-t border-dashed border-primary/80 pt-2 text-xs font-medium text-primary">
+										<span>Past target of {target} frames — cut, merge, or move frames above this line</span>
+									</div>
+								)}
 								<div
+									data-frame={i}
+									data-flip-id={frameFlipId(i)}
+									role="button"
+									tabIndex={0}
+									aria-label={`Frame ${pad(i + 1)}${frame.title ? `: ${frame.title}` : ""}, ${frame.items.length} clips`}
+									draggable
+									onClick={() => onOpenFrame(i)}
+									onKeyDown={e => {
+										if (e.key === "Enter" || e.key === " ") {
+											e.preventDefault()
+											onOpenFrame(i)
+										}
+									}}
+									onDragStart={e => {
+										recordGrab(e)
+										setDragFrame(i)
+										e.dataTransfer.setData("application/x-rewind-frame", String(i))
+										e.dataTransfer.effectAllowed = "move"
+									}}
+									onDragEnd={() => {
+										setDragFrame(null)
+										setFrameDropTarget(null)
+									}}
+									onDragOver={e => {
+										if (dragBurst !== null) return
+										e.preventDefault()
+										e.stopPropagation()
+										const spot = spotForFrame(e, e.currentTarget)
+										if (dragFrame !== null) {
+											const to = i + (spot === "gap-after" ? 1 : 0)
+											const isNoop = spot === "over" ? dragFrame === i : to === dragFrame || to === dragFrame + 1
+											if (isNoop) {
+												setFrameDropTarget(prev => (prev === null ? prev : null))
+												return
+											}
+										}
+										setFrameDropTarget(prev => (prev?.idx === i && prev.spot === spot ? prev : { idx: i, spot }))
+									}}
+									onDrop={e => {
+										if (dragBurst !== null) return
+										e.preventDefault()
+										e.stopPropagation()
+										const spot = spotForFrame(e, e.currentTarget)
+										setFrameDropTarget(null)
+										if (dragFrame !== null) {
+											const to = i + (spot === "gap-after" ? 1 : 0)
+											const isNoop = spot === "over" ? dragFrame === i : to === dragFrame || to === dragFrame + 1
+											if (!isNoop) {
+												captureFlip(frameFlipId(dragFrame), e)
+												onMoveFrame(dragFrame, i, spot)
+											}
+											setDragFrame(null)
+											return
+										}
+										try {
+											const ids: string[] = JSON.parse(e.dataTransfer.getData("text/plain") || "[]")
+											if (ids.length) onPlace(ids, i)
+										} catch {}
+									}}
 									className={cn(
-										"relative aspect-[9/16] w-full overflow-hidden rounded-lg bg-black ring-1 ring-white/10 transition-transform duration-150 group-hover:ring-white/25",
-										frame.items.length === 0 && "bg-background ring-0 border border-dashed border-border",
-										isNext && "border-primary bg-primary/10",
-										frame.done && "ring-emerald-400/50"
+										"group relative flex cursor-pointer flex-col rounded-xl border p-1.5 transition-colors hover:bg-accent/50",
+										isTarget && frameDropTarget?.spot === "over"
+											? "border-primary bg-primary/12"
+											: "border-transparent hover:border-border/80"
 									)}
 								>
-									<FrameCanvas frame={frame} byId={byId} />
-									{frame.done && (
-										<span
-											title="Marked done"
-											className="pointer-events-none absolute right-1.5 top-1.5 z-[6] flex h-5 w-5 items-center justify-center rounded-full bg-emerald-500 text-black shadow-md"
-										>
-											<CheckCircle2 className="h-3.5 w-3.5" />
-										</span>
+									{isTarget && frameDropTarget?.spot === "gap-before" && (
+										<div className="pointer-events-none absolute -left-2 inset-y-1 z-20 w-1 rounded-full bg-primary" />
 									)}
-									{hasJudder && (
-										<span
-											title="A clip in this frame stutters at its trim length"
-											className="pointer-events-none absolute left-1.5 top-1.5 z-[6] flex h-5 w-5 items-center justify-center rounded-full bg-warning text-white shadow-md"
-										>
-											<AlertTriangle className="h-3 w-3" />
-										</span>
+									{isTarget && frameDropTarget?.spot === "gap-after" && (
+										<div className="pointer-events-none absolute -right-2 inset-y-1 z-20 w-1 rounded-full bg-primary" />
 									)}
-								</div>
 
-								<div className="mt-1.5 flex items-baseline gap-1.5 px-0.5 text-xs">
-									<span className="font-mono font-semibold text-foreground tabular-nums">{pad(i + 1)}</span>
-									<span className="min-w-0 flex-1 truncate text-muted-foreground">{frame.title || ""}</span>
-									{frame.items.length > 0 && (
-										<span className="font-mono text-[11px] font-semibold text-primary tabular-nums">{frame.items.length}</span>
-									)}
+									<div
+										className={cn(
+											"relative aspect-[9/16] w-full overflow-hidden rounded-lg bg-black ring-1 ring-white/10 transition-transform duration-150 group-hover:ring-white/25",
+											frame.items.length === 0 && "bg-background ring-0 border border-dashed border-border",
+											isNext && "border-primary bg-primary/10",
+											frame.done && "ring-emerald-400/50"
+										)}
+									>
+										<FrameCanvas frame={frame} byId={byId} />
+										{frame.done && (
+											<span
+												title="Marked done"
+												className="pointer-events-none absolute right-1.5 top-1.5 z-[6] flex h-5 w-5 items-center justify-center rounded-full bg-emerald-500 text-black shadow-md"
+											>
+												<CheckCircle2 className="h-3.5 w-3.5" />
+											</span>
+										)}
+										{hasJudder && (
+											<span
+												title="A clip in this frame stutters at its trim length"
+												className="pointer-events-none absolute left-1.5 top-1.5 z-[6] flex h-5 w-5 items-center justify-center rounded-full bg-warning text-white shadow-md"
+											>
+												<AlertTriangle className="h-3 w-3" />
+											</span>
+										)}
+									</div>
+
+									<div className="mt-1.5 flex items-baseline gap-1.5 px-0.5 text-xs">
+										<span className="font-mono font-semibold text-foreground tabular-nums">{pad(i + 1)}</span>
+										<span className="min-w-0 flex-1 truncate text-muted-foreground">{frame.title || ""}</span>
+										{frame.items.length > 0 && (
+											<span className="font-mono text-[11px] font-semibold text-primary tabular-nums">{frame.items.length}</span>
+										)}
+									</div>
 								</div>
 							</div>
-						</div>
-					)
-				})}
-			</div>
+						)
+					})}
+				</div>
+			</section>
+
+			{/* SECTION 2: Burst Sequence (Act 3 — comes after Main Timeline) */}
+			<section
+				data-frame={BURST}
+				onDragOver={e => {
+					if (dragFrame !== null) return
+					e.preventDefault()
+					if (burst.frames.length === 0 || (dragBurst && dragBurst.group !== "main")) {
+						setBurstDropGroup(prev => (prev === "main" ? prev : "main"))
+					}
+				}}
+				onDragLeave={e => {
+					if (!e.currentTarget.contains(e.relatedTarget as Node)) {
+						setBurstDropHint(prev => (prev?.group === "main" ? null : prev))
+						setBurstDropGroup(prev => (prev === "main" ? null : prev))
+					}
+				}}
+				onDrop={e => handleBurstSectionDrop(e, "main")}
+				className={cn(
+					"rounded-2xl border bg-card/70 p-3.5 transition-colors",
+					burstDropGroup === "main" ? "border-primary/70 bg-primary/[0.05]" : "border-border/80"
+				)}
+			>
+				<div className="mb-3 flex flex-wrap items-center gap-2 px-1">
+					<Sparkles className="h-3.5 w-3.5 text-sky-400" />
+					<h2 className="text-xs font-semibold text-foreground">Burst Sequence</h2>
+					<span className="rounded bg-sky-500/15 px-1.5 py-0.5 font-mono text-[11px] font-semibold text-sky-300 tabular-nums">
+						{burst.frames.length} / {BURST_MAIN_TARGET}
+					</span>
+					<span className="text-xs text-muted-foreground tabular-nums">33.8s – 38.4s</span>
+					<button
+						type="button"
+						onClick={() => onOpenFrame(BURST)}
+						className="ml-auto rounded-md px-2 py-0.5 text-[11px] font-medium text-sky-300 transition-colors hover:bg-sky-500/15 cursor-pointer"
+					>
+						Open Burst Studio →
+					</button>
+				</div>
+
+				{burst.frames.length > 0 ? (
+					<div className="grid grid-cols-[repeat(auto-fill,minmax(122px,1fr))] gap-3">
+						{burst.frames.map((card, idx) => renderBurstCard(card, "main", idx))}
+					</div>
+				) : (
+					<div
+						onClick={() => onOpenFrame(BURST)}
+						className="flex h-28 cursor-pointer items-center justify-center rounded-xl border border-dashed border-border bg-background/50 text-xs text-muted-foreground hover:border-sky-400/50 hover:text-foreground"
+					>
+						Drop burst shots here, or select items and press B
+					</div>
+				)}
+			</section>
+
+			{/* SECTION 3: Closing Stack · Last 4 Hero Frames (Act 4 — finale) */}
+			<section
+				onDragOver={e => {
+					if (dragFrame !== null) return
+					e.preventDefault()
+					if (burst.closing.length === 0 || (dragBurst && dragBurst.group !== "closing")) {
+						setBurstDropGroup(prev => (prev === "closing" ? prev : "closing"))
+					}
+				}}
+				onDragLeave={e => {
+					if (!e.currentTarget.contains(e.relatedTarget as Node)) {
+						setBurstDropHint(prev => (prev?.group === "closing" ? null : prev))
+						setBurstDropGroup(prev => (prev === "closing" ? null : prev))
+					}
+				}}
+				onDrop={e => handleBurstSectionDrop(e, "closing")}
+				className={cn(
+					"rounded-2xl border bg-primary/[0.04] p-3.5 transition-colors",
+					burstDropGroup === "closing" ? "border-primary bg-primary/10" : "border-primary/35"
+				)}
+			>
+				<div className="mb-3 flex flex-wrap items-center gap-2 px-1">
+					<Crown className="h-3.5 w-3.5 text-primary" />
+					<h2 className="text-xs font-semibold text-foreground">Closing Stack · Last 4</h2>
+					<span className="rounded bg-primary/20 px-1.5 py-0.5 font-mono text-[11px] font-semibold text-primary tabular-nums">
+						{burst.closing.length} / {BURST_CLOSING_TARGET}
+					</span>
+					<span className="text-xs text-muted-foreground">38.4s – 40.2s · Overlays on top of 2026 &amp; burst</span>
+				</div>
+
+				<div className="grid grid-cols-[repeat(auto-fill,minmax(122px,1fr))] gap-3">
+					{burst.closing.map((card, idx) => renderBurstCard(card, "closing", idx))}
+					{Array.from({ length: Math.max(0, BURST_CLOSING_TARGET - burst.closing.length) }, (_, ei) => {
+						const slotNum = burst.closing.length + ei + 1
+						return (
+							<div
+								key={`board-closing-empty-${slotNum}`}
+								onClick={() => onOpenFrame(BURST)}
+								className="flex flex-col p-1.5 cursor-pointer"
+							>
+								<div className="flex aspect-[580/760] flex-col items-center justify-center gap-1 rounded-lg border border-dashed border-primary/35 bg-background/50 p-2 text-center text-muted-foreground">
+									<span className="font-mono text-xs font-bold text-primary/80">C{slotNum}</span>
+									<span className="text-[10px]">Drop here</span>
+								</div>
+							</div>
+						)
+					})}
+				</div>
+			</section>
 		</div>
 	)
 }
