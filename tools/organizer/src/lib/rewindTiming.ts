@@ -122,6 +122,30 @@ export const trimToDuration = (start: number, fullDur: number, dur: number) => {
 	return { start: round2(s), end: round2(Math.min(fullDur, s + dur)) }
 }
 
+/**
+ * How a clip with this trim length plays in its beat: a trim longer than the beat speeds up to fill it, a shorter one
+ * plays in real time and holds its last frame. `cadence` says whether that speed plays evenly at 60fps.
+ */
+export const clipBeatTiming = (rawDur: number, fps: number | undefined, beat: BeatWindow) => {
+	const finalBeatSpeed = beat.inTarget ? Math.min(16, Math.max(1, rawDur / beat.duration)) : 1
+	return { finalBeatSpeed, cadence: fps && beat.inTarget ? cadenceOf(finalBeatSpeed, fps, beat.duration) : undefined }
+}
+
+/** The cadence in plain words, e.g. "smooth, every 2nd frame shown" */
+export const describeCadence = (speed: number, cadence?: Cadence) => {
+	if (speed <= 1.01) return "real time"
+	if (!cadence) return "frame rate unknown"
+	if (!cadence.clean) return "stutters"
+	const n = cadence.nearest
+	if (n === 1) return "smooth, every frame shown"
+	if (n > 1) {
+		const suffix = n % 10 === 2 && n % 100 !== 12 ? "nd" : n % 10 === 3 && n % 100 !== 13 ? "rd" : n % 10 === 1 && n % 100 !== 11 ? "st" : "th"
+		return `smooth, every ${n}${suffix} frame shown`
+	}
+	const held = Math.round(1 / n)
+	return `smooth, each frame shown ${held === 2 ? "twice" : `${held} times`}`
+}
+
 export interface ClipTimingInfo {
 	slotIdx: number
 	id: string
@@ -151,9 +175,7 @@ export const analyzeFrameTiming = (frame: Frame, byId: Map<string, LibraryItem>,
 			const m = byId.get(x.id)
 			if (!m?.proxy || x.still) return null
 			const rawDur = Math.max(0.1, (x.trim?.end ?? m.duration ?? 0) - (x.trim?.start ?? 0))
-			const finalBeatSpeed = beat.inTarget ? Math.min(16, Math.max(1, rawDur / beat.duration)) : 1
-			const cadence = m.fps && beat.inTarget ? cadenceOf(finalBeatSpeed, m.fps, beat.duration) : undefined
-			return { slotIdx, id: x.id, rawDur, finalBeatSpeed, cadence }
+			return { slotIdx, id: x.id, rawDur, ...clipBeatTiming(rawDur, m.fps, beat) }
 		})
 		.filter((c): c is ClipTimingInfo => Boolean(c))
 	return { beat, clips, hasJudder: clips.some(c => c.cadence && !c.cadence.clean) }

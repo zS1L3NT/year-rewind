@@ -579,7 +579,7 @@ export function App() {
 				.sort((a, b) => Math.abs(a - clip.rawDur) - Math.abs(b - clip.rawDur))
 				.slice(0, 4)
 				.sort((a, b) => a - b)
-			toast.warning(`Frame ${pad(idx + 1)}: ${clip.rawDur.toFixed(2)}s plays at ${clip.finalBeatSpeed.toFixed(2)}× and judders`, {
+			toast.warning(`Frame ${pad(idx + 1)}: ${clip.rawDur.toFixed(2)}s plays at ${clip.finalBeatSpeed.toFixed(2)}× and stutters`, {
 				id: "trim-cadence",
 				description: `Even lengths for this ${m.fps} fps clip on beat ${pad(timing.beat.beatNumber)}: ${near
 					.map(d => `${d.toFixed(2)}s (${Number((d / timing.beat.duration).toFixed(1))}×)`)

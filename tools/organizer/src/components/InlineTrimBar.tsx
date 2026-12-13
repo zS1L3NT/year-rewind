@@ -53,6 +53,8 @@ interface InlineTrimBarProps {
 	disableAutoLoop?: boolean
 	/** Trim lengths that play evenly at 60fps, marked on the strip from the in-point */
 	evenLengths?: number[]
+	/** The handles' range while they are dragged, then null */
+	onDragRange?: (range: { start: number; end: number } | null) => void
 	onTogglePlay?: () => void
 	onPause?: () => void
 	onSetTrim: (trim: { start: number; end: number } | undefined) => void
@@ -69,6 +71,7 @@ export function InlineTrimBar({
 	playing,
 	disableAutoLoop = false,
 	evenLengths,
+	onDragRange,
 	onTogglePlay,
 	onPause,
 	onSetTrim,
@@ -87,6 +90,10 @@ export function InlineTrimBar({
 	const savedEnd = entry?.trim?.end ?? duration
 
 	const [dragRange, setDragRange] = useState<{ start: number; end: number } | null>(null)
+	useEffect(() => {
+		onDragRange?.(dragRange)
+	}, [dragRange, onDragRange])
+	useEffect(() => () => onDragRange?.(null), [onDragRange])
 	const [playhead, setPlayhead] = useState(savedStart)
 	const [paused, setPaused] = useState(true)
 

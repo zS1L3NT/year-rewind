@@ -175,7 +175,7 @@ The even trim lengths for a clip are `k × beat × 60 / fps`, plus real time (on
 Trimming stays manual. The organizer helps in three places:
 
 - The trim strip marks each even length from the in-point with a green tick, so you can drag the out-handle onto one.
-- The **Speed** row under the trim strip shows the clip's speed and offers only even speeds. Picking one moves the end handle to that length.
+- The **Speed** row under the trim strip shows the clip's speed and whether it plays smoothly, live while you drag a handle, and offers only even speeds. Picking one moves the end handle to that length. When the trim stutters, a red chip shows where it sits between the even speeds.
 - After every trim that judders, a warning lists the nearest even lengths. Judder frames carry the amber warning on the board and in the frame list.
 
 Live Photos have a variable frame rate, so for them an even length is the best you can get, not an exact fit.

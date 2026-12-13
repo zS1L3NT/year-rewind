@@ -170,7 +170,7 @@ export function FrameBoard({ plan, byId, nextEmptyFrame, onOpenFrame, onPlace, o
 									)}
 									{hasJudder && (
 										<span
-											title="Judder: a clip's trim length makes it skip or repeat frames unevenly at 60fps"
+											title="A clip in this frame stutters at its trim length"
 											className="pointer-events-none absolute left-1.5 top-1.5 z-[6] flex h-5 w-5 items-center justify-center rounded-full bg-warning text-white shadow-md"
 										>
 											<AlertTriangle className="h-3 w-3" />

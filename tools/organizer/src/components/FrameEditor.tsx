@@ -57,7 +57,14 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { Slider } from "@/components/ui/slider"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { isBubbleLayout, layoutCapacity, resolveLayout } from "@/lib/layouts"
-import { analyzeFrameTiming, MAIN_BEATS, optimalClipDurations, trimToDuration } from "@/lib/rewindTiming"
+import {
+	analyzeFrameTiming,
+	clipBeatTiming,
+	describeCadence,
+	MAIN_BEATS,
+	optimalClipDurations,
+	trimToDuration
+} from "@/lib/rewindTiming"
 import { smoothSeek } from "@/lib/seek"
 import { BURST, type BubbleConfig, type Frame, type FrameKey, type LibraryItem, type Plan } from "@/lib/types"
 import { clamp, cn, mediaSrc, pad, round2 } from "@/lib/utils"
@@ -166,6 +173,8 @@ export function FrameEditor({
 	const stageWrapRef = useRef<HTMLDivElement>(null)
 	const masterTrackRef = useRef<HTMLDivElement>(null)
 	const sliderDraggingRef = useRef(false)
+	// Trim handles while they are dragged, so the speed row follows them live
+	const [liveTrim, setLiveTrim] = useState<{ start: number; end: number } | null>(null)
 	const songAudioRef = useRef<HTMLAudioElement | null>(null)
 	const songRafRef = useRef<number>(0)
 	const lastBubbleRef = useRef<{ idx: number; bubble: BubbleConfig; kind: string; all: BubbleConfig[] } | null>(null)
@@ -978,7 +987,7 @@ export function FrameEditor({
 															)}
 															{clip && clip.finalBeatSpeed > 1.01 && (
 																<span
-																	title={clip.cadence && !clip.cadence.clean ? "Judders at 60fps" : undefined}
+																	title={clip.cadence && !clip.cadence.clean ? "Stutters at this trim length" : undefined}
 																	className={cn(
 																		"inline-flex items-center gap-0.5 rounded border px-1 py-0.5 font-mono text-[9px] leading-none",
 																		clip.cadence && !clip.cadence.clean ? "border-warning/40 bg-warning/15 text-warning" : "border-zinc-700 bg-zinc-800/80 text-zinc-200"
@@ -1280,21 +1289,12 @@ export function FrameEditor({
 								{selectedLib.proxy && (() => {
 									const isMoving = !(selectedLib.kind === "live" && selectedEntry.still)
 									const fullDur = selectedLib.duration ?? 1
-									const clipLen = Math.max(0.1, (selectedEntry.trim?.end ?? fullDur) - (selectedEntry.trim?.start ?? 0))
+									const trim = liveTrim ?? selectedEntry.trim
+									const clipLen = Math.max(0.1, (trim?.end ?? fullDur) - (trim?.start ?? 0))
 									const bw = currentBeatWindow
 									const showSpeed = isMoving && bw.inTarget
-									const clip = timing.clips.find(c => c.slotIdx === selectedSlot)
-									const speed = clip?.finalBeatSpeed ?? 1
-									const judders = Boolean(clip?.cadence && !clip.cadence.clean)
-									const nearest = clip?.cadence?.nearest ?? 1
-									const pattern =
-										speed <= 1.01
-											? "real time"
-											: nearest === 1
-												? "every frame"
-												: nearest > 1
-													? `1 in ${nearest} frames`
-													: `frames held ${Math.round(1 / nearest)}×`
+									const { finalBeatSpeed: speed, cadence } = clipBeatTiming(clipLen, selectedLib.fps, bw)
+									const judders = Boolean(cadence && !cadence.clean)
 									// A clip always fills its beat, so an even speed is an even trim length (speed = length / beat).
 									const evenLengths =
 										showSpeed && selectedLib.fps
@@ -1313,6 +1313,7 @@ export function FrameEditor({
 												playing={playing}
 												disableAutoLoop={activeBeatMode}
 												evenLengths={evenLengths}
+												onDragRange={setLiveTrim}
 												onTogglePlay={() => setPlaying(p => !p)}
 												onPause={() => setPlaying(false)}
 												onSetTrim={trim => onSetTrim(selectedLib.id, trim)}
@@ -1335,7 +1336,7 @@ export function FrameEditor({
 																)}
 															>
 																{judders ? <AlertTriangle className="h-3 w-3" /> : <Check className="h-3 w-3 text-emerald-400" />}
-																{Number(speed.toFixed(judders ? 2 : 1))}× · {judders ? "judders" : pattern}
+																{Number(speed.toFixed(judders ? 2 : 1))}× · {describeCadence(speed, cadence)}
 															</span>
 														</div>
 
@@ -1350,7 +1351,7 @@ export function FrameEditor({
 																				<span
 																					key="current"
 																					aria-current="true"
-																					title="Current trim: judders"
+																					title="Current trim: stutters"
 																					className="inline-flex items-baseline gap-1 rounded-md border border-dashed border-warning/60 bg-warning/10 px-1.5 py-0.5 font-mono text-[10px] text-warning tabular-nums"
 																				>
 																					{round2(speed)}×
@@ -1383,12 +1384,9 @@ export function FrameEditor({
 															</div>
 														)}
 
-														<p className="text-[10px] leading-relaxed text-muted-foreground">
-															{judders && clip?.cadence
-																? `Each 60fps frame moves ${clip.cadence.ratio.toFixed(2)} source frames, so frames repeat or skip unevenly. `
-																: ""}
-															Every clip fills its {bw.duration.toFixed(2)}s beat, so the trim sets the speed. These speeds play evenly at
-															60fps ({selectedLib.fps ?? "?"} fps source); picking one moves the end handle.
+														<p className="font-mono text-[10px] text-muted-foreground tabular-nums">
+															Beat {bw.duration.toFixed(2)}s · Clip {selectedLib.fps ?? "?"} fps
+															{cadence && ` · ${cadence.ratio.toFixed(2)} clip frames per video frame`}
 														</p>
 													</div>
 												</div>
