@@ -1,5 +1,6 @@
 import { ImageOff } from "lucide-react"
 import { useEffect, useRef, useState } from "react"
+import { burstStillUrl } from "@/lib/burst"
 import { computePanOverflow, isBubbleLayout, layoutCapacity, resolveLayout } from "@/lib/layouts"
 import { analyzeFrameTiming } from "@/lib/rewindTiming"
 import type { BubbleConfig, Frame, FrameItem, LibraryItem } from "@/lib/types"
@@ -14,6 +15,15 @@ interface FrameCanvasProps {
 	/** Beat whose per-clip speeds play while `beatControlled` */
 	frameIdx?: number
 	bubblePanMode?: boolean
+	/** Render every slot as a still image (honoring `stillTime`), used by burst & closing cards */
+	stillOnly?: boolean
+	/** Container width/height ratio (default 9/16; burst cards pass 580/760) */
+	aspectRatio?: number
+	/** When `stillOnly` is active, mount a live paused <video> for this slot so StillFramePicker can scrub smoothly */
+	scrubbingSlot?: number | null
+	/** Initial time to seek the scrubbing video to on mount */
+	scrubTime?: number | null
+	onScrubVideoRef?: (el: HTMLVideoElement | null) => void
 	selectedSlot?: number | null
 	onSelectSlot?: (idx: number) => void
 	onUpdateFocus?: (slotIdx: number, focus: { x: number; y: number } | undefined) => void
@@ -33,11 +43,10 @@ const mediaStyle = (item: FrameItem): React.CSSProperties => {
 	}
 }
 
-export const clampBubble = (b: BubbleConfig): BubbleConfig => {
+export const clampBubble = (b: BubbleConfig, aspectRatio = 9 / 16): BubbleConfig => {
 	const size = clamp(round3(b.size), 0.22, 0.56)
 	const rX = size / 2
-	// 9:16 canvas -> radius in Y fraction is (size * 9) / (2 * 16)
-	const rY = (size * 9) / 32
+	const rY = (size * aspectRatio) / 2
 	return {
 		size,
 		x: round3(clamp(b.x, rX, 1 - rX)),
@@ -47,14 +56,18 @@ export const clampBubble = (b: BubbleConfig): BubbleConfig => {
 
 function SafeMediaImage({
 	item,
+	entry,
+	stillOnly,
 	interactive,
 	style
 }: {
 	item: LibraryItem
+	entry: FrameItem
+	stillOnly: boolean
 	interactive: boolean
 	style: React.CSSProperties
 }) {
-	const primary = mediaSrc(interactive ? item.view : item.thumb)
+	const primary = stillOnly ? burstStillUrl(item, entry, interactive) : mediaSrc(interactive ? item.view : item.thumb)
 	const fallback = mediaSrc(item.thumb)
 	const [srcUrl, setSrcUrl] = useState(primary)
 	const [broken, setBroken] = useState(false)
@@ -116,6 +129,11 @@ export function FrameCanvas({
 	beatControlled = false,
 	frameIdx,
 	bubblePanMode = false,
+	stillOnly = false,
+	aspectRatio = 9 / 16,
+	scrubbingSlot = null,
+	scrubTime = null,
+	onScrubVideoRef,
 	selectedSlot = null,
 	onSelectSlot,
 	onUpdateFocus,
@@ -135,15 +153,15 @@ export function FrameCanvas({
 	)
 
 	// Non-passive native wheel listener for smooth bubble resizing with normalized magnitude and grouped Undo.
-	const wheelStateRef = useRef({ interactive, bubbles, kind, onSelectSlot, onUpdateBubble })
-	wheelStateRef.current = { interactive, bubbles, kind, onSelectSlot, onUpdateBubble }
+	const wheelStateRef = useRef({ interactive, bubbles, kind, aspectRatio, onSelectSlot, onUpdateBubble })
+	wheelStateRef.current = { interactive, bubbles, kind, aspectRatio, onSelectSlot, onUpdateBubble }
 	const wheelGestureRef = useRef<{ active: boolean; timer: ReturnType<typeof setTimeout> | null }>({ active: false, timer: null })
 
 	useEffect(() => {
 		const el = containerRef.current
 		if (!el || !interactive) return
 		const onWheel = (e: WheelEvent) => {
-			const { bubbles: curBubbles, kind: curKind, onSelectSlot: sel, onUpdateBubble: upd } = wheelStateRef.current
+			const { bubbles: curBubbles, kind: curKind, aspectRatio: ar, onSelectSlot: sel, onUpdateBubble: upd } = wheelStateRef.current
 			const bubbleEl = (e.target as HTMLElement | null)?.closest<HTMLElement>("[data-bubble]")
 			if (!bubbleEl || !upd) return
 			// Ignore pure horizontal scrolls (deltaY === 0) so trackpad horizontal gestures never shrink bubbles.
@@ -160,7 +178,7 @@ export function FrameCanvas({
 			wheelGestureRef.current.timer = setTimeout(() => {
 				wheelGestureRef.current.active = false
 			}, 450)
-			const next = clampBubble({ ...curBubbles[bi], size: curBubbles[bi].size + delta })
+			const next = clampBubble({ ...curBubbles[bi], size: curBubbles[bi].size + delta }, ar)
 			upd(bi, next, curKind, curBubbles, skipHistory)
 		}
 		el.addEventListener("wheel", onWheel, { passive: false })
@@ -172,7 +190,7 @@ export function FrameCanvas({
 
 	// Sync play/pause, per-clip playbackRate (data-speed), & trim looping on all mounted videos inside the 9:16 stage.
 	useEffect(() => {
-		if (!interactive || !containerRef.current) return
+		if (!interactive || stillOnly || !containerRef.current) return
 		const videos = containerRef.current.querySelectorAll("video")
 		const cleanups: (() => void)[] = []
 		videos.forEach(v => {
@@ -262,7 +280,7 @@ export function FrameCanvas({
 					...orig,
 					x: orig.x + dxPx / stageRect.width,
 					y: orig.y + dyPx / stageRect.height
-				})
+				}, aspectRatio)
 				let nx = clamped.x
 				let ny = clamped.y
 
@@ -377,10 +395,28 @@ export function FrameCanvas({
 
 	const renderMedia = (x: FrameItem, m: LibraryItem, slotIdx: number) => {
 		const style = mediaStyle(x)
-		const showVideo = interactive && Boolean(m.proxy) && !x.still
+		const showScrubVideo = stillOnly && interactive && scrubbingSlot === slotIdx && Boolean(m.proxy)
+		const showVideo = !stillOnly && interactive && Boolean(m.proxy) && !x.still
 		return (
 			<>
-				<SafeMediaImage item={m} interactive={interactive} style={style} />
+				<SafeMediaImage item={m} entry={x} stillOnly={stillOnly} interactive={interactive} style={style} />
+				{showScrubVideo && m.proxy && (
+					<video
+						key={`scrub-${x.id}`}
+						ref={onScrubVideoRef}
+						data-slot={slotIdx}
+						src={mediaSrc(m.proxy)}
+						style={style}
+						preload="auto"
+						muted
+						playsInline
+						onLoadedMetadata={e => {
+							const targetT = scrubTime ?? x.stillTime ?? 0
+							if (targetT > 0) e.currentTarget.currentTime = Math.min(e.currentTarget.duration || targetT, targetT)
+						}}
+						className="pointer-events-none absolute inset-0 z-[1] block h-full w-full object-cover"
+					/>
+				)}
 				{showVideo && m.proxy && (
 					<video
 						data-slot={slotIdx}
@@ -460,7 +496,7 @@ export function FrameCanvas({
 						const m = x ? byId.get(x.id) : undefined
 						if (!x || !m) return null
 						const isSelected = interactive && selectedSlot === slotIdx
-						const clamped = clampBubble(b)
+						const clamped = clampBubble(b, aspectRatio)
 						return (
 							<div
 								key={x.id}

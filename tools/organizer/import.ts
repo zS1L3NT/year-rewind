@@ -170,10 +170,19 @@ let unplaced = 0
 const planFile = join(media, "..", "frames.json")
 if (existsSync(planFile)) {
 	const plan = await Bun.file(planFile).json()
-	for (const f of [...plan.frames, ...(plan.burst ? [plan.burst] : [])]) {
-		const kept = f.items.filter((x: { id: string }) => ids.has(x.id))
-		unplaced += f.items.length - kept.length
-		f.items = kept
+	const pruneList = (items: { id: string }[]) => {
+		const kept = items.filter(x => ids.has(x.id))
+		unplaced += items.length - kept.length
+		return kept
+	}
+	for (const f of plan.frames) f.items = pruneList(f.items)
+	if (plan.burst) {
+		if (Array.isArray(plan.burst.items)) plan.burst.items = pruneList(plan.burst.items)
+		for (const key of ["frames", "closing"] as const) {
+			if (!Array.isArray(plan.burst[key])) continue
+			for (const card of plan.burst[key]) card.items = pruneList(card.items ?? [])
+			plan.burst[key] = plan.burst[key].filter((card: { items: unknown[] }) => card.items.length > 0)
+		}
 	}
 	const excluded = plan.excluded.filter((id: string) => ids.has(id))
 	if (unplaced || excluded.length !== plan.excluded.length) {

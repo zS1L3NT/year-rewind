@@ -1,8 +1,9 @@
 import { AlertTriangle, CheckCircle2, Sparkles } from "lucide-react"
 import { useState } from "react"
+import { allBurstItems, burstStillUrl, normalizeBurst } from "@/lib/burst"
 import { analyzeFrameTiming, MAIN_BEATS } from "@/lib/rewindTiming"
 import { BURST, type FrameKey, type LibraryItem, type Plan } from "@/lib/types"
-import { cn, mediaSrc, pad } from "@/lib/utils"
+import { cn, pad } from "@/lib/utils"
 import { FrameCanvas } from "./FrameCanvas"
 
 interface FrameBoardProps {
@@ -19,7 +20,8 @@ export function FrameBoard({ plan, byId, nextEmptyFrame, onOpenFrame, onPlace, o
 	const [dropTarget, setDropTarget] = useState<{ key: FrameKey; spot: "over" | "gap-before" | "gap-after" } | null>(null)
 
 	const target = plan.target ?? MAIN_BEATS.length
-	const burstItems = plan.burst.items.filter(x => byId.has(x.id))
+	const burstNorm = normalizeBurst(plan.burst)
+	const burstItems = allBurstItems(plan.burst).filter(x => byId.has(x.id))
 
 	const spotFor = (e: React.DragEvent, el: HTMLElement): "over" | "gap-before" | "gap-after" => {
 		if (dragFrame === null) return "over"
@@ -66,7 +68,7 @@ export function FrameBoard({ plan, byId, nextEmptyFrame, onOpenFrame, onPlace, o
 						{burstItems.length > 0 ? (
 							burstItems.map(x => {
 								const m = byId.get(x.id)
-								return m ? <img key={x.id} src={mediaSrc(m.thumb)} alt="" className="h-full shrink-0 object-cover" draggable={false} /> : null
+								return m ? <img key={x.id} src={burstStillUrl(m, x, false)} alt="" className="h-full shrink-0 object-cover" draggable={false} /> : null
 							})
 						) : (
 							<span className="text-xs text-muted-foreground">Drop burst shots here, or select and press B</span>
@@ -74,8 +76,10 @@ export function FrameBoard({ plan, byId, nextEmptyFrame, onOpenFrame, onPlace, o
 					</div>
 					<div className="mt-1.5 flex items-center gap-2 px-0.5 text-xs">
 						<Sparkles className="h-3.5 w-3.5 text-sky-400" />
-						<span className="font-semibold text-foreground">Burst</span>
-						<span className="text-muted-foreground">Burst order</span>
+						<span className="font-semibold text-foreground">Burst Studio</span>
+						<span className="text-muted-foreground">
+							{burstNorm.frames.length} burst · {burstNorm.closing.length} closing
+						</span>
 						<span className="ml-auto font-mono text-[11px] font-semibold text-sky-400 tabular-nums">{burstItems.length}</span>
 					</div>
 				</div>

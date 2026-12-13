@@ -56,6 +56,7 @@ import {
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { Slider } from "@/components/ui/slider"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
+import { allBurstItems, normalizeBurst } from "@/lib/burst"
 import { isBubbleLayout, layoutCapacity, resolveLayout } from "@/lib/layouts"
 import {
 	analyzeFrameTiming,
@@ -63,11 +64,14 @@ import {
 	describeCadence,
 	evenTrims,
 	MAIN_BEATS,
+	RAPID_BEATS,
 	trimToDuration
 } from "@/lib/rewindTiming"
 import { smoothSeek } from "@/lib/seek"
-import { BURST, type BubbleConfig, type Frame, type FrameKey, type LibraryItem, type Plan } from "@/lib/types"
+import { BURST, type BubbleConfig, type Frame, type FrameKey, type LibraryItem, type NormalizedBurst, type Plan } from "@/lib/types"
 import { clamp, cn, mediaSrc, pad, round2 } from "@/lib/utils"
+import { BurstOrderView } from "./BurstOrderView"
+import type { BurstSelection } from "./BurstStagePreview"
 import { clampBubble, FrameCanvas } from "./FrameCanvas"
 import { InlineTrimBar } from "./InlineTrimBar"
 import { LayoutGlyph } from "./LayoutGlyph"
@@ -77,6 +81,7 @@ import { ResizeHandle } from "./ResizeHandle"
 
 interface FrameEditorProps {
 	plan: Plan
+	year: string
 	frameKey: FrameKey
 	byId: Map<string, LibraryItem>
 	saveStatus: string
@@ -105,18 +110,21 @@ interface FrameEditorProps {
 	onResetComposer: (idx: number) => void
 	onReorderClip: (key: FrameKey, fromIdx: number, toIdx: number) => void
 	onDropMediaIntoFrame: (ids: string[], key: FrameKey, insertBeforeIdx?: number) => void
+	onMutateBurst: (fn: (burst: NormalizedBurst) => void, skipHistory?: boolean) => void
+	onPlaceInBurst: (ids: string[], target: { group: "main" | "closing"; mode: "insert" | "pair"; idx?: number }) => void
 	onUnplace: (ids: string[]) => void
 	onSetTrim: (itemId: string, trim: { start: number; end: number } | undefined) => void
 	onSetStill: (itemId: string, still: boolean) => void
 	onToggleDone: (idx: number) => void
 	onOpenViewer: (itemId: string, fromFrame: FrameKey) => void
-	onOpenWatchRewind: (startFrameIdx?: number) => void
+	onOpenWatchRewind: (opts?: { frameIdx?: number; startTime?: number }) => void
 	onOpenExport: () => void
 }
 
 
 export function FrameEditor({
 	plan,
+	year,
 	frameKey,
 	byId,
 	saveStatus,
@@ -145,6 +153,8 @@ export function FrameEditor({
 	onResetComposer,
 	onReorderClip,
 	onDropMediaIntoFrame,
+	onMutateBurst,
+	onPlaceInBurst,
 	onUnplace,
 	onSetTrim,
 	onSetStill,
@@ -154,6 +164,8 @@ export function FrameEditor({
 	onOpenExport
 }: FrameEditorProps) {
 	const [railOpen, setRailOpen] = useState(true)
+	const [burstSelection, setBurstSelection] = useState<BurstSelection | null>(null)
+	const [burstJumpOpen, setBurstJumpOpen] = useState(false)
 	const [selectedSlot, setSelectedSlot] = useState<number>(0)
 	const [playing, setPlaying] = useState(false)
 	const [showRewindChrome, setShowRewindChrome] = useState(false)
@@ -164,7 +176,9 @@ export function FrameEditor({
 	const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false)
 	const [jumpOpen, setJumpOpen] = useState(false)
 	const [jumpQuery, setJumpQuery] = useState("")
-	const [dragOverIdx, setDragOverIdx] = useState<number | null>(null)
+	const [dragClipIdx, setDragClipIdx] = useState<number | null>(null)
+	const [clipDropTarget, setClipDropTarget] = useState<{ idx: number; side: "before" | "after" } | null>(null)
+	const [clipDropEnd, setClipDropEnd] = useState(false)
 	const [activeStageVideo, setActiveStageVideo] = useState<HTMLVideoElement | null>(null)
 	const [masterTime, setMasterTime] = useState(0)
 	const [stageSize, setStageSize] = useState<{ w: number; h: number }>({ w: 0, h: 0 })
@@ -193,8 +207,27 @@ export function FrameEditor({
 
 	const isBurst = frameKey === BURST
 	const frameIdx = isBurst ? -1 : frameKey
-	const section = isBurst ? plan.burst : plan.frames[frameIdx]
-	const frameObj: Frame | null = !isBurst && section ? (section as Frame) : null
+	const normalizedBurst = normalizeBurst(plan.burst)
+	const frameObj: Frame | null = !isBurst ? (plan.frames[frameIdx] ?? null) : null
+	const sectionItems = isBurst ? allBurstItems(plan.burst) : (frameObj?.items ?? [])
+
+	// Keep burstSelection valid whenever cards are added/moved/removed or entering Burst Studio
+	useEffect(() => {
+		if (!isBurst) return
+		if (!burstSelection) {
+			if (normalizedBurst.frames.length > 0) setBurstSelection({ group: "main", idx: 0 })
+			else if (normalizedBurst.closing.length > 0) setBurstSelection({ group: "closing", idx: 0 })
+			return
+		}
+		const list = burstSelection.group === "main" ? normalizedBurst.frames : normalizedBurst.closing
+		if (list.length === 0) {
+			const otherGroup = burstSelection.group === "main" ? "closing" : "main"
+			const otherList = otherGroup === "main" ? normalizedBurst.frames : normalizedBurst.closing
+			setBurstSelection(otherList.length > 0 ? { group: otherGroup, idx: 0 } : null)
+		} else if (burstSelection.idx >= list.length) {
+			setBurstSelection({ group: burstSelection.group, idx: list.length - 1 })
+		}
+	}, [isBurst, normalizedBurst.frames.length, normalizedBurst.closing.length, burstSelection])
 
 	useEffect(() => {
 		songAudioRef.current?.pause()
@@ -205,12 +238,12 @@ export function FrameEditor({
 	}, [frameKey])
 
 	// Bind the inline trim bar directly to the selected clip's <video> element on the 9:16 stage.
-	const activeClipId = section?.items.filter(x => byId.has(x.id))[selectedSlot]?.id
-	const activeClipStill = section?.items.filter(x => byId.has(x.id))[selectedSlot]?.still
+	const activeClipId = sectionItems.filter(x => byId.has(x.id))[selectedSlot]?.id
+	const activeClipStill = sectionItems.filter(x => byId.has(x.id))[selectedSlot]?.still
 	useEffect(() => {
 		const el = stageWrapRef.current?.querySelector<HTMLVideoElement>(`video[data-slot="${selectedSlot}"]`) ?? null
 		setActiveStageVideo(prev => (prev === el ? prev : el))
-	}, [frameKey, selectedSlot, activeClipId, activeClipStill, section?.items.length])
+	}, [frameKey, selectedSlot, activeClipId, activeClipStill, sectionItems.length])
 
 	// D toggles frame "Done" checkmark when not typing in inputs.
 	useEffect(() => {
@@ -230,9 +263,9 @@ export function FrameEditor({
 
 	// Unified K shortcut when the selected clip doesn't have an active InlineTrimBar handling K.
 	const selectedHasMovingTrim = Boolean(
-		section &&
+		!isBurst &&
 			(() => {
-				const item = section.items.filter(x => byId.has(x.id))[selectedSlot]
+				const item = sectionItems.filter(x => byId.has(x.id))[selectedSlot]
 				const lib = item ? byId.get(item.id) : undefined
 				return lib?.proxy && !(lib.kind === "live" && item?.still)
 			})()
@@ -253,10 +286,10 @@ export function FrameEditor({
 	}, [modalOverlayOpen, isBurst, selectedHasMovingTrim])
 
 	useEffect(() => {
-		if (!section) return
-		if (section.items.length === 0) setSelectedSlot(0)
-		else if (selectedSlot >= section.items.length) setSelectedSlot(section.items.length - 1)
-	}, [section?.items.length, selectedSlot])
+		if (isBurst) return
+		if (sectionItems.length === 0) setSelectedSlot(0)
+		else if (selectedSlot >= sectionItems.length) setSelectedSlot(sectionItems.length - 1)
+	}, [isBurst, sectionItems.length, selectedSlot])
 
 	useEffect(() => {
 		activeRailItemRef.current?.scrollIntoView({ block: "nearest", behavior: "smooth" })
@@ -276,9 +309,9 @@ export function FrameEditor({
 		return () => ro.disconnect()
 	}, [isBurst])
 
-	if (!section) return null
+	if (!isBurst && !frameObj) return null
 
-	const shownItems = section.items.filter(x => byId.has(x.id))
+	const shownItems = sectionItems.filter(x => byId.has(x.id))
 	const layoutInfo = frameObj ? resolveLayout(frameObj, byId) : null
 	const isBubble = Boolean(layoutInfo && isBubbleLayout(layoutInfo.kind))
 	const capacity = layoutInfo ? layoutCapacity(layoutInfo.kind) : 6
@@ -430,21 +463,29 @@ export function FrameEditor({
 			return String(i + 1).includes(q) || pad(i + 1).includes(q) || f.title.toLowerCase().includes(q)
 		})
 
+	const clearClipDrag = () => {
+		setDragClipIdx(null)
+		setClipDropTarget(null)
+		setClipDropEnd(false)
+	}
+
 	const handleClipDragStart = (e: React.DragEvent, idx: number, id: string) => {
+		setDragClipIdx(idx)
 		e.dataTransfer.setData("application/x-rewind-slot", String(idx))
 		e.dataTransfer.setData("text/plain", JSON.stringify([id]))
 		e.dataTransfer.effectAllowed = "move"
 	}
 
-	const handleClipDrop = (e: React.DragEvent, targetIdx?: number) => {
+	const handleClipDrop = (e: React.DragEvent, insertIdx?: number) => {
 		e.preventDefault()
-		setDragOverIdx(null)
 		const slotRaw = e.dataTransfer.getData("application/x-rewind-slot")
+		clearClipDrag()
 		if (slotRaw !== "") {
 			const fromIdx = Number(slotRaw)
 			if (!Number.isNaN(fromIdx)) {
-				const toIdx = targetIdx ?? section.items.length - 1
-				if (fromIdx !== toIdx) {
+				const rawInsert = insertIdx ?? sectionItems.length
+				const toIdx = fromIdx < rawInsert ? rawInsert - 1 : rawInsert
+				if (fromIdx !== toIdx && toIdx >= 0 && toIdx < sectionItems.length) {
 					onReorderClip(frameKey, fromIdx, toIdx)
 					setSelectedSlot(toIdx)
 				}
@@ -453,7 +494,7 @@ export function FrameEditor({
 		}
 		try {
 			const dropped: string[] = JSON.parse(e.dataTransfer.getData("text/plain") || "[]")
-			if (dropped.length) onDropMediaIntoFrame(dropped, frameKey, targetIdx)
+			if (dropped.length) onDropMediaIntoFrame(dropped, frameKey, insertIdx)
 		} catch {}
 	}
 
@@ -473,29 +514,142 @@ export function FrameEditor({
 
 				<div className="h-4 w-px shrink-0 bg-border" />
 
-				{!isBurst && (
-					<Tooltip>
-						<TooltipTrigger asChild>
-							<Button
-								variant={railOpen ? "secondary" : "ghost"}
-								size="icon-sm"
-								onClick={() => setRailOpen(v => !v)}
-								aria-label="Toggle frame rail"
-								className="hidden shrink-0 lg:inline-flex"
-							>
-								<PanelLeft className="h-3.5 w-3.5" />
-							</Button>
-						</TooltipTrigger>
-						<TooltipContent>{railOpen ? "Hide frame list" : "Show frame list"}</TooltipContent>
-					</Tooltip>
-				)}
+				<Tooltip>
+					<TooltipTrigger asChild>
+						<Button
+							variant={railOpen ? "secondary" : "ghost"}
+							size="icon-sm"
+							onClick={() => setRailOpen(v => !v)}
+							aria-label="Toggle frame rail"
+							className="hidden shrink-0 lg:inline-flex"
+						>
+							<PanelLeft className="h-3.5 w-3.5" />
+						</Button>
+					</TooltipTrigger>
+					<TooltipContent>{railOpen ? "Hide sidebar rail" : "Show sidebar rail"}</TooltipContent>
+				</Tooltip>
 
 				{isBurst ? (
-					<div className="flex items-center gap-2 px-1">
-						<Sparkles className="h-3.5 w-3.5 text-sky-400" />
-						<span className="text-sm font-semibold">Burst Order</span>
-						<span className="text-xs text-muted-foreground tabular-nums">{section.items.length} shots</span>
-					</div>
+					(() => {
+						const flat: BurstSelection[] = [
+							...normalizedBurst.frames.map((_, idx): BurstSelection => ({ group: "main", idx })),
+							...normalizedBurst.closing.map((_, idx): BurstSelection => ({ group: "closing", idx }))
+						]
+						const flatIdx = burstSelection
+							? flat.findIndex(s => s.group === burstSelection.group && s.idx === burstSelection.idx)
+							: -1
+						const activeLabel = burstSelection
+							? burstSelection.group === "closing"
+								? `Closing C${burstSelection.idx + 1}`
+								: `Burst #${pad(burstSelection.idx + 1)}`
+							: "Burst Studio"
+						const activeTotal = burstSelection
+							? burstSelection.group === "closing"
+								? normalizedBurst.closing.length
+								: normalizedBurst.frames.length
+							: 0
+
+						return (
+							<div className="flex shrink-0 items-center gap-0.5">
+								<Tooltip>
+									<TooltipTrigger asChild>
+										<Button
+											variant="ghost"
+											size="icon-sm"
+											disabled={flatIdx <= 0}
+											onClick={() => flatIdx > 0 && setBurstSelection(flat[flatIdx - 1])}
+											aria-label="Previous burst card"
+										>
+											<ChevronLeft className="h-4 w-4" />
+										</Button>
+									</TooltipTrigger>
+									<TooltipContent>Previous card (←)</TooltipContent>
+								</Tooltip>
+
+								<Popover open={burstJumpOpen} onOpenChange={setBurstJumpOpen}>
+									<PopoverTrigger asChild>
+										<Button variant="ghost" size="sm" className="gap-1.5 px-2 font-semibold text-foreground tabular-nums">
+											<Sparkles className="h-3.5 w-3.5 text-sky-400" />
+											<span>{activeLabel}</span>
+											{activeTotal > 0 && <span className="font-normal text-muted-foreground">/ {activeTotal}</span>}
+											<ChevronDown className="h-3 w-3 text-muted-foreground" />
+										</Button>
+									</PopoverTrigger>
+									<PopoverContent className="w-64 p-1.5" align="start">
+										<div className="max-h-72 overflow-y-auto space-y-1">
+											<div className="px-2 py-1 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+												Main Burst ({normalizedBurst.frames.length})
+											</div>
+											{normalizedBurst.frames.map((c, i) => {
+												const active = burstSelection?.group === "main" && burstSelection.idx === i
+												const lib = c.items[0] ? byId.get(c.items[0].id) : undefined
+												return (
+													<button
+														key={`m-${i}`}
+														type="button"
+														onClick={() => {
+															setBurstSelection({ group: "main", idx: i })
+															setBurstJumpOpen(false)
+														}}
+														className={cn(
+															"flex w-full items-center gap-2 rounded-md px-2 py-1 text-left text-xs transition-colors cursor-pointer",
+															active ? "bg-primary/15 text-primary font-medium" : "hover:bg-accent text-foreground"
+														)}
+													>
+														<span className="w-6 font-mono text-[11px] tabular-nums opacity-75">{pad(i + 1)}</span>
+														<span className="flex-1 truncate">{c.items.length > 1 ? `${c.items.length} images` : lib?.filename ?? "Empty"}</span>
+													</button>
+												)
+											})}
+											<div className="mt-1 border-t border-border/60 px-2 pt-2 pb-1 text-[10px] font-semibold uppercase tracking-wider text-primary">
+												Closing Stack ({normalizedBurst.closing.length})
+											</div>
+											{normalizedBurst.closing.map((c, i) => {
+												const active = burstSelection?.group === "closing" && burstSelection.idx === i
+												const lib = c.items[0] ? byId.get(c.items[0].id) : undefined
+												return (
+													<button
+														key={`c-${i}`}
+														type="button"
+														onClick={() => {
+															setBurstSelection({ group: "closing", idx: i })
+															setBurstJumpOpen(false)
+														}}
+														className={cn(
+															"flex w-full items-center gap-2 rounded-md px-2 py-1 text-left text-xs transition-colors cursor-pointer",
+															active ? "bg-primary/15 text-primary font-medium" : "hover:bg-accent text-foreground"
+														)}
+													>
+														<span className="w-6 font-mono text-[11px] font-semibold text-primary">C{i + 1}</span>
+														<span className="flex-1 truncate">{c.items.length > 1 ? `${c.items.length} images` : lib?.filename ?? "Empty"}</span>
+													</button>
+												)
+											})}
+										</div>
+									</PopoverContent>
+								</Popover>
+
+								<Tooltip>
+									<TooltipTrigger asChild>
+										<Button
+											variant="ghost"
+											size="icon-sm"
+											disabled={flatIdx < 0 || flatIdx >= flat.length - 1}
+											onClick={() => flatIdx >= 0 && flatIdx < flat.length - 1 && setBurstSelection(flat[flatIdx + 1])}
+											aria-label="Next burst card"
+										>
+											<ChevronRight className="h-4 w-4" />
+										</Button>
+									</TooltipTrigger>
+									<TooltipContent>Next card (→)</TooltipContent>
+								</Tooltip>
+
+								<span className="ml-2 hidden text-xs text-muted-foreground tabular-nums md:inline">
+									{normalizedBurst.frames.length} burst · {normalizedBurst.closing.length} closing
+								</span>
+							</div>
+						)
+					})()
 				) : (
 					<div className="flex shrink-0 items-center gap-0.5">
 						<Tooltip>
@@ -566,6 +720,23 @@ export function FrameEditor({
 									{filteredJumpFrames.length === 0 && (
 										<div className="py-4 text-center text-xs text-muted-foreground">No matching frames</div>
 									)}
+								</div>
+								<div className="mt-1 border-t border-border/60 pt-1">
+									<button
+										type="button"
+										onClick={() => {
+											onSelectFrame(BURST)
+											setJumpOpen(false)
+											setJumpQuery("")
+										}}
+										className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-xs text-sky-300 transition-colors hover:bg-accent cursor-pointer"
+									>
+										<Sparkles className="h-3 w-3 shrink-0" />
+										<span className="flex-1 font-medium">Burst Studio</span>
+										<span className="font-mono text-[11px] text-muted-foreground tabular-nums">
+											{normalizedBurst.frames.length}+{normalizedBurst.closing.length}
+										</span>
+									</button>
 								</div>
 							</PopoverContent>
 						</Popover>
@@ -654,7 +825,7 @@ export function FrameEditor({
 						<Button
 							variant="secondary"
 							size="sm"
-							onClick={() => onOpenWatchRewind(!isBurst ? frameIdx : 0)}
+							onClick={() => onOpenWatchRewind(isBurst ? { startTime: RAPID_BEATS[0] } : { frameIdx })}
 							className="shrink-0"
 						>
 							<Film className="h-3.5 w-3.5 text-primary" />
@@ -716,7 +887,7 @@ export function FrameEditor({
 							<DropdownMenuItem
 								destructive
 								onSelect={() => {
-									if (section.items.length > 0) setDeleteConfirmOpen(true)
+									if (sectionItems.length > 0) setDeleteConfirmOpen(true)
 									else onFrameOp("delete", frameIdx)
 								}}
 							>
@@ -781,6 +952,21 @@ export function FrameEditor({
 									)
 								})}
 							</div>
+							<div className="shrink-0 border-t border-border/60 p-1.5">
+								<button
+									type="button"
+									onClick={() => onSelectFrame(BURST)}
+									className="flex w-full items-center justify-between rounded-lg px-2 py-1.5 text-[11px] font-medium text-sky-300 transition-colors hover:bg-accent cursor-pointer"
+								>
+									<span className="flex items-center gap-1.5">
+										<Sparkles className="h-3 w-3" />
+										<span>Burst Studio</span>
+									</span>
+									<span className="font-mono text-[10px] text-muted-foreground tabular-nums">
+										{normalizedBurst.frames.length}+{normalizedBurst.closing.length}
+									</span>
+								</button>
+							</div>
 						</aside>
 						<div className="hidden lg:flex">
 							<ResizeHandle
@@ -795,13 +981,34 @@ export function FrameEditor({
 					</>
 				)}
 
-				{/* Zone 2: Center-Left Resizable Inspector */}
+				{/* Burst Mode: unified 3-zone Studio (Left Rail | Inspector | Full-Height Stage) */}
+				{isBurst ? (
+					<BurstOrderView
+						burst={normalizedBurst}
+						year={year}
+						mainFrameCount={plan.frames.length}
+						byId={byId}
+						backdropFrame={plan.frames[MAIN_BEATS.length - 1] ?? plan.frames.at(-1)}
+						selection={burstSelection}
+						onSelect={setBurstSelection}
+						railOpen={railOpen}
+						railWidth={railWidth}
+						inspectorWidth={inspectorWidth}
+						modalOverlayOpen={modalOverlayOpen}
+						onRailWidthChange={onRailWidthChange}
+						onInspectorWidthChange={onInspectorWidthChange}
+						onJumpToMainTimeline={() => onSelectFrame(0)}
+						onMutateBurst={onMutateBurst}
+						onPlaceInBurst={onPlaceInBurst}
+						onUnplace={onUnplace}
+						onOpenViewer={itemId => onOpenViewer(itemId, BURST)}
+						onToggleLibrary={onToggleLibrary}
+					/>
+				) : (
+				/* Zone 2: Center-Left Resizable Inspector */
 				<section
-					style={!isBurst ? { width: inspectorWidth } : undefined}
-					className={cn(
-						"flex min-h-0 flex-col bg-card/40",
-						isBurst ? "flex-1" : "shrink-0 max-w-[52vw] min-w-[300px]"
-					)}
+					style={{ width: inspectorWidth }}
+					className="flex min-h-0 shrink-0 max-w-[52vw] min-w-[300px] flex-col bg-card/40"
 				>
 					<div className="flex flex-1 flex-col overflow-y-auto p-3.5">
 						{/* Layout Picker */}
@@ -880,16 +1087,20 @@ export function FrameEditor({
 								<div
 									onDragOver={e => {
 										e.preventDefault()
-										if (dragOverIdx === null) setDragOverIdx(section.items.length)
+										setClipDropTarget(null)
+										if (dragClipIdx === null || dragClipIdx !== sectionItems.length - 1) setClipDropEnd(true)
 									}}
 									onDragLeave={e => {
-										if (!e.currentTarget.contains(e.relatedTarget as Node)) setDragOverIdx(null)
+										if (!e.currentTarget.contains(e.relatedTarget as Node)) {
+											setClipDropTarget(null)
+											setClipDropEnd(false)
+										}
 									}}
 									onDrop={e => handleClipDrop(e)}
 									className={cn(
 										"space-y-1.5 rounded-lg transition-colors",
 										shownItems.length === 0 && "border border-dashed border-border p-6 text-center",
-										dragOverIdx === section.items.length && "ring-1 ring-primary/60 bg-primary/5"
+										clipDropEnd && "ring-1 ring-primary/60 bg-primary/5"
 									)}
 								>
 								{shownItems.length === 0 ? (
@@ -904,8 +1115,8 @@ export function FrameEditor({
 									shownItems.map((x, idx) => {
 										const m = byId.get(x.id)
 										if (!m) return null
-										const selected = !isBurst && selectedSlot === idx
-										const isHidden = !isBurst && idx >= capacity
+										const selected = selectedSlot === idx
+										const isHidden = idx >= capacity
 										const role = isBubble ? (idx === 0 ? "Main" : `B${idx}`) : String(idx + 1)
 										const clip = timing.clips.find(c => c.slotIdx === idx)
 										return (
@@ -913,14 +1124,25 @@ export function FrameEditor({
 												key={x.id}
 												draggable
 												onDragStart={e => handleClipDragStart(e, idx, x.id)}
+												onDragEnd={clearClipDrag}
 												onDragOver={e => {
 													e.preventDefault()
 													e.stopPropagation()
-													setDragOverIdx(idx)
+													const rect = e.currentTarget.getBoundingClientRect()
+													const side = e.clientY < rect.top + rect.height / 2 ? "before" : "after"
+													const insertIdx = side === "before" ? idx : idx + 1
+													setClipDropEnd(false)
+													if (dragClipIdx !== null && (insertIdx === dragClipIdx || insertIdx === dragClipIdx + 1)) {
+														setClipDropTarget(null)
+														return
+													}
+													setClipDropTarget({ idx, side })
 												}}
 												onDrop={e => {
 													e.stopPropagation()
-													handleClipDrop(e, idx)
+													const rect = e.currentTarget.getBoundingClientRect()
+													const side = e.clientY < rect.top + rect.height / 2 ? "before" : "after"
+													handleClipDrop(e, side === "before" ? idx : idx + 1)
 												}}
 												onDoubleClick={() => onOpenViewer(x.id, frameKey)}
 												className={cn(
@@ -929,7 +1151,9 @@ export function FrameEditor({
 														? "border-primary/70 bg-primary/10"
 														: "border-border/70 bg-background/70 hover:border-zinc-600 hover:bg-accent/40",
 													isHidden && "opacity-60",
-													dragOverIdx === idx && "border-t-2 border-t-primary"
+													dragClipIdx === idx && "opacity-40",
+													clipDropTarget?.idx === idx && clipDropTarget.side === "before" && "border-t-2 border-t-primary",
+													clipDropTarget?.idx === idx && clipDropTarget.side === "after" && "border-b-2 border-b-primary"
 												)}
 											>
 												<GripVertical className="h-3.5 w-3.5 shrink-0 text-muted-foreground/50 group-hover:text-muted-foreground cursor-grab" />
@@ -1404,7 +1628,7 @@ export function FrameEditor({
 							<textarea
 								id="frame-notes"
 								rows={3}
-								value={section.notes}
+								value={frameObj?.notes ?? ""}
 								onChange={e => onUpdateText(frameKey, "notes", e.target.value)}
 								placeholder={
 									isBurst
@@ -1416,6 +1640,7 @@ export function FrameEditor({
 						</div>
 					</div>
 				</section>
+				)}
 
 				{/* Resizable Divider between Inspector and Studio Stage */}
 				{!isBurst && (
@@ -1672,8 +1897,8 @@ export function FrameEditor({
 				<AlertDialogContent>
 					<AlertDialogTitle>Delete Frame {pad(frameIdx + 1)}?</AlertDialogTitle>
 					<AlertDialogDescription>
-						This frame has {section.items.length} {section.items.length === 1 ? "clip" : "clips"}. Deleting it will move{" "}
-						{section.items.length === 1 ? "it" : "them"} back to Unplaced in your library. You can undo this with ⌘Z.
+						This frame has {sectionItems.length} {sectionItems.length === 1 ? "clip" : "clips"}. Deleting it will move{" "}
+						{sectionItems.length === 1 ? "it" : "them"} back to Unplaced in your library. You can undo this with ⌘Z.
 					</AlertDialogDescription>
 					<div className="mt-4 flex justify-end gap-2">
 						<AlertDialogCancel asChild>

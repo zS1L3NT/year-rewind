@@ -38,6 +38,8 @@ export interface FrameItem {
 	zoom?: number
 	trim?: { start: number; end: number }
 	still?: boolean
+	/** Timestamp (seconds) of a specific frame extracted from a video or Live Photo motion clip for still-image cards */
+	stillTime?: number
 	crop?: { x: number; y: number; w: number; h: number }
 	[key: string]: unknown
 }
@@ -51,9 +53,55 @@ export interface Frame {
 	[key: string]: unknown
 }
 
+export type BurstPatternId =
+	| "classic"
+	| "random"
+	| "spiral-in"
+	| "spiral-out"
+	| "corners-first"
+	| "cascade"
+	| "grid-sweep"
+	| "diagonal"
+	| "center-fan"
+
+export interface BurstPlacement {
+	/** Normalized center X (0..1) on the 1080×1920 stage */
+	x: number
+	/** Normalized center Y (0..1) on the 1080×1920 stage */
+	y: number
+	/** Rotation in degrees */
+	r: number
+	/** Optional scale multiplier (default 1) */
+	scale?: number
+}
+
+export interface BurstCard {
+	items: FrameItem[]
+	layout?: FrameLayout
+	/** Custom position/rotation/scale override on the 9:16 stage (main burst cards only) */
+	placement?: BurstPlacement
+}
+
 export interface BurstSection {
 	notes: string
-	items: FrameItem[]
+	/** Legacy flat list; automatically migrated into `frames` (main burst) + `closing` (last 4 hero cards) */
+	items?: FrameItem[]
+	/** Main rapid-fire burst cards (Act 3, 24 half-beats) */
+	frames?: BurstCard[]
+	/** Separate closing stack cards (Act 4, 4 hero frames overlaying on top of 2026 & the burst) */
+	closing?: BurstCard[]
+	/** Selected burst placement pattern preset */
+	pattern?: BurstPatternId
+	/** Deterministic seed for the coverage-seeking `random` burst pattern */
+	patternSeed?: number
+}
+
+export interface NormalizedBurst {
+	notes: string
+	pattern: BurstPatternId
+	patternSeed?: number
+	frames: BurstCard[]
+	closing: BurstCard[]
 }
 
 export interface Plan {

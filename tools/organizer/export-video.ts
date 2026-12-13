@@ -3,9 +3,16 @@
 import { existsSync, mkdirSync } from "node:fs"
 import { extname, join, resolve } from "node:path"
 import { parseArgs } from "node:util"
+import {
+	BURST_CLOSING_TARGET,
+	BURST_MAIN_TARGET,
+	burstCardAsFrame,
+	normalizeBurst,
+	resolveAllBurstPlacements
+} from "./src/lib/burst"
 import { layoutCapacity, resolveLayout } from "./src/lib/layouts"
 import { analyzeFrameTiming, MAIN_BEATS } from "./src/lib/rewindTiming"
-import type { Frame, LibraryItem, Plan } from "./src/lib/types"
+import type { BurstCard, Frame, FrameItem, LibraryItem, Plan } from "./src/lib/types"
 
 const { values, positionals } = parseArgs({
 	args: Bun.argv.slice(2),
@@ -196,15 +203,100 @@ await Promise.all(
 	})
 )
 
-const burstSource = plan.burst.items.map(x => byId.get(x.id)).filter((m): m is LibraryItem => Boolean(m))
-const burstFrames = Array.from({ length: 24 }, (_, i) => {
-	const m = burstSource.length ? burstSource[i % burstSource.length] : library.items[i % library.items.length]
-	return { src: m ? `media/${m.view}` : "assets/placeholders/p02.jpg" }
-})
-const closingFrames = Array.from({ length: 4 }, (_, i) => {
-	const m = burstSource.length ? burstSource[(burstSource.length - 4 + i + burstSource.length) % burstSource.length] : library.items[i]
-	return { src: m ? `media/${m.view}` : "assets/placeholders/p15.jpg" }
-})
+// Extract or convert still images for burst & closing cards (always images, honoring exact stillTime if set).
+const burstAssetsDir = join(project, "assets", "burst")
+const resolveStillExportSrc = async (item: LibraryItem, entry: FrameItem, tag: string): Promise<string> => {
+	const hasCustomStill = entry.stillTime !== undefined && Boolean(item.proxy || item.motion)
+	if (quality === "preview" && !hasCustomStill) return `media/${item.view}`
+
+	mkdirSync(burstAssetsDir, { recursive: true })
+	const outName = `${tag}.jpg`
+	const outPath = join(burstAssetsDir, outName)
+
+	if (hasCustomStill || item.kind === "video") {
+		const videoRel = quality === "full" ? (item.motion ?? item.proxy) : (item.proxy ?? item.motion)
+		if (videoRel) {
+			const maxT = item.duration ? Math.max(0, item.duration - 0.04) : Math.max(0, entry.stillTime ?? 0)
+			const seekSec = Math.max(0, Math.min(entry.stillTime ?? 0, maxT))
+			const scale = quality === "full" ? "scale='min(2160,iw)':-2" : "scale='min(1600,iw)':-2"
+			await runCmd([
+				"ffmpeg", "-y", "-v", "error",
+				"-ss", seekSec.toFixed(3),
+				"-i", join(mediaDir, videoRel),
+				"-frames:v", "1",
+				"-vf", scale,
+				"-q:v", "2",
+				outPath
+			])
+			if (existsSync(outPath)) return `assets/burst/${outName}`
+		}
+		return `media/${item.view}`
+	}
+
+	const inPath = join(mediaDir, item.original)
+	const ext = extname(inPath).toLowerCase()
+	if (ext === ".jpg" || ext === ".jpeg") {
+		await Bun.write(outPath, Bun.file(inPath))
+	} else {
+		await runCmd(["sips", "-Z", "2160", "-s", "format", "jpeg", "-s", "formatOptions", "92", inPath, "--out", outPath])
+	}
+	return `assets/burst/${outName}`
+}
+
+const exportStillCard = async (card: BurstCard | undefined, tagPrefix: string, fallbackSrc: string) => {
+	if (!card || !card.items.length) {
+		return { type: "full", bubbles: undefined, items: [{ src: fallbackSrc }] }
+	}
+	const asFrame = burstCardAsFrame(card)
+	const { kind, bubbles } = resolveLayout(asFrame, byId)
+	const shown = card.items.filter(x => byId.has(x.id)).slice(0, layoutCapacity(kind))
+	const mapped = []
+	for (let s = 0; s < shown.length; s++) {
+		const x = shown[s]
+		const m = byId.get(x.id)!
+		const src = await resolveStillExportSrc(m, x, `${tagPrefix}_s${s + 1}`)
+		const fx = Math.round((x.focus?.x ?? 0.5) * 100)
+		const fy = Math.round((x.focus?.y ?? 0.5) * 100)
+		mapped.push({
+			src,
+			position: `${fx}% ${fy}%`,
+			zoom: x.zoom && x.zoom > 1 ? x.zoom : undefined
+		})
+	}
+	return {
+		type: kind,
+		bubbles: bubbles.length ? bubbles : undefined,
+		items: mapped.length ? mapped : [{ src: fallbackSrc }]
+	}
+}
+
+const burst = normalizeBurst(plan.burst)
+const validBurstCards = burst.frames.filter(c => c.items.some(x => byId.has(x.id)))
+const resolvedPlacements = resolveAllBurstPlacements(burst)
+const burstFrames = []
+for (let i = 0; i < BURST_MAIN_TARGET; i++) {
+	const card = validBurstCards.length ? validBurstCards[i % validBurstCards.length] : undefined
+	const fallbackLib = library.items[i % Math.max(1, library.items.length)]
+	const fallbackSrc = fallbackLib ? `media/${fallbackLib.view}` : "assets/placeholders/p02.jpg"
+	const built = await exportStillCard(card, `b${String(i + 1).padStart(2, "0")}`, fallbackSrc)
+	burstFrames.push({
+		...built,
+		placement: resolvedPlacements[i]
+	})
+}
+
+const validClosingCards = burst.closing.filter(c => c.items.some(x => byId.has(x.id)))
+const closingFrames = []
+for (let i = 0; i < BURST_CLOSING_TARGET; i++) {
+	const card = validClosingCards.length
+		? validClosingCards[i % validClosingCards.length]
+		: validBurstCards.length
+			? validBurstCards[(validBurstCards.length - BURST_CLOSING_TARGET + i + validBurstCards.length) % validBurstCards.length]
+			: undefined
+	const fallbackLib = library.items[i % Math.max(1, library.items.length)]
+	const fallbackSrc = fallbackLib ? `media/${fallbackLib.view}` : "assets/placeholders/p15.jpg"
+	closingFrames.push(await exportStillCard(card, `c${String(i + 1).padStart(2, "0")}`, fallbackSrc))
+}
 
 const gridItems = library.items.slice(0, 90)
 const libraryGrid = Array.from({ length: 90 }, (_, i) => {
@@ -215,16 +307,17 @@ const libraryGrid = Array.from({ length: 90 }, (_, i) => {
 const firstFrameItem = mainFrames[0]?.items[0]
 const heroThumb = firstFrameItem?.poster ?? (firstFrameItem?.kind === "photo" ? firstFrameItem.src : mainFrames[0]?.thumb) ?? "assets/placeholders/p01.jpg"
 const heroVideo = firstFrameItem?.kind === "video" ? firstFrameItem.src : ""
+const avatarSrc = existsSync(join(project, "assets", "avatar.jpg")) ? "assets/avatar.jpg" : heroThumb
 const manifestData = {
 	year,
 	yearShort: `'${year.slice(-2)}`,
-	handle: "@zec.har.iah",
-	handleUpper: "@ZEC.HAR.IAH",
+	handle: "@zectsw",
+	handleUpper: "@ZECTSW",
 	audioSrc: "assets/audio.mp3",
 	intro: {
 		coverSubtitle: `${library.items.length.toLocaleString()} MEMORIES`,
 		librarySubtitle: `${year} · ${library.items.length.toLocaleString()} Photos`,
-		avatarSrc: heroThumb,
+		avatarSrc,
 		heroAlbumTitle: `${year} Rewind`,
 		heroVideoSrc: heroVideo,
 		introThumbSrc: heroThumb,

@@ -1,16 +1,19 @@
 import * as DialogPrimitive from "@radix-ui/react-dialog"
-import { ExternalLink, Loader2, Pause, Play, RotateCcw, Volume2, VolumeX, X } from "lucide-react"
+import { AlertTriangle, ExternalLink, Loader2, Pause, Play, RotateCcw, Sparkles, Volume2, VolumeX, X } from "lucide-react"
 import { useEffect, useRef, useState } from "react"
 import { Button } from "@/components/ui/button"
 import { frameIndexAtSongTime, MAIN_BEATS, RAPID_BEATS, REWIND_TOTAL_DURATION } from "@/lib/rewindTiming"
+import { BURST, type FrameKey } from "@/lib/types"
 import { clamp, pad } from "@/lib/utils"
 
 interface RewindPreviewModalProps {
 	open: boolean
 	year: string
 	startFrameIdx?: number
+	/** Explicit song timestamp override (e.g. RAPID_BEATS[0] when opened from Burst Studio) */
+	startTime?: number
 	onClose: () => void
-	onJumpToFrame: (idx: number) => void
+	onJumpToFrame: (key: FrameKey) => void
 }
 
 interface RewindIframeWindow extends Window {
@@ -27,13 +30,14 @@ interface RewindIframeWindow extends Window {
  * 100% pixel-identical to the exported video (Act 1 Apple Photos intro, Act 2 Liquid Glass + 6-band spectrum
  * + vertical portrait filmstrip + animated year rail, Act 3 24-card burst, Act 4 4-frame closing stack).
  */
-export function RewindPreviewModal({ open, year, startFrameIdx = 0, onClose, onJumpToFrame }: RewindPreviewModalProps) {
+export function RewindPreviewModal({ open, year, startFrameIdx = 0, startTime, onClose, onJumpToFrame }: RewindPreviewModalProps) {
 	const iframeRef = useRef<HTMLIFrameElement>(null)
 	const stageWrapRef = useRef<HTMLDivElement>(null)
 	const audioRef = useRef<HTMLAudioElement | null>(null)
 	const trackRef = useRef<HTMLDivElement>(null)
 
 	const [ready, setReady] = useState(false)
+	const [loadError, setLoadError] = useState<string | null>(null)
 	const [playing, setPlaying] = useState(false)
 	const [muted, setMuted] = useState(false)
 	const [time, setTime] = useState(0)
@@ -44,6 +48,7 @@ export function RewindPreviewModal({ open, year, startFrameIdx = 0, onClose, onJ
 	useEffect(() => {
 		if (!open) return
 		setReady(false)
+		setLoadError(null)
 		setIframeNonce(n => n + 1)
 		const update = () => {
 			const el = stageWrapRef.current
@@ -103,13 +108,18 @@ export function RewindPreviewModal({ open, year, startFrameIdx = 0, onClose, onJ
 		})
 	}
 
-	// Detect as soon as __timelines.main is registered in the iframe (instead of waiting for every image's load event).
+	// Detect as soon as __timelines.main is registered in the iframe (and report clearly if it fails to initialize).
 	useEffect(() => {
 		if (!open || ready) return
+		const startedAt = Date.now()
 		const id = setInterval(() => {
 			const win = iframeRef.current?.contentWindow as RewindIframeWindow | null
 			if (win?.__timelines?.main) {
 				setReady(true)
+				setLoadError(null)
+				clearInterval(id)
+			} else if (Date.now() - startedAt > 8000) {
+				setLoadError("Preview timeline did not initialize. Try reloading or restarting the organizer server.")
 				clearInterval(id)
 			}
 		}, 60)
@@ -119,7 +129,12 @@ export function RewindPreviewModal({ open, year, startFrameIdx = 0, onClose, onJ
 	// Start audio & rAF sync loop once the real index.html iframe finishes loading.
 	useEffect(() => {
 		if (!open || !ready) return
-		const initialT = startFrameIdx > 0 && startFrameIdx < MAIN_BEATS.length ? MAIN_BEATS[startFrameIdx] : 0
+		const initialT =
+			startTime !== undefined
+				? clamp(startTime, 0, REWIND_TOTAL_DURATION)
+				: startFrameIdx > 0 && startFrameIdx < MAIN_BEATS.length
+					? MAIN_BEATS[startFrameIdx]
+					: 0
 		const audio = new Audio("/rewind-assets/audio.mp3")
 		audio.currentTime = initialT
 		audio.muted = muted
@@ -151,7 +166,7 @@ export function RewindPreviewModal({ open, year, startFrameIdx = 0, onClose, onJ
 			audioRef.current = null
 			setPlaying(false)
 		}
-	}, [open, ready, startFrameIdx])
+	}, [open, ready, startFrameIdx, startTime])
 
 	useEffect(() => {
 		if (audioRef.current) audioRef.current.muted = muted
@@ -196,7 +211,7 @@ export function RewindPreviewModal({ open, year, startFrameIdx = 0, onClose, onJ
 		pos.section === "intro"
 			? "Act 1 · Apple Photos Intro"
 			: pos.section === "main"
-				? `Act 2 · Beat ${pad(pos.index + 1)} / 80`
+				? `Act 2 · Beat ${pad(pos.index + 1)} / ${MAIN_BEATS.length}`
 				: pos.section === "burst"
 					? `Act 3 · Burst ${pad(pos.index + 1)} / 24`
 					: `Act 4 · Closing Stack ${pos.index + 1} / 4`
@@ -235,6 +250,19 @@ export function RewindPreviewModal({ open, year, startFrameIdx = 0, onClose, onJ
 									Edit Frame {pad(pos.index + 1)}
 								</Button>
 							)}
+							{(pos.section === "burst" || pos.section === "outro") && (
+								<Button
+									variant="secondary"
+									size="xs"
+									onClick={() => {
+										onJumpToFrame(BURST)
+										onClose()
+									}}
+								>
+									<Sparkles className="h-3 w-3 text-sky-400" />
+									Edit Burst
+								</Button>
+							)}
 							<Button variant="secondary" size="icon-sm" onClick={onClose} aria-label="Close preview">
 								<X className="h-4 w-4" />
 							</Button>
@@ -248,9 +276,29 @@ export function RewindPreviewModal({ open, year, startFrameIdx = 0, onClose, onJ
 							className="relative overflow-hidden rounded-2xl bg-black shadow-[0_24px_80px_rgba(0,0,0,0.85)] ring-1 ring-white/15"
 						>
 							{!ready && (
-								<div className="absolute inset-0 z-10 flex items-center justify-center gap-2 bg-black text-xs text-muted-foreground">
-									<Loader2 className="h-4 w-4 animate-spin text-primary" />
-									<span>Loading {year} composition…</span>
+								<div className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-3 bg-black p-6 text-center text-xs text-muted-foreground">
+									{loadError ? (
+										<>
+											<AlertTriangle className="h-5 w-5 text-warning" />
+											<p className="max-w-[240px] text-foreground">{loadError}</p>
+											<Button
+												variant="secondary"
+												size="xs"
+												onClick={() => {
+													setLoadError(null)
+													setIframeNonce(n => n + 1)
+												}}
+											>
+												<RotateCcw className="h-3 w-3" />
+												Retry
+											</Button>
+										</>
+									) : (
+										<div className="flex items-center gap-2">
+											<Loader2 className="h-4 w-4 animate-spin text-primary" />
+											<span>Loading {year} composition…</span>
+										</div>
+									)}
 								</div>
 							)}
 							<iframe
@@ -258,7 +306,15 @@ export function RewindPreviewModal({ open, year, startFrameIdx = 0, onClose, onJ
 								ref={iframeRef}
 								src={`/rewind-preview/?v=${iframeNonce}`}
 								title={`Rewind ${year} live preview`}
-								onLoad={() => setReady(true)}
+								onLoad={() => {
+									const win = iframeRef.current?.contentWindow as RewindIframeWindow | null
+									if (win?.__timelines?.main) {
+										setReady(true)
+										setLoadError(null)
+									} else {
+										setLoadError("Preview failed to load manifest.js. Restart the organizer server and retry.")
+									}
+								}}
 								style={{
 									width: 1080,
 									height: 1920,

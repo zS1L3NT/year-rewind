@@ -3,6 +3,7 @@ import { useMemo, useRef, useState } from "react"
 import { MediaBadge } from "@/components/MediaBadge"
 import { Button } from "@/components/ui/button"
 import { Slider } from "@/components/ui/slider"
+import { allBurstItems } from "@/lib/burst"
 import { BURST, type FrameKey, type LibraryItem, type MediaKind, type Plan } from "@/lib/types"
 import { clock, cn, mediaSrc, pad } from "@/lib/utils"
 
@@ -213,9 +214,10 @@ export function LibraryPanel({
 
 	const entryMap = useMemo(() => {
 		const m = new Map<string, { trim?: { start: number; end: number }; still?: boolean }>()
-		for (const f of [...plan.frames, plan.burst]) {
+		for (const f of plan.frames) {
 			for (const x of f.items) m.set(x.id, x)
 		}
+		for (const x of allBurstItems(plan.burst)) m.set(x.id, x)
 		return m
 	}, [plan])
 

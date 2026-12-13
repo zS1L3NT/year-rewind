@@ -1,11 +1,18 @@
 // Local organizer UI for sorting src/<year>/media into src/<year>/frames.json.
 // Usage: bun tools/organizer/server.ts [year] [--port 4180]
-import { existsSync, renameSync, statSync } from "node:fs"
+import { existsSync, mkdirSync, renameSync, statSync } from "node:fs"
 import { join, normalize, resolve } from "node:path"
 import { parseArgs } from "node:util"
+import {
+	BURST_CLOSING_TARGET,
+	BURST_MAIN_TARGET,
+	burstCardAsFrame,
+	normalizeBurst,
+	resolveAllBurstPlacements
+} from "./src/lib/burst"
 import { layoutCapacity, resolveLayout } from "./src/lib/layouts"
 import { analyzeFrameTiming, MAIN_BEATS } from "./src/lib/rewindTiming"
-import type { Frame, LibraryItem, Plan } from "./src/lib/types"
+import type { BurstCard, Frame, LibraryItem, Plan } from "./src/lib/types"
 
 const { values, positionals } = parseArgs({
 	args: Bun.argv.slice(2),
@@ -125,6 +132,79 @@ const startExportJob = (quality: "preview" | "full") => {
 	})()
 }
 
+// On-demand still-frame extraction from video/Live Photo proxies, cached in previews/<id>/stills/ (gitignored).
+let libraryCache: { mtime: number; byId: Map<string, LibraryItem> } | null = null
+const getLibraryById = async () => {
+	const libPath = join(media, "library.json")
+	const mtime = statSync(libPath).mtimeMs
+	if (libraryCache && libraryCache.mtime === mtime) return libraryCache.byId
+	const data = (await Bun.file(libPath).json()) as { items: LibraryItem[] }
+	const byId = new Map(data.items.map(i => [i.id, i]))
+	libraryCache = { mtime, byId }
+	return byId
+}
+
+const inflightStills = new Map<string, Promise<string | null>>()
+
+const extractStillFrame = async (id: string, rawTime: number): Promise<string | null> => {
+	const byId = await getLibraryById()
+	const item = byId.get(id)
+	if (!item) return null
+	const videoRel = item.proxy ?? item.motion
+	if (!videoRel) return join(media, item.view)
+
+	const maxT = item.duration ? Math.max(0, item.duration - 0.04) : Math.max(0, rawTime)
+	const t = Math.max(0, Math.min(rawTime, maxT))
+	const ms = Math.round(t * 1000)
+	const stillsDir = join(media, "previews", id, "stills")
+	const outPath = join(stillsDir, `t_${ms}.jpg`)
+	if (existsSync(outPath)) return outPath
+
+	const key = `${id}:${ms}`
+	let job = inflightStills.get(key)
+	if (!job) {
+		job = (async () => {
+			mkdirSync(stillsDir, { recursive: true })
+			const inPath = join(media, videoRel)
+			const tryExtract = async (seekSec: number) => {
+				const proc = Bun.spawn(
+					[
+						"ffmpeg", "-y", "-v", "error",
+						"-ss", seekSec.toFixed(3),
+						"-i", inPath,
+						"-frames:v", "1",
+						"-vf", "scale='min(1600,iw)':-2",
+						"-q:v", "2",
+						outPath
+					],
+					{ stdout: "ignore", stderr: "ignore" }
+				)
+				await proc.exited
+				return existsSync(outPath) && statSync(outPath).size > 0
+			}
+			if (await tryExtract(t)) return outPath
+			if (t > 0.15 && (await tryExtract(Math.max(0, t - 0.15)))) return outPath
+			return join(media, item.view)
+		})().finally(() => inflightStills.delete(key))
+		inflightStills.set(key, job)
+	}
+	return job
+}
+
+const serveStill = async (idRaw: string, req: Request) => {
+	const id = decodeURIComponent(idRaw)
+	if (!id || id.includes("/") || id.includes("..")) return new Response("Bad id", { status: 400 })
+	const t = Number(new URL(req.url).searchParams.get("t")) || 0
+	const outPath = await extractStillFrame(id, t)
+	if (!outPath || !existsSync(outPath)) return new Response("Not found", { status: 404 })
+	return new Response(Bun.file(outPath), {
+		headers: {
+			"content-type": "image/jpeg",
+			"cache-control": "public, max-age=31536000, immutable"
+		}
+	})
+}
+
 // Generates live window.REWIND_DATA in-memory from current frames.json + library.json
 // so /rewind-preview/ renders the EXACT src/<year>/index.html with your real edited frames.
 const buildLiveManifestJs = async () => {
@@ -180,16 +260,57 @@ const buildLiveManifestJs = async () => {
 		}
 	})
 
-	const burstSource = plan.burst.items.map(x => byId.get(x.id)).filter((m): m is LibraryItem => Boolean(m))
-	const burstFrames = Array.from({ length: 24 }, (_, i) => {
-		const m = burstSource.length ? burstSource[i % burstSource.length] : library.items[i % library.items.length]
-		return { src: m ? `media/${m.view}` : "assets/placeholders/p02.jpg" }
+	const burst = normalizeBurst(plan.burst)
+	const mapStillCard = (card: BurstCard | undefined, fallbackSrc: string) => {
+		if (!card || !card.items.length) {
+			return { type: "full", bubbles: undefined, items: [{ src: fallbackSrc }] }
+		}
+		const asFrame = burstCardAsFrame(card)
+		const { kind, bubbles } = resolveLayout(asFrame, byId)
+		const shown = card.items.filter(x => byId.has(x.id)).slice(0, layoutCapacity(kind))
+		const mapped = shown.map(x => {
+			const m = byId.get(x.id)!
+			const fx = Math.round((x.focus?.x ?? 0.5) * 100)
+			const fy = Math.round((x.focus?.y ?? 0.5) * 100)
+			const src =
+				x.stillTime !== undefined && (m.proxy || m.motion)
+					? `still/${encodeURIComponent(m.id)}?t=${x.stillTime.toFixed(3)}`
+					: `media/${m.view}`
+			return {
+				src,
+				position: `${fx}% ${fy}%`,
+				zoom: x.zoom && x.zoom > 1 ? x.zoom : undefined
+			}
+		})
+		return {
+			type: kind,
+			bubbles: bubbles.length ? bubbles : undefined,
+			items: mapped.length ? mapped : [{ src: fallbackSrc }]
+		}
+	}
+
+	const validBurstCards = burst.frames.filter(c => c.items.some(x => byId.has(x.id)))
+	const resolvedPlacements = resolveAllBurstPlacements(burst)
+	const burstFrames = Array.from({ length: BURST_MAIN_TARGET }, (_, i) => {
+		const card = validBurstCards.length ? validBurstCards[i % validBurstCards.length] : undefined
+		const fallbackLib = library.items[i % Math.max(1, library.items.length)]
+		const fallbackSrc = fallbackLib ? `media/${fallbackLib.view}` : "assets/placeholders/p02.jpg"
+		return {
+			...mapStillCard(card, fallbackSrc),
+			placement: resolvedPlacements[i]
+		}
 	})
-	const closingFrames = Array.from({ length: 4 }, (_, i) => {
-		const m = burstSource.length
-			? burstSource[(burstSource.length - 4 + i + burstSource.length) % burstSource.length]
-			: library.items[i % library.items.length]
-		return { src: m ? `media/${m.view}` : "assets/placeholders/p15.jpg" }
+
+	const validClosingCards = burst.closing.filter(c => c.items.some(x => byId.has(x.id)))
+	const closingFrames = Array.from({ length: BURST_CLOSING_TARGET }, (_, i) => {
+		const card = validClosingCards.length
+			? validClosingCards[i % validClosingCards.length]
+			: validBurstCards.length
+				? validBurstCards[(validBurstCards.length - BURST_CLOSING_TARGET + i + validBurstCards.length) % validBurstCards.length]
+				: undefined
+		const fallbackLib = library.items[i % Math.max(1, library.items.length)]
+		const fallbackSrc = fallbackLib ? `media/${fallbackLib.view}` : "assets/placeholders/p15.jpg"
+		return mapStillCard(card, fallbackSrc)
 	})
 
 	const gridItems = library.items.slice(0, 90)
@@ -201,16 +322,17 @@ const buildLiveManifestJs = async () => {
 	const firstFrameItem = mainFrames[0]?.items[0]
 	const heroThumb = firstFrameItem?.poster ?? (firstFrameItem?.kind === "photo" ? firstFrameItem.src : mainFrames[0]?.thumb) ?? "assets/placeholders/p01.jpg"
 	const heroVideo = firstFrameItem?.kind === "video" ? firstFrameItem.src : ""
+	const avatarSrc = existsSync(join(assetsDir, "avatar.jpg")) ? "assets/avatar.jpg" : heroThumb
 	const data = {
 		year,
 		yearShort: `'${year.slice(-2)}`,
-		handle: "@zec.har.iah",
-		handleUpper: "@ZEC.HAR.IAH",
+		handle: "@zectsw",
+		handleUpper: "@ZECTSW",
 		audioSrc: "assets/audio.mp3",
 		intro: {
 			coverSubtitle: `${library.items.length.toLocaleString()} MEMORIES`,
 			librarySubtitle: `${year} · ${library.items.length.toLocaleString()} Photos`,
-			avatarSrc: heroThumb,
+			avatarSrc,
 			heroAlbumTitle: `${year} Rewind`,
 			heroVideoSrc: heroVideo,
 			introThumbSrc: heroThumb,
@@ -290,6 +412,9 @@ const server = Bun.serve({
 				mtimeMs: existsSync(file) ? statSync(file).mtimeMs : null
 			})
 		}
+		if (pathname.startsWith("/api/still/")) {
+			return serveStill(pathname.slice(11), req)
+		}
 		if (pathname === "/rewind-preview" || pathname === "/rewind-preview/") {
 			const htmlPath = join(project, "index.html")
 			if (!existsSync(htmlPath)) return new Response("No index.html found for this year", { status: 404 })
@@ -301,6 +426,9 @@ const server = Bun.serve({
 			return new Response(await buildLiveManifestJs(), {
 				headers: { "content-type": "application/javascript; charset=utf-8", "cache-control": "no-store" }
 			})
+		}
+		if (pathname.startsWith("/rewind-preview/still/")) {
+			return serveStill(pathname.slice(22), req)
 		}
 		if (pathname.startsWith("/rewind-preview/")) {
 			return serve(project, pathname.slice(16), req)
