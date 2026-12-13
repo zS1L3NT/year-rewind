@@ -54,6 +54,7 @@ A `library.json` item:
 	"favorite": true,
 	"kind": "live",
 	"duration": 2.87,
+	"fps": 29.83,
 	"original": "originals/7F05F972-.../IMG_9169.HEIC",
 	"motion": "originals/7F05F972-.../IMG_9169.mov",
 	"thumb": "previews/7F05F972-.../thumb.jpg",
@@ -65,7 +66,8 @@ A `library.json` item:
 - `id` is the Photos UUID, which stays the same across re-imports.
 - `width` and `height` are what Photos reports, which reflects any crop made in Photos. The original can have a different shape, so measure the original when the exact shape matters.
 - `kind` is `photo`, `live` (a photo with a paired `.mov`) or `video`.
-- `duration`, `motion` and `proxy` exist only for `live` and `video`.
+- `duration`, `fps`, `motion` and `proxy` exist only for `live` and `video`.
+- `fps` is the average frame rate of `motion`. Live Photos have a variable frame rate, so for them it is the mean.
 - Paths are relative to `src/<year>/media/`.
 - Use `original` and `motion` for the final render. The proxies are for previewing only: they are smaller and lose HDR.
 
@@ -160,6 +162,17 @@ Clipping and the still-or-live choice are made in the organizer's viewer (see th
 - `crop` is a fraction of the original's width and height, so it does not depend on the preview size.
 - To inspect media, read the frame's `notes`, run `ffprobe` on the originals, and pull stills with `ffmpeg -ss <seconds> -i <file> -frames:v 1 <out>.jpg`.
 - Rendered cuts go to `src/<year>/assets/frames/<NN>/` with `ffmpeg`, from `original` and `motion` and never from the proxies.
+
+### Even Trim Lengths
+
+The rewind renders at 60 fps, and each main frame lasts one beat (about 0.37 s or 0.40 s, because the cuts sit on a 1/30 s grid). A moving clip longer than its beat is sped up to fit it exactly. The trim length sets that speed, and that speed decides whether the clip plays evenly:
+
+- **Even:** every rendered 60 fps frame moves the source forward by the same whole number of frames (every frame, every 2nd, every 3rd, and so on), or a clip under 60 fps holds every frame for the same time.
+- **Judder:** any other speed. For example, 1.36 source frames per rendered frame alternates between steps of 1 and 2 frames, so motion stutters. Two nearby trims such as 0.96 s and 0.99 s can then show almost the same frames.
+
+The even trim lengths for a clip are `k × beat × 60 / fps`, plus real time (one beat). For a 30 fps clip on a 0.367 s beat that is 0.37, 0.73 (every frame), 1.47 (every 2nd frame), 2.20 s and so on. For a 59.94 fps clip it is every multiple of the beat. `optimalClipDurations` in `tools/organizer/src/lib/rewindTiming.ts` computes them from the beat list, so a new song or a frame moved to another beat changes them automatically.
+
+The organizer warns after every trim that judders and offers a one-click snap to the nearest even length. The clip panel shows the cadence with snap buttons, and judder frames carry the amber warning on the board. When a frame has several moving clips, snap each trim and then use **Match all**: matched clips all fill the beat, so each one plays at its own even cadence. The speed you match to does not change the render, because the whole frame is then rescaled to fit the beat. Live Photos have a variable frame rate, so for them an even length is the best you can get, not an exact fit.
 
 ## Step 4: Compose Frames (AI)
 

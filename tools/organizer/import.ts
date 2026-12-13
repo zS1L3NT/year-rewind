@@ -26,6 +26,7 @@ type Item = {
 	favorite: boolean
 	kind: "photo" | "live" | "video"
 	duration?: number
+	fps?: number
 	original: string
 	motion?: string
 	thumb: string
@@ -69,6 +70,14 @@ if (pending.length) {
 const isVideo = (name: string) => /\.(mov|mp4|m4v)$/i.test(name)
 const probe = async (file: string) =>
 	Number(await run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", file]))
+// Average rate, not r_frame_rate: Live Photos are variable-rate and often report a 600 fps timebase there.
+const probeFps = async (file: string) => {
+	const [num, den] = (await run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=avg_frame_rate", "-of", "default=nw=1:nk=1", file]))
+		.trim()
+		.split("/")
+		.map(Number)
+	return den ? Math.round((num / den) * 100) / 100 : undefined
+}
 const sips = (src: string, out: string, size: number) =>
 	run(["sips", "-s", "format", "jpeg", "-s", "formatOptions", "82", "-Z", String(size), src, "--out", out])
 const frame = (src: string, out: string, size: number) =>
@@ -110,6 +119,7 @@ await Promise.all(
 				item.motion = `originals/${id}/${motion}`
 				item.proxy = `previews/${id}/motion.mp4`
 				item.duration = Math.round((await probe(path(item.motion))) * 100) / 100
+				item.fps = await probeFps(path(item.motion))
 				if (!existsSync(path(item.proxy))) await transcode(path(item.motion), path(item.proxy))
 			}
 			for (const [rel, size] of [[item.thumb, 480], [item.view, 1600]] as const) {

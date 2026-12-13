@@ -15,7 +15,8 @@
 			"view": "previews/7F05F972-7E9D-43EB-8960-E3E122202A1A/view.jpg",
 			"motion": "originals/7F05F972-7E9D-43EB-8960-E3E122202A1A/IMG_9169.mov",
 			"proxy": "previews/7F05F972-7E9D-43EB-8960-E3E122202A1A/motion.mp4",
-			"duration": 2.9
+			"duration": 2.9,
+			"fps": 28.06
 		},
 		{
 			"id": "EC80DD5E-9FA9-45F9-981E-F622A1AC3CED",
@@ -30,7 +31,8 @@
 			"view": "previews/EC80DD5E-9FA9-45F9-981E-F622A1AC3CED/view.jpg",
 			"motion": "originals/EC80DD5E-9FA9-45F9-981E-F622A1AC3CED/IMG_9234.mov",
 			"proxy": "previews/EC80DD5E-9FA9-45F9-981E-F622A1AC3CED/motion.mp4",
-			"duration": 2.33
+			"duration": 2.33,
+			"fps": 21.28
 		},
 		{
 			"id": "52B0C861-F2E1-4855-8393-36622B1205D6",
@@ -105,7 +107,8 @@
 			"view": "previews/AC84E540-631D-45F4-B13D-83700E25FEC9/view.jpg",
 			"motion": "originals/AC84E540-631D-45F4-B13D-83700E25FEC9/IMG_9280.mov",
 			"proxy": "previews/AC84E540-631D-45F4-B13D-83700E25FEC9/motion.mp4",
-			"duration": 1.17
+			"duration": 1.17,
+			"fps": 17.84
 		},
 		{
 			"id": "5CB2F195-B7E1-4CB2-A45C-C9D941B38D3E",
@@ -156,7 +159,8 @@
 			"view": "previews/4C84688A-CD24-48A4-8269-19F63762CD8E/view.jpg",
 			"motion": "originals/4C84688A-CD24-48A4-8269-19F63762CD8E/IMG_9303.mov",
 			"proxy": "previews/4C84688A-CD24-48A4-8269-19F63762CD8E/motion.mp4",
-			"duration": 1.53
+			"duration": 1.53,
+			"fps": 14.97
 		},
 		{
 			"id": "C381E858-50F5-4487-926C-EC2FA4739CF6",
@@ -171,7 +175,8 @@
 			"view": "previews/C381E858-50F5-4487-926C-EC2FA4739CF6/view.jpg",
 			"motion": "originals/C381E858-50F5-4487-926C-EC2FA4739CF6/IMG_9482.MOV",
 			"proxy": "previews/C381E858-50F5-4487-926C-EC2FA4739CF6/motion.mp4",
-			"duration": 6.22
+			"duration": 6.22,
+			"fps": 59.94
 		},
 		{
 			"id": "537FA217-EEB3-422E-8125-5C8D89D404FD",
@@ -186,7 +191,8 @@
 			"view": "previews/537FA217-EEB3-422E-8125-5C8D89D404FD/view.jpg",
 			"motion": "originals/537FA217-EEB3-422E-8125-5C8D89D404FD/IMG_9484.mov",
 			"proxy": "previews/537FA217-EEB3-422E-8125-5C8D89D404FD/motion.mp4",
-			"duration": 2.87
+			"duration": 2.87,
+			"fps": 18.79
 		},
 		{
 			"id": "37C5EF49-DD7D-4085-A145-05021CF7DF2D",
@@ -201,7 +207,8 @@
 			"view": "previews/37C5EF49-DD7D-4085-A145-05021CF7DF2D/view.jpg",
 			"motion": "originals/37C5EF49-DD7D-4085-A145-05021CF7DF2D/IMG_9492.mov",
 			"proxy": "previews/37C5EF49-DD7D-4085-A145-05021CF7DF2D/motion.mp4",
-			"duration": 2.27
+			"duration": 2.27,
+			"fps": 28.25
 		},
 		{
 			"id": "516EDB2A-29DF-4F85-ADE0-79FB30B80007",
@@ -216,7 +223,8 @@
 			"view": "previews/516EDB2A-29DF-4F85-ADE0-79FB30B80007/view.jpg",
 			"motion": "originals/516EDB2A-29DF-4F85-ADE0-79FB30B80007/IMG_9513.MOV",
 			"proxy": "previews/516EDB2A-29DF-4F85-ADE0-79FB30B80007/motion.mp4",
-			"duration": 9.21
+			"duration": 9.21,
+			"fps": 59.95
 		},
 		{
 			"id": "E4445D71-6398-4FE0-98AF-16F5FEF4B878",
@@ -246,7 +254,8 @@
 			"view": "previews/026F2E70-FD47-477F-8156-8D2F2344E869/view.jpg",
 			"motion": "originals/026F2E70-FD47-477F-8156-8D2F2344E869/IMG_9534.mov",
 			"proxy": "previews/026F2E70-FD47-477F-8156-8D2F2344E869/motion.mp4",
-			"duration": 2.23
+			"duration": 2.23,
+			"fps": 23.14
 		},
 		{
 			"id": "0CD5FD91-2E30-4692-A662-216BCEB5ED9C",
@@ -276,7 +285,8 @@
 			"view": "previews/EAC00341-68F9-4533-93A2-D24FE762AF4D/view.jpg",
 			"motion": "originals/EAC00341-68F9-4533-93A2-D24FE762AF4D/IMG_9652.mov",
 			"proxy": "previews/EAC00341-68F9-4533-93A2-D24FE762AF4D/motion.mp4",
-			"duration": 1.88
+			"duration": 1.88,
+			"fps": 28.75
 		},
 		{
 			"id": "C7A01E22-53B6-4A81-8B5F-BD3048656EB9",
@@ -291,7 +301,8 @@
 			"view": "previews/C7A01E22-53B6-4A81-8B5F-BD3048656EB9/view.jpg",
 			"motion": "originals/C7A01E22-53B6-4A81-8B5F-BD3048656EB9/IMG_9660.mov",
 			"proxy": "previews/C7A01E22-53B6-4A81-8B5F-BD3048656EB9/motion.mp4",
-			"duration": 2.73
+			"duration": 2.73,
+			"fps": 24.85
 		},
 		{
 			"id": "4E454EDE-9A5F-497B-B3F9-751BC2EF40A6",
@@ -318,7 +329,8 @@
 			"view": "previews/D3CD71AA-74C9-4506-A95F-37726C795265/view.jpg",
 			"motion": "originals/D3CD71AA-74C9-4506-A95F-37726C795265/IMG_9723.mov",
 			"proxy": "previews/D3CD71AA-74C9-4506-A95F-37726C795265/motion.mp4",
-			"duration": 2.65
+			"duration": 2.65,
+			"fps": 29.09
 		},
 		{
 			"id": "25E7E0A5-6040-46D9-8AD4-42CCE31A3100",
@@ -333,7 +345,8 @@
 			"view": "previews/25E7E0A5-6040-46D9-8AD4-42CCE31A3100/view.jpg",
 			"motion": "originals/25E7E0A5-6040-46D9-8AD4-42CCE31A3100/IMG_9745.mov",
 			"proxy": "previews/25E7E0A5-6040-46D9-8AD4-42CCE31A3100/motion.mp4",
-			"duration": 2.81
+			"duration": 2.81,
+			"fps": 29.16
 		},
 		{
 			"id": "92D1A906-4CBF-4008-A9B5-C7D044AA0FA7",
@@ -348,7 +361,8 @@
 			"view": "previews/92D1A906-4CBF-4008-A9B5-C7D044AA0FA7/view.jpg",
 			"motion": "originals/92D1A906-4CBF-4008-A9B5-C7D044AA0FA7/IMG_9752.mov",
 			"proxy": "previews/92D1A906-4CBF-4008-A9B5-C7D044AA0FA7/motion.mp4",
-			"duration": 2.3
+			"duration": 2.3,
+			"fps": 20.68
 		},
 		{
 			"id": "FD50ACAE-D46D-4CAB-B6EF-5D6A9ED5F04E",
@@ -363,7 +377,8 @@
 			"view": "previews/FD50ACAE-D46D-4CAB-B6EF-5D6A9ED5F04E/view.jpg",
 			"motion": "originals/FD50ACAE-D46D-4CAB-B6EF-5D6A9ED5F04E/copy_9E21C3CE-9968-4B4E-88B9-26A718D32E62.mov",
 			"proxy": "previews/FD50ACAE-D46D-4CAB-B6EF-5D6A9ED5F04E/motion.mp4",
-			"duration": 10.3
+			"duration": 10.3,
+			"fps": 30
 		},
 		{
 			"id": "E0011D91-E895-4428-9F32-9FBDCDF8FB82",
@@ -378,7 +393,8 @@
 			"view": "previews/E0011D91-E895-4428-9F32-9FBDCDF8FB82/view.jpg",
 			"motion": "originals/E0011D91-E895-4428-9F32-9FBDCDF8FB82/IMG_9790.mov",
 			"proxy": "previews/E0011D91-E895-4428-9F32-9FBDCDF8FB82/motion.mp4",
-			"duration": 0.94
+			"duration": 0.94,
+			"fps": 12.12
 		},
 		{
 			"id": "9591B263-36D9-48CB-AD3F-3D1C2BEAFAC8",
@@ -405,7 +421,8 @@
 			"view": "previews/946C72FA-E8DE-46A7-B592-51148BFEE11A/view.jpg",
 			"motion": "originals/946C72FA-E8DE-46A7-B592-51148BFEE11A/IMG_9859.MOV",
 			"proxy": "previews/946C72FA-E8DE-46A7-B592-51148BFEE11A/motion.mp4",
-			"duration": 15.48
+			"duration": 15.48,
+			"fps": 59.95
 		},
 		{
 			"id": "F380555E-6CBC-41B7-AEDF-A2591BEC6214",
@@ -420,7 +437,8 @@
 			"view": "previews/F380555E-6CBC-41B7-AEDF-A2591BEC6214/view.jpg",
 			"motion": "originals/F380555E-6CBC-41B7-AEDF-A2591BEC6214/IMG_9884.MOV",
 			"proxy": "previews/F380555E-6CBC-41B7-AEDF-A2591BEC6214/motion.mp4",
-			"duration": 17.53
+			"duration": 17.53,
+			"fps": 59.95
 		},
 		{
 			"id": "39D598EA-132A-4C3C-83EB-E12670CCC282",
@@ -435,7 +453,8 @@
 			"view": "previews/39D598EA-132A-4C3C-83EB-E12670CCC282/view.jpg",
 			"motion": "originals/39D598EA-132A-4C3C-83EB-E12670CCC282/IMG_9905.mov",
 			"proxy": "previews/39D598EA-132A-4C3C-83EB-E12670CCC282/motion.mp4",
-			"duration": 2.95
+			"duration": 2.95,
+			"fps": 23.04
 		},
 		{
 			"id": "F78A76CE-A947-4FE4-8D40-3FEE666F3E98",
@@ -450,7 +469,8 @@
 			"view": "previews/F78A76CE-A947-4FE4-8D40-3FEE666F3E98/view.jpg",
 			"motion": "originals/F78A76CE-A947-4FE4-8D40-3FEE666F3E98/IMG_9979.mov",
 			"proxy": "previews/F78A76CE-A947-4FE4-8D40-3FEE666F3E98/motion.mp4",
-			"duration": 2.48
+			"duration": 2.48,
+			"fps": 29.46
 		},
 		{
 			"id": "5EF9F5DD-E039-44C2-9E7C-2673C0E26C79",
@@ -465,7 +485,8 @@
 			"view": "previews/5EF9F5DD-E039-44C2-9E7C-2673C0E26C79/view.jpg",
 			"motion": "originals/5EF9F5DD-E039-44C2-9E7C-2673C0E26C79/IMG_9995.mov",
 			"proxy": "previews/5EF9F5DD-E039-44C2-9E7C-2673C0E26C79/motion.mp4",
-			"duration": 1.41
+			"duration": 1.41,
+			"fps": 7.79
 		},
 		{
 			"id": "FB24B71E-B72F-4CC7-AC8D-96C265CB7330",
@@ -480,7 +501,8 @@
 			"view": "previews/FB24B71E-B72F-4CC7-AC8D-96C265CB7330/view.jpg",
 			"motion": "originals/FB24B71E-B72F-4CC7-AC8D-96C265CB7330/IMG_0044.MOV",
 			"proxy": "previews/FB24B71E-B72F-4CC7-AC8D-96C265CB7330/motion.mp4",
-			"duration": 87.09
+			"duration": 87.09,
+			"fps": 59.94
 		},
 		{
 			"id": "7E26366A-D5EA-44DE-9C6A-C92DACC44825",
@@ -519,7 +541,8 @@
 			"view": "previews/26AD2D9F-E74C-4391-A177-EB047040D14B/view.jpg",
 			"motion": "originals/26AD2D9F-E74C-4391-A177-EB047040D14B/IMG_0055.mov",
 			"proxy": "previews/26AD2D9F-E74C-4391-A177-EB047040D14B/motion.mp4",
-			"duration": 2.12
+			"duration": 2.12,
+			"fps": 20.74
 		},
 		{
 			"id": "04DF551C-6F6E-4104-9D8C-7BFD57845E87",
@@ -534,7 +557,8 @@
 			"view": "previews/04DF551C-6F6E-4104-9D8C-7BFD57845E87/view.jpg",
 			"motion": "originals/04DF551C-6F6E-4104-9D8C-7BFD57845E87/IMG_0078.mov",
 			"proxy": "previews/04DF551C-6F6E-4104-9D8C-7BFD57845E87/motion.mp4",
-			"duration": 1.87
+			"duration": 1.87,
+			"fps": 15.06
 		},
 		{
 			"id": "3B662993-8EF4-4FB2-A421-54DAAAC8DEA0",
@@ -549,7 +573,8 @@
 			"view": "previews/3B662993-8EF4-4FB2-A421-54DAAAC8DEA0/view.jpg",
 			"motion": "originals/3B662993-8EF4-4FB2-A421-54DAAAC8DEA0/IMG_0088.mov",
 			"proxy": "previews/3B662993-8EF4-4FB2-A421-54DAAAC8DEA0/motion.mp4",
-			"duration": 2.39
+			"duration": 2.39,
+			"fps": 15.01
 		},
 		{
 			"id": "8F2F08F4-80E9-4E80-8DCC-39DF6ECBAEBE",
@@ -564,7 +589,8 @@
 			"view": "previews/8F2F08F4-80E9-4E80-8DCC-39DF6ECBAEBE/view.jpg",
 			"motion": "originals/8F2F08F4-80E9-4E80-8DCC-39DF6ECBAEBE/IMG_0089.mov",
 			"proxy": "previews/8F2F08F4-80E9-4E80-8DCC-39DF6ECBAEBE/motion.mp4",
-			"duration": 2.65
+			"duration": 2.65,
+			"fps": 20.53
 		},
 		{
 			"id": "8B654FBA-2827-46FF-80C3-299FD5B181C3",
@@ -579,7 +605,8 @@
 			"view": "previews/8B654FBA-2827-46FF-80C3-299FD5B181C3/view.jpg",
 			"motion": "originals/8B654FBA-2827-46FF-80C3-299FD5B181C3/IMG_0148.mov",
 			"proxy": "previews/8B654FBA-2827-46FF-80C3-299FD5B181C3/motion.mp4",
-			"duration": 1.79
+			"duration": 1.79,
+			"fps": 26.54
 		},
 		{
 			"id": "6B78F479-4329-48B6-BC6D-C1C15D7228F0",
@@ -594,7 +621,8 @@
 			"view": "previews/6B78F479-4329-48B6-BC6D-C1C15D7228F0/view.jpg",
 			"motion": "originals/6B78F479-4329-48B6-BC6D-C1C15D7228F0/IMG_0453.MOV",
 			"proxy": "previews/6B78F479-4329-48B6-BC6D-C1C15D7228F0/motion.mp4",
-			"duration": 10.58
+			"duration": 10.58,
+			"fps": 59.94
 		},
 		{
 			"id": "6AEA4E69-723C-4F34-9ECD-978FFF05C844",
@@ -621,7 +649,8 @@
 			"view": "previews/C2E7166E-419D-4BE1-B184-E6F03E89F1A6/view.jpg",
 			"motion": "originals/C2E7166E-419D-4BE1-B184-E6F03E89F1A6/IMG_0171.MOV",
 			"proxy": "previews/C2E7166E-419D-4BE1-B184-E6F03E89F1A6/motion.mp4",
-			"duration": 35.98
+			"duration": 35.98,
+			"fps": 59.96
 		},
 		{
 			"id": "6111F342-FE22-4DB6-A68C-C5E55AD652EB",
@@ -636,7 +665,8 @@
 			"view": "previews/6111F342-FE22-4DB6-A68C-C5E55AD652EB/view.jpg",
 			"motion": "originals/6111F342-FE22-4DB6-A68C-C5E55AD652EB/IMG_0209.mov",
 			"proxy": "previews/6111F342-FE22-4DB6-A68C-C5E55AD652EB/motion.mp4",
-			"duration": 2.88
+			"duration": 2.88,
+			"fps": 29.18
 		},
 		{
 			"id": "E33DEB11-5AD4-4AFC-91CB-340DA9510515",
@@ -666,7 +696,8 @@
 			"view": "previews/80C6839A-89AE-46CD-AE00-F7A0737E1C2A/view.jpg",
 			"motion": "originals/80C6839A-89AE-46CD-AE00-F7A0737E1C2A/IMG_0269.MOV",
 			"proxy": "previews/80C6839A-89AE-46CD-AE00-F7A0737E1C2A/motion.mp4",
-			"duration": 6.47
+			"duration": 6.47,
+			"fps": 59.94
 		},
 		{
 			"id": "6863C632-29E4-40EB-8309-22D462F78689",
@@ -681,7 +712,8 @@
 			"view": "previews/6863C632-29E4-40EB-8309-22D462F78689/view.jpg",
 			"motion": "originals/6863C632-29E4-40EB-8309-22D462F78689/IMG_0272.MOV",
 			"proxy": "previews/6863C632-29E4-40EB-8309-22D462F78689/motion.mp4",
-			"duration": 6.92
+			"duration": 6.92,
+			"fps": 59.96
 		},
 		{
 			"id": "9F5E0CDC-F5AC-45C7-98F2-F2E57B351D7B",
@@ -696,7 +728,8 @@
 			"view": "previews/9F5E0CDC-F5AC-45C7-98F2-F2E57B351D7B/view.jpg",
 			"motion": "originals/9F5E0CDC-F5AC-45C7-98F2-F2E57B351D7B/IMG_0326.mov",
 			"proxy": "previews/9F5E0CDC-F5AC-45C7-98F2-F2E57B351D7B/motion.mp4",
-			"duration": 0.95
+			"duration": 0.95,
+			"fps": 14.81
 		},
 		{
 			"id": "4E5B1A9C-80D0-4430-B478-652B212E3966",
@@ -711,7 +744,8 @@
 			"view": "previews/4E5B1A9C-80D0-4430-B478-652B212E3966/view.jpg",
 			"motion": "originals/4E5B1A9C-80D0-4430-B478-652B212E3966/IMG_0819.MOV",
 			"proxy": "previews/4E5B1A9C-80D0-4430-B478-652B212E3966/motion.mp4",
-			"duration": 17.5
+			"duration": 17.5,
+			"fps": 59.95
 		},
 		{
 			"id": "C001CB63-062F-40AE-A17E-43A7838274E3",
@@ -726,7 +760,8 @@
 			"view": "previews/C001CB63-062F-40AE-A17E-43A7838274E3/view.jpg",
 			"motion": "originals/C001CB63-062F-40AE-A17E-43A7838274E3/IMG_0843.mov",
 			"proxy": "previews/C001CB63-062F-40AE-A17E-43A7838274E3/motion.mp4",
-			"duration": 0.66
+			"duration": 0.66,
+			"fps": 13.71
 		},
 		{
 			"id": "6B671D53-E8A1-4C6D-9469-881344ED199B",
@@ -741,7 +776,8 @@
 			"view": "previews/6B671D53-E8A1-4C6D-9469-881344ED199B/view.jpg",
 			"motion": "originals/6B671D53-E8A1-4C6D-9469-881344ED199B/IMG_2099.MOV",
 			"proxy": "previews/6B671D53-E8A1-4C6D-9469-881344ED199B/motion.mp4",
-			"duration": 18.4
+			"duration": 18.4,
+			"fps": 30
 		},
 		{
 			"id": "9AB2BD3C-0F6C-440D-B1F7-742D09CC6BA7",
@@ -756,7 +792,8 @@
 			"view": "previews/9AB2BD3C-0F6C-440D-B1F7-742D09CC6BA7/view.jpg",
 			"motion": "originals/9AB2BD3C-0F6C-440D-B1F7-742D09CC6BA7/IMG_2163.MOV",
 			"proxy": "previews/9AB2BD3C-0F6C-440D-B1F7-742D09CC6BA7/motion.mp4",
-			"duration": 5.97
+			"duration": 5.97,
+			"fps": 28.82
 		},
 		{
 			"id": "6E05CD9F-2ADA-4A94-B83A-753751FA104A",
@@ -771,7 +808,8 @@
 			"view": "previews/6E05CD9F-2ADA-4A94-B83A-753751FA104A/view.jpg",
 			"motion": "originals/6E05CD9F-2ADA-4A94-B83A-753751FA104A/IMG_2197.mov",
 			"proxy": "previews/6E05CD9F-2ADA-4A94-B83A-753751FA104A/motion.mp4",
-			"duration": 2.43
+			"duration": 2.43,
+			"fps": 29.57
 		},
 		{
 			"id": "5052C9DD-7BB7-40E6-B782-F5234FFC591F",
@@ -810,7 +848,8 @@
 			"view": "previews/E3DF3DDC-23FB-4D5C-B1FD-4BF263D35BEE/view.jpg",
 			"motion": "originals/E3DF3DDC-23FB-4D5C-B1FD-4BF263D35BEE/IMG_2254.mov",
 			"proxy": "previews/E3DF3DDC-23FB-4D5C-B1FD-4BF263D35BEE/motion.mp4",
-			"duration": 2.01
+			"duration": 2.01,
+			"fps": 29.33
 		},
 		{
 			"id": "D9E592DA-BECB-44BB-A4DE-19D5C05AA3EA",
@@ -849,7 +888,8 @@
 			"view": "previews/875CA263-86DB-430C-88A0-472A3DE0AB40/view.jpg",
 			"motion": "originals/875CA263-86DB-430C-88A0-472A3DE0AB40/IMG_3687.MOV",
 			"proxy": "previews/875CA263-86DB-430C-88A0-472A3DE0AB40/motion.mp4",
-			"duration": 19.22
+			"duration": 19.22,
+			"fps": 29.97
 		},
 		{
 			"id": "4A6D5505-DB41-4291-99A2-6EE0738368A2",
@@ -876,7 +916,8 @@
 			"view": "previews/74D2F9EB-EB50-47E5-9C03-0E3DD4EABFB7/view.jpg",
 			"motion": "originals/74D2F9EB-EB50-47E5-9C03-0E3DD4EABFB7/IMG_2335.mov",
 			"proxy": "previews/74D2F9EB-EB50-47E5-9C03-0E3DD4EABFB7/motion.mp4",
-			"duration": 2.54
+			"duration": 2.54,
+			"fps": 29.08
 		},
 		{
 			"id": "35554EA7-11CD-4D70-BD7B-F207E11AE991",
@@ -891,7 +932,8 @@
 			"view": "previews/35554EA7-11CD-4D70-BD7B-F207E11AE991/view.jpg",
 			"motion": "originals/35554EA7-11CD-4D70-BD7B-F207E11AE991/IMG_2370.mov",
 			"proxy": "previews/35554EA7-11CD-4D70-BD7B-F207E11AE991/motion.mp4",
-			"duration": 2.8
+			"duration": 2.8,
+			"fps": 27.11
 		},
 		{
 			"id": "BFA62772-10BC-4EE0-B636-53080050DC77",
@@ -906,7 +948,8 @@
 			"view": "previews/BFA62772-10BC-4EE0-B636-53080050DC77/view.jpg",
 			"motion": "originals/BFA62772-10BC-4EE0-B636-53080050DC77/IMG_2481.mov",
 			"proxy": "previews/BFA62772-10BC-4EE0-B636-53080050DC77/motion.mp4",
-			"duration": 3.02
+			"duration": 3.02,
+			"fps": 28.49
 		},
 		{
 			"id": "842E2934-D01F-4824-96C9-B0FF4032CBFB",
@@ -933,7 +976,8 @@
 			"view": "previews/F82B3D25-8C6F-455B-B788-7EF6C864828C/view.jpg",
 			"motion": "originals/F82B3D25-8C6F-455B-B788-7EF6C864828C/IMG_2583.mov",
 			"proxy": "previews/F82B3D25-8C6F-455B-B788-7EF6C864828C/motion.mp4",
-			"duration": 2.12
+			"duration": 2.12,
+			"fps": 17.84
 		},
 		{
 			"id": "FD41695D-6809-424E-B206-CE02B2EFEB66",
@@ -948,7 +992,8 @@
 			"view": "previews/FD41695D-6809-424E-B206-CE02B2EFEB66/view.jpg",
 			"motion": "originals/FD41695D-6809-424E-B206-CE02B2EFEB66/IMG_2588.mov",
 			"proxy": "previews/FD41695D-6809-424E-B206-CE02B2EFEB66/motion.mp4",
-			"duration": 2.71
+			"duration": 2.71,
+			"fps": 24.74
 		},
 		{
 			"id": "AC4B1478-A5E4-4CB2-9C27-E9232BB4E85C",
@@ -963,7 +1008,8 @@
 			"view": "previews/AC4B1478-A5E4-4CB2-9C27-E9232BB4E85C/view.jpg",
 			"motion": "originals/AC4B1478-A5E4-4CB2-9C27-E9232BB4E85C/IMG_2618.MOV",
 			"proxy": "previews/AC4B1478-A5E4-4CB2-9C27-E9232BB4E85C/motion.mp4",
-			"duration": 55.27
+			"duration": 55.27,
+			"fps": 30
 		},
 		{
 			"id": "6108AA47-8311-428F-ACA9-47CCC87C4326",
@@ -978,7 +1024,8 @@
 			"view": "previews/6108AA47-8311-428F-ACA9-47CCC87C4326/view.jpg",
 			"motion": "originals/6108AA47-8311-428F-ACA9-47CCC87C4326/IMG_2672.mov",
 			"proxy": "previews/6108AA47-8311-428F-ACA9-47CCC87C4326/motion.mp4",
-			"duration": 2.78
+			"duration": 2.78,
+			"fps": 19.53
 		},
 		{
 			"id": "487D020C-C2CB-4EA3-8239-27DA155CECE9",
@@ -993,7 +1040,8 @@
 			"view": "previews/487D020C-C2CB-4EA3-8239-27DA155CECE9/view.jpg",
 			"motion": "originals/487D020C-C2CB-4EA3-8239-27DA155CECE9/IMG_2729.mov",
 			"proxy": "previews/487D020C-C2CB-4EA3-8239-27DA155CECE9/motion.mp4",
-			"duration": 2.88
+			"duration": 2.88,
+			"fps": 29.18
 		},
 		{
 			"id": "19AFDF6C-CDC9-4A9F-92F6-CAF902DB81BE",
@@ -1068,7 +1116,8 @@
 			"view": "previews/591F098A-116C-4079-8D3F-0A2493DF2238/view.jpg",
 			"motion": "originals/591F098A-116C-4079-8D3F-0A2493DF2238/IMG_2963.mov",
 			"proxy": "previews/591F098A-116C-4079-8D3F-0A2493DF2238/motion.mp4",
-			"duration": 2.12
+			"duration": 2.12,
+			"fps": 14.31
 		},
 		{
 			"id": "DFF289C8-5397-4156-8599-C9FDC9FE8FA5",
@@ -1083,7 +1132,8 @@
 			"view": "previews/DFF289C8-5397-4156-8599-C9FDC9FE8FA5/view.jpg",
 			"motion": "originals/DFF289C8-5397-4156-8599-C9FDC9FE8FA5/IMG_2964.MOV",
 			"proxy": "previews/DFF289C8-5397-4156-8599-C9FDC9FE8FA5/motion.mp4",
-			"duration": 5.4
+			"duration": 5.4,
+			"fps": 24.09
 		},
 		{
 			"id": "72E87506-C1EA-454E-A6DD-2188286BFCE4",
@@ -1134,7 +1184,8 @@
 			"view": "previews/C7E95B5A-4535-4C68-B8E2-6BB1C03AF174/view.jpg",
 			"motion": "originals/C7E95B5A-4535-4C68-B8E2-6BB1C03AF174/IMG_2992.MOV",
 			"proxy": "previews/C7E95B5A-4535-4C68-B8E2-6BB1C03AF174/motion.mp4",
-			"duration": 22.58
+			"duration": 22.58,
+			"fps": 29.98
 		},
 		{
 			"id": "32099F10-24AD-40DD-9659-509E1D9D3A39",
@@ -1149,7 +1200,8 @@
 			"view": "previews/32099F10-24AD-40DD-9659-509E1D9D3A39/view.jpg",
 			"motion": "originals/32099F10-24AD-40DD-9659-509E1D9D3A39/IMG_3045.mov",
 			"proxy": "previews/32099F10-24AD-40DD-9659-509E1D9D3A39/motion.mp4",
-			"duration": 2.5
+			"duration": 2.5,
+			"fps": 23.95
 		},
 		{
 			"id": "A7D47E49-BC7D-4EA0-8D16-0194C48531F5",
@@ -1176,7 +1228,8 @@
 			"view": "previews/9ECC2F70-0529-4B51-A990-F5414CA31399/view.jpg",
 			"motion": "originals/9ECC2F70-0529-4B51-A990-F5414CA31399/IMG_3112.mov",
 			"proxy": "previews/9ECC2F70-0529-4B51-A990-F5414CA31399/motion.mp4",
-			"duration": 2.51
+			"duration": 2.51,
+			"fps": 29.03
 		},
 		{
 			"id": "A81E06B5-2C6A-4E14-9851-51BE4DED5D7D",
@@ -1191,7 +1244,8 @@
 			"view": "previews/A81E06B5-2C6A-4E14-9851-51BE4DED5D7D/view.jpg",
 			"motion": "originals/A81E06B5-2C6A-4E14-9851-51BE4DED5D7D/IMG_3158.mov",
 			"proxy": "previews/A81E06B5-2C6A-4E14-9851-51BE4DED5D7D/motion.mp4",
-			"duration": 2.2
+			"duration": 2.2,
+			"fps": 16.3
 		},
 		{
 			"id": "B98136E3-0524-4EE3-BBFC-8DCAFD78D04F",
@@ -1206,7 +1260,8 @@
 			"view": "previews/B98136E3-0524-4EE3-BBFC-8DCAFD78D04F/view.jpg",
 			"motion": "originals/B98136E3-0524-4EE3-BBFC-8DCAFD78D04F/IMG_3159.mov",
 			"proxy": "previews/B98136E3-0524-4EE3-BBFC-8DCAFD78D04F/motion.mp4",
-			"duration": 2.76
+			"duration": 2.76,
+			"fps": 22.31
 		},
 		{
 			"id": "D32CBDA0-AD1E-488E-ACA4-BCD5F6E6B26D",
@@ -1221,7 +1276,8 @@
 			"view": "previews/D32CBDA0-AD1E-488E-ACA4-BCD5F6E6B26D/view.jpg",
 			"motion": "originals/D32CBDA0-AD1E-488E-ACA4-BCD5F6E6B26D/IMG_3167.mov",
 			"proxy": "previews/D32CBDA0-AD1E-488E-ACA4-BCD5F6E6B26D/motion.mp4",
-			"duration": 2.24
+			"duration": 2.24,
+			"fps": 21.3
 		},
 		{
 			"id": "26334F71-0552-47BC-A4BB-9C3A1D3FE71C",
@@ -1236,7 +1292,8 @@
 			"view": "previews/26334F71-0552-47BC-A4BB-9C3A1D3FE71C/view.jpg",
 			"motion": "originals/26334F71-0552-47BC-A4BB-9C3A1D3FE71C/IMG_3185.mov",
 			"proxy": "previews/26334F71-0552-47BC-A4BB-9C3A1D3FE71C/motion.mp4",
-			"duration": 2.87
+			"duration": 2.87,
+			"fps": 25.13
 		},
 		{
 			"id": "C49632B3-0E35-4CC4-9D3A-DDAED1A17B17",
@@ -1251,7 +1308,8 @@
 			"view": "previews/C49632B3-0E35-4CC4-9D3A-DDAED1A17B17/view.jpg",
 			"motion": "originals/C49632B3-0E35-4CC4-9D3A-DDAED1A17B17/IMG_3191.mov",
 			"proxy": "previews/C49632B3-0E35-4CC4-9D3A-DDAED1A17B17/motion.mp4",
-			"duration": 2.14
+			"duration": 2.14,
+			"fps": 28.9
 		},
 		{
 			"id": "D68F5953-E992-492E-8511-67B4F2D0AF55",
@@ -1266,7 +1324,8 @@
 			"view": "previews/D68F5953-E992-492E-8511-67B4F2D0AF55/view.jpg",
 			"motion": "originals/D68F5953-E992-492E-8511-67B4F2D0AF55/IMG_3202.mov",
 			"proxy": "previews/D68F5953-E992-492E-8511-67B4F2D0AF55/motion.mp4",
-			"duration": 1.94
+			"duration": 1.94,
+			"fps": 28.79
 		},
 		{
 			"id": "EEAD6B03-36E7-49E5-97AE-043670611A5A",
@@ -1281,7 +1340,8 @@
 			"view": "previews/EEAD6B03-36E7-49E5-97AE-043670611A5A/view.jpg",
 			"motion": "originals/EEAD6B03-36E7-49E5-97AE-043670611A5A/IMG_3210.mov",
 			"proxy": "previews/EEAD6B03-36E7-49E5-97AE-043670611A5A/motion.mp4",
-			"duration": 1.91
+			"duration": 1.91,
+			"fps": 28.77
 		},
 		{
 			"id": "8B3CAB9E-06F6-47A5-A5DA-A2CC4D54569C",
@@ -1332,7 +1392,8 @@
 			"view": "previews/8E372E5E-1873-4D0D-B475-8067C8E1F5D8/view.jpg",
 			"motion": "originals/8E372E5E-1873-4D0D-B475-8067C8E1F5D8/IMG_3324.mov",
 			"proxy": "previews/8E372E5E-1873-4D0D-B475-8067C8E1F5D8/motion.mp4",
-			"duration": 2.14
+			"duration": 2.14,
+			"fps": 19.35
 		},
 		{
 			"id": "57483595-7803-42E3-B0C8-CBE16B3018C7",
@@ -1359,7 +1420,8 @@
 			"view": "previews/EBFCCBAC-6AA5-4DB6-9CBE-95824A6AB168/view.jpg",
 			"motion": "originals/EBFCCBAC-6AA5-4DB6-9CBE-95824A6AB168/IMG_3389.mov",
 			"proxy": "previews/EBFCCBAC-6AA5-4DB6-9CBE-95824A6AB168/motion.mp4",
-			"duration": 1.1
+			"duration": 1.1,
+			"fps": 27.35
 		},
 		{
 			"id": "F132FB87-5B20-40A3-92A9-1AA3BB70C0CD",
@@ -1374,7 +1436,8 @@
 			"view": "previews/F132FB87-5B20-40A3-92A9-1AA3BB70C0CD/view.jpg",
 			"motion": "originals/F132FB87-5B20-40A3-92A9-1AA3BB70C0CD/IMG_3457.MOV",
 			"proxy": "previews/F132FB87-5B20-40A3-92A9-1AA3BB70C0CD/motion.mp4",
-			"duration": 16.95
+			"duration": 16.95,
+			"fps": 29.98
 		},
 		{
 			"id": "B1E5EE93-8C1E-43F3-8259-EF8BB5DBD6A2",
@@ -1401,7 +1464,8 @@
 			"view": "previews/80BC169F-5C95-463E-9EED-CB9F3C1B9F67/view.jpg",
 			"motion": "originals/80BC169F-5C95-463E-9EED-CB9F3C1B9F67/IMG_3521.mov",
 			"proxy": "previews/80BC169F-5C95-463E-9EED-CB9F3C1B9F67/motion.mp4",
-			"duration": 2.7
+			"duration": 2.7,
+			"fps": 26.28
 		},
 		{
 			"id": "F97A7124-7A7D-487A-A9E8-620DD01A3AF6",
@@ -1416,7 +1480,8 @@
 			"view": "previews/F97A7124-7A7D-487A-A9E8-620DD01A3AF6/view.jpg",
 			"motion": "originals/F97A7124-7A7D-487A-A9E8-620DD01A3AF6/IMG_3535.mov",
 			"proxy": "previews/F97A7124-7A7D-487A-A9E8-620DD01A3AF6/motion.mp4",
-			"duration": 2.51
+			"duration": 2.51,
+			"fps": 11.77
 		},
 		{
 			"id": "E5C34577-1019-4434-BAE5-6116E54B5E07",
@@ -1431,7 +1496,8 @@
 			"view": "previews/E5C34577-1019-4434-BAE5-6116E54B5E07/view.jpg",
 			"motion": "originals/E5C34577-1019-4434-BAE5-6116E54B5E07/IMG_3537.mov",
 			"proxy": "previews/E5C34577-1019-4434-BAE5-6116E54B5E07/motion.mp4",
-			"duration": 2.53
+			"duration": 2.53,
+			"fps": 11.27
 		},
 		{
 			"id": "A9819EB4-4929-4573-8B96-F2DC7976D652",
@@ -1446,7 +1512,8 @@
 			"view": "previews/A9819EB4-4929-4573-8B96-F2DC7976D652/view.jpg",
 			"motion": "originals/A9819EB4-4929-4573-8B96-F2DC7976D652/IMG_3544.mov",
 			"proxy": "previews/A9819EB4-4929-4573-8B96-F2DC7976D652/motion.mp4",
-			"duration": 2.58
+			"duration": 2.58,
+			"fps": 13.13
 		},
 		{
 			"id": "08288448-F880-483F-BE3F-DCB6E75EC9BD",
@@ -1461,7 +1528,8 @@
 			"view": "previews/08288448-F880-483F-BE3F-DCB6E75EC9BD/view.jpg",
 			"motion": "originals/08288448-F880-483F-BE3F-DCB6E75EC9BD/IMG_3556.mov",
 			"proxy": "previews/08288448-F880-483F-BE3F-DCB6E75EC9BD/motion.mp4",
-			"duration": 2.51
+			"duration": 2.51,
+			"fps": 16.24
 		},
 		{
 			"id": "46A5B982-A2E0-4EF2-A809-E6C0380F011F",
@@ -1476,7 +1544,8 @@
 			"view": "previews/46A5B982-A2E0-4EF2-A809-E6C0380F011F/view.jpg",
 			"motion": "originals/46A5B982-A2E0-4EF2-A809-E6C0380F011F/IMG_3558.mov",
 			"proxy": "previews/46A5B982-A2E0-4EF2-A809-E6C0380F011F/motion.mp4",
-			"duration": 2.42
+			"duration": 2.42,
+			"fps": 13.1
 		},
 		{
 			"id": "5763F20D-706F-4F40-9727-24E652FB7A76",
@@ -1491,7 +1560,8 @@
 			"view": "previews/5763F20D-706F-4F40-9727-24E652FB7A76/view.jpg",
 			"motion": "originals/5763F20D-706F-4F40-9727-24E652FB7A76/IMG_3561.mov",
 			"proxy": "previews/5763F20D-706F-4F40-9727-24E652FB7A76/motion.mp4",
-			"duration": 2.62
+			"duration": 2.62,
+			"fps": 26.71
 		},
 		{
 			"id": "6BA12401-01C4-49A7-BA32-646C9BDF610C",
@@ -1506,7 +1576,8 @@
 			"view": "previews/6BA12401-01C4-49A7-BA32-646C9BDF610C/view.jpg",
 			"motion": "originals/6BA12401-01C4-49A7-BA32-646C9BDF610C/IMG_3564.mov",
 			"proxy": "previews/6BA12401-01C4-49A7-BA32-646C9BDF610C/motion.mp4",
-			"duration": 2.02
+			"duration": 2.02,
+			"fps": 25.32
 		},
 		{
 			"id": "8BCF3C0F-1A0E-44D6-9913-A2A4E8B2470D",
@@ -1521,7 +1592,8 @@
 			"view": "previews/8BCF3C0F-1A0E-44D6-9913-A2A4E8B2470D/view.jpg",
 			"motion": "originals/8BCF3C0F-1A0E-44D6-9913-A2A4E8B2470D/IMG_3647.mov",
 			"proxy": "previews/8BCF3C0F-1A0E-44D6-9913-A2A4E8B2470D/motion.mp4",
-			"duration": 2.81
+			"duration": 2.81,
+			"fps": 29.16
 		},
 		{
 			"id": "38278153-32A7-41CC-BB20-B7D321393532",
@@ -1536,7 +1608,8 @@
 			"view": "previews/38278153-32A7-41CC-BB20-B7D321393532/view.jpg",
 			"motion": "originals/38278153-32A7-41CC-BB20-B7D321393532/IMG_3660.mov",
 			"proxy": "previews/38278153-32A7-41CC-BB20-B7D321393532/motion.mp4",
-			"duration": 2.62
+			"duration": 2.62,
+			"fps": 26.57
 		},
 		{
 			"id": "A1D2D03F-A64B-4E7A-929A-137307F2FCDB",
@@ -1551,7 +1624,8 @@
 			"view": "previews/A1D2D03F-A64B-4E7A-929A-137307F2FCDB/view.jpg",
 			"motion": "originals/A1D2D03F-A64B-4E7A-929A-137307F2FCDB/IMG_3670.mov",
 			"proxy": "previews/A1D2D03F-A64B-4E7A-929A-137307F2FCDB/motion.mp4",
-			"duration": 3.01
+			"duration": 3.01,
+			"fps": 25.72
 		},
 		{
 			"id": "1B0D41BE-B233-4CDB-B089-56317F091A1B",
@@ -1566,7 +1640,8 @@
 			"view": "previews/1B0D41BE-B233-4CDB-B089-56317F091A1B/view.jpg",
 			"motion": "originals/1B0D41BE-B233-4CDB-B089-56317F091A1B/IMG_3677.mov",
 			"proxy": "previews/1B0D41BE-B233-4CDB-B089-56317F091A1B/motion.mp4",
-			"duration": 1.81
+			"duration": 1.81,
+			"fps": 28.75
 		},
 		{
 			"id": "BB54842D-DEDA-4C6A-A46A-B9BED4B3636A",
@@ -1581,7 +1656,8 @@
 			"view": "previews/BB54842D-DEDA-4C6A-A46A-B9BED4B3636A/view.jpg",
 			"motion": "originals/BB54842D-DEDA-4C6A-A46A-B9BED4B3636A/IMG_3690.mov",
 			"proxy": "previews/BB54842D-DEDA-4C6A-A46A-B9BED4B3636A/motion.mp4",
-			"duration": 2.39
+			"duration": 2.39,
+			"fps": 28.08
 		},
 		{
 			"id": "343FF713-843A-4EB5-A8E3-AE56AD769B4C",
@@ -1596,7 +1672,8 @@
 			"view": "previews/343FF713-843A-4EB5-A8E3-AE56AD769B4C/view.jpg",
 			"motion": "originals/343FF713-843A-4EB5-A8E3-AE56AD769B4C/IMG_3692.mov",
 			"proxy": "previews/343FF713-843A-4EB5-A8E3-AE56AD769B4C/motion.mp4",
-			"duration": 2.97
+			"duration": 2.97,
+			"fps": 29.66
 		},
 		{
 			"id": "C4B0C251-B86D-40D1-96D3-E3005FB11DF8",
@@ -1611,7 +1688,8 @@
 			"view": "previews/C4B0C251-B86D-40D1-96D3-E3005FB11DF8/view.jpg",
 			"motion": "originals/C4B0C251-B86D-40D1-96D3-E3005FB11DF8/IMG_3746.mov",
 			"proxy": "previews/C4B0C251-B86D-40D1-96D3-E3005FB11DF8/motion.mp4",
-			"duration": 2.21
+			"duration": 2.21,
+			"fps": 28.94
 		},
 		{
 			"id": "D9DEF396-BB19-4E0A-BB23-8674BFE64E42",
@@ -1677,7 +1755,8 @@
 			"view": "previews/A79DE716-5C0F-4FB7-BF1E-A12CC3AB1A35/view.jpg",
 			"motion": "originals/A79DE716-5C0F-4FB7-BF1E-A12CC3AB1A35/IMG_3899.mov",
 			"proxy": "previews/A79DE716-5C0F-4FB7-BF1E-A12CC3AB1A35/motion.mp4",
-			"duration": 2.68
+			"duration": 2.68,
+			"fps": 29.12
 		},
 		{
 			"id": "00AF217E-296A-4A53-9D6C-52A8A62C38B3",
@@ -1692,7 +1771,8 @@
 			"view": "previews/00AF217E-296A-4A53-9D6C-52A8A62C38B3/view.jpg",
 			"motion": "originals/00AF217E-296A-4A53-9D6C-52A8A62C38B3/IMG_3920.mov",
 			"proxy": "previews/00AF217E-296A-4A53-9D6C-52A8A62C38B3/motion.mp4",
-			"duration": 2.48
+			"duration": 2.48,
+			"fps": 29.06
 		},
 		{
 			"id": "0E6148A6-8904-4B6F-A4BD-1B532C667D6B",
@@ -1719,7 +1799,8 @@
 			"view": "previews/D38819B7-0104-4A74-9260-8AC831C1BA2F/view.jpg",
 			"motion": "originals/D38819B7-0104-4A74-9260-8AC831C1BA2F/IMG_3946.mov",
 			"proxy": "previews/D38819B7-0104-4A74-9260-8AC831C1BA2F/motion.mp4",
-			"duration": 2.85
+			"duration": 2.85,
+			"fps": 29.17
 		},
 		{
 			"id": "FE812AE7-E59D-4771-B35C-CB3587CB208E",
@@ -1746,7 +1827,8 @@
 			"view": "previews/91E6F5E5-74C3-47E5-9666-59B0709159F9/view.jpg",
 			"motion": "originals/91E6F5E5-74C3-47E5-9666-59B0709159F9/IMG_4053.mov",
 			"proxy": "previews/91E6F5E5-74C3-47E5-9666-59B0709159F9/motion.mp4",
-			"duration": 1.58
+			"duration": 1.58,
+			"fps": 14.93
 		},
 		{
 			"id": "2B902788-463F-4AA5-BA99-B0401347B0F9",
@@ -1761,7 +1843,8 @@
 			"view": "previews/2B902788-463F-4AA5-BA99-B0401347B0F9/view.jpg",
 			"motion": "originals/2B902788-463F-4AA5-BA99-B0401347B0F9/IMG_4057.mov",
 			"proxy": "previews/2B902788-463F-4AA5-BA99-B0401347B0F9/motion.mp4",
-			"duration": 1.45
+			"duration": 1.45,
+			"fps": 18.3
 		},
 		{
 			"id": "7987FAA3-CACD-4FB2-9594-8C7182CC94CF",
@@ -1788,7 +1871,8 @@
 			"view": "previews/43165546-6FD5-4977-A12A-ECC8C224345C/view.jpg",
 			"motion": "originals/43165546-6FD5-4977-A12A-ECC8C224345C/IMG_4066.mov",
 			"proxy": "previews/43165546-6FD5-4977-A12A-ECC8C224345C/motion.mp4",
-			"duration": 2.43
+			"duration": 2.43,
+			"fps": 29.59
 		},
 		{
 			"id": "1423AD4A-FDCA-4044-A75F-3B85F758CCD1",
@@ -1815,7 +1899,8 @@
 			"view": "previews/2AD5DB95-42C3-48AC-9FDE-B4E59665C600/view.jpg",
 			"motion": "originals/2AD5DB95-42C3-48AC-9FDE-B4E59665C600/IMG_4076.mov",
 			"proxy": "previews/2AD5DB95-42C3-48AC-9FDE-B4E59665C600/motion.mp4",
-			"duration": 2.16
+			"duration": 2.16,
+			"fps": 26.78
 		},
 		{
 			"id": "875F96DA-AF63-4EE0-A17D-5D42C57BA8F0",
@@ -1830,7 +1915,8 @@
 			"view": "previews/875F96DA-AF63-4EE0-A17D-5D42C57BA8F0/view.jpg",
 			"motion": "originals/875F96DA-AF63-4EE0-A17D-5D42C57BA8F0/IMG_4107.mov",
 			"proxy": "previews/875F96DA-AF63-4EE0-A17D-5D42C57BA8F0/motion.mp4",
-			"duration": 2.85
+			"duration": 2.85,
+			"fps": 29.14
 		},
 		{
 			"id": "2157C16E-69E8-43BB-90F0-D5FCBE45990D",
@@ -1845,7 +1931,8 @@
 			"view": "previews/2157C16E-69E8-43BB-90F0-D5FCBE45990D/view.jpg",
 			"motion": "originals/2157C16E-69E8-43BB-90F0-D5FCBE45990D/IMG_4114.mov",
 			"proxy": "previews/2157C16E-69E8-43BB-90F0-D5FCBE45990D/motion.mp4",
-			"duration": 1.57
+			"duration": 1.57,
+			"fps": 18
 		},
 		{
 			"id": "07FF057C-5648-42A0-8D0A-BF417C6A83C6",
@@ -1860,7 +1947,8 @@
 			"view": "previews/07FF057C-5648-42A0-8D0A-BF417C6A83C6/view.jpg",
 			"motion": "originals/07FF057C-5648-42A0-8D0A-BF417C6A83C6/IMG_4127.mov",
 			"proxy": "previews/07FF057C-5648-42A0-8D0A-BF417C6A83C6/motion.mp4",
-			"duration": 1.93
+			"duration": 1.93,
+			"fps": 29.47
 		},
 		{
 			"id": "09F730EF-5C55-4D5B-80AA-457B79FA8111",
@@ -1887,7 +1975,8 @@
 			"view": "previews/70E000B6-BD61-49C5-B746-C4BE47668414/view.jpg",
 			"motion": "originals/70E000B6-BD61-49C5-B746-C4BE47668414/IMG_4142.mov",
 			"proxy": "previews/70E000B6-BD61-49C5-B746-C4BE47668414/motion.mp4",
-			"duration": 2.79
+			"duration": 2.79,
+			"fps": 19.19
 		},
 		{
 			"id": "6FBBF538-57AE-45FA-BC27-466E33E965D2",
@@ -1902,7 +1991,8 @@
 			"view": "previews/6FBBF538-57AE-45FA-BC27-466E33E965D2/view.jpg",
 			"motion": "originals/6FBBF538-57AE-45FA-BC27-466E33E965D2/IMG_4145.mov",
 			"proxy": "previews/6FBBF538-57AE-45FA-BC27-466E33E965D2/motion.mp4",
-			"duration": 1.64
+			"duration": 1.64,
+			"fps": 20.1
 		},
 		{
 			"id": "ACD3DEC2-C134-444D-A74F-CECD28CB4F58",
@@ -1917,7 +2007,8 @@
 			"view": "previews/ACD3DEC2-C134-444D-A74F-CECD28CB4F58/view.jpg",
 			"motion": "originals/ACD3DEC2-C134-444D-A74F-CECD28CB4F58/IMG_4148.mov",
 			"proxy": "previews/ACD3DEC2-C134-444D-A74F-CECD28CB4F58/motion.mp4",
-			"duration": 2.87
+			"duration": 2.87,
+			"fps": 29.65
 		},
 		{
 			"id": "E790D252-6B31-4184-8BA5-E1BD7B180F25",
@@ -1932,7 +2023,8 @@
 			"view": "previews/E790D252-6B31-4184-8BA5-E1BD7B180F25/view.jpg",
 			"motion": "originals/E790D252-6B31-4184-8BA5-E1BD7B180F25/IMG_4162.mov",
 			"proxy": "previews/E790D252-6B31-4184-8BA5-E1BD7B180F25/motion.mp4",
-			"duration": 2.26
+			"duration": 2.26,
+			"fps": 28.72
 		},
 		{
 			"id": "8C4D068A-36A1-42A7-8BD3-97F84905CD00",
@@ -1947,7 +2039,8 @@
 			"view": "previews/8C4D068A-36A1-42A7-8BD3-97F84905CD00/view.jpg",
 			"motion": "originals/8C4D068A-36A1-42A7-8BD3-97F84905CD00/IMG_4163.mov",
 			"proxy": "previews/8C4D068A-36A1-42A7-8BD3-97F84905CD00/motion.mp4",
-			"duration": 2.12
+			"duration": 2.12,
+			"fps": 21.69
 		},
 		{
 			"id": "5B11483F-4F78-4DDF-881E-952108DAD00A",
@@ -1962,7 +2055,8 @@
 			"view": "previews/5B11483F-4F78-4DDF-881E-952108DAD00A/view.jpg",
 			"motion": "originals/5B11483F-4F78-4DDF-881E-952108DAD00A/IMG_4196.mov",
 			"proxy": "previews/5B11483F-4F78-4DDF-881E-952108DAD00A/motion.mp4",
-			"duration": 2.58
+			"duration": 2.58,
+			"fps": 29.5
 		},
 		{
 			"id": "F69252A1-52A0-443E-B97F-6D8A349CFF26",
@@ -1989,7 +2083,8 @@
 			"view": "previews/4056489B-3957-4E4F-83C0-1CC03CF8952A/view.jpg",
 			"motion": "originals/4056489B-3957-4E4F-83C0-1CC03CF8952A/IMG_4246.mov",
 			"proxy": "previews/4056489B-3957-4E4F-83C0-1CC03CF8952A/motion.mp4",
-			"duration": 2.05
+			"duration": 2.05,
+			"fps": 15.61
 		},
 		{
 			"id": "44C093A7-1F81-4AF6-B2C1-045DB1B10AA5",
@@ -2016,7 +2111,8 @@
 			"view": "previews/90D25E89-FCEB-4BB9-B388-AD9366DC20A5/view.jpg",
 			"motion": "originals/90D25E89-FCEB-4BB9-B388-AD9366DC20A5/IMG_4294.mov",
 			"proxy": "previews/90D25E89-FCEB-4BB9-B388-AD9366DC20A5/motion.mp4",
-			"duration": 1.23
+			"duration": 1.23,
+			"fps": 28.38
 		},
 		{
 			"id": "0F8C8B04-C2A1-4207-BBCE-FA08635C73CF",
@@ -2046,7 +2142,8 @@
 			"view": "previews/20446696-370C-4DF1-9463-AB1948220C0F/view.jpg",
 			"motion": "originals/20446696-370C-4DF1-9463-AB1948220C0F/IMG_7348.mov",
 			"proxy": "previews/20446696-370C-4DF1-9463-AB1948220C0F/motion.mp4",
-			"duration": 2
+			"duration": 2,
+			"fps": 28.55
 		},
 		{
 			"id": "C415DAFD-75A6-48F7-BF4F-5603EB0BCE9B",
@@ -2061,7 +2158,8 @@
 			"view": "previews/C415DAFD-75A6-48F7-BF4F-5603EB0BCE9B/view.jpg",
 			"motion": "originals/C415DAFD-75A6-48F7-BF4F-5603EB0BCE9B/IMG_4362.mov",
 			"proxy": "previews/C415DAFD-75A6-48F7-BF4F-5603EB0BCE9B/motion.mp4",
-			"duration": 1.5
+			"duration": 1.5,
+			"fps": 20.67
 		},
 		{
 			"id": "3059A874-4852-4FEC-A73B-971E8B94DFA1",
@@ -2130,7 +2228,8 @@
 			"view": "previews/268E9605-1F66-455F-A847-0AB5321FC13D/view.jpg",
 			"motion": "originals/268E9605-1F66-455F-A847-0AB5321FC13D/IMG_4493.mov",
 			"proxy": "previews/268E9605-1F66-455F-A847-0AB5321FC13D/motion.mp4",
-			"duration": 0.63
+			"duration": 0.63,
+			"fps": 15.71
 		},
 		{
 			"id": "C2BC4B7F-8D0F-4277-87D9-E432BFB4BF33",
@@ -2145,7 +2244,8 @@
 			"view": "previews/C2BC4B7F-8D0F-4277-87D9-E432BFB4BF33/view.jpg",
 			"motion": "originals/C2BC4B7F-8D0F-4277-87D9-E432BFB4BF33/IMG_4519.mov",
 			"proxy": "previews/C2BC4B7F-8D0F-4277-87D9-E432BFB4BF33/motion.mp4",
-			"duration": 0.97
+			"duration": 0.97,
+			"fps": 11.25
 		},
 		{
 			"id": "FE514CA5-5395-4851-BBB9-96C6289EF26E",
@@ -2160,7 +2260,8 @@
 			"view": "previews/FE514CA5-5395-4851-BBB9-96C6289EF26E/view.jpg",
 			"motion": "originals/FE514CA5-5395-4851-BBB9-96C6289EF26E/IMG_4528.mov",
 			"proxy": "previews/FE514CA5-5395-4851-BBB9-96C6289EF26E/motion.mp4",
-			"duration": 2.96
+			"duration": 2.96,
+			"fps": 29.38
 		},
 		{
 			"id": "BF27BE6B-4C67-4CD4-9C12-5407A96FB123",
@@ -2175,7 +2276,8 @@
 			"view": "previews/BF27BE6B-4C67-4CD4-9C12-5407A96FB123/view.jpg",
 			"motion": "originals/BF27BE6B-4C67-4CD4-9C12-5407A96FB123/IMG_4530.mov",
 			"proxy": "previews/BF27BE6B-4C67-4CD4-9C12-5407A96FB123/motion.mp4",
-			"duration": 2.81
+			"duration": 2.81,
+			"fps": 22.63
 		},
 		{
 			"id": "5D920176-1B4F-47D9-AB95-3463049F917D",
@@ -2190,7 +2292,8 @@
 			"view": "previews/5D920176-1B4F-47D9-AB95-3463049F917D/view.jpg",
 			"motion": "originals/5D920176-1B4F-47D9-AB95-3463049F917D/IMG_4538.mov",
 			"proxy": "previews/5D920176-1B4F-47D9-AB95-3463049F917D/motion.mp4",
-			"duration": 1.86
+			"duration": 1.86,
+			"fps": 16.53
 		},
 		{
 			"id": "7FB0FFA6-1460-43E6-8D35-43754582D923",
@@ -2217,7 +2320,8 @@
 			"view": "previews/F0FB4E69-46DC-4EB5-B747-4F7381F534DF/view.jpg",
 			"motion": "originals/F0FB4E69-46DC-4EB5-B747-4F7381F534DF/IMG_4631.mov",
 			"proxy": "previews/F0FB4E69-46DC-4EB5-B747-4F7381F534DF/motion.mp4",
-			"duration": 2.41
+			"duration": 2.41,
+			"fps": 29.03
 		},
 		{
 			"id": "CC75C283-E809-4F9B-A2F6-A32C1C2E6FBA",
@@ -2232,7 +2336,8 @@
 			"view": "previews/CC75C283-E809-4F9B-A2F6-A32C1C2E6FBA/view.jpg",
 			"motion": "originals/CC75C283-E809-4F9B-A2F6-A32C1C2E6FBA/IMG_4645.mov",
 			"proxy": "previews/CC75C283-E809-4F9B-A2F6-A32C1C2E6FBA/motion.mp4",
-			"duration": 1.53
+			"duration": 1.53,
+			"fps": 19.01
 		},
 		{
 			"id": "B7C08678-068C-4DA0-8B05-A3E9482E59F3",
@@ -2247,7 +2352,8 @@
 			"view": "previews/B7C08678-068C-4DA0-8B05-A3E9482E59F3/view.jpg",
 			"motion": "originals/B7C08678-068C-4DA0-8B05-A3E9482E59F3/IMG_4651.mov",
 			"proxy": "previews/B7C08678-068C-4DA0-8B05-A3E9482E59F3/motion.mp4",
-			"duration": 2.64
+			"duration": 2.64,
+			"fps": 18.28
 		},
 		{
 			"id": "55734F51-A1C0-49A3-A87C-250C9ADE014D",
@@ -2289,7 +2395,8 @@
 			"view": "previews/8DBFA47E-0D4D-4E33-A78C-1DB1CCD9A24E/view.jpg",
 			"motion": "originals/8DBFA47E-0D4D-4E33-A78C-1DB1CCD9A24E/IMG_4678.mov",
 			"proxy": "previews/8DBFA47E-0D4D-4E33-A78C-1DB1CCD9A24E/motion.mp4",
-			"duration": 2.77
+			"duration": 2.77,
+			"fps": 24.99
 		},
 		{
 			"id": "0FE9AAAA-051A-4FF3-B1C5-0EBA720CBACA",
@@ -2331,7 +2438,8 @@
 			"view": "previews/D52DDBAD-9300-48A3-94BA-A532CA02051A/view.jpg",
 			"motion": "originals/D52DDBAD-9300-48A3-94BA-A532CA02051A/IMG_4714.mov",
 			"proxy": "previews/D52DDBAD-9300-48A3-94BA-A532CA02051A/motion.mp4",
-			"duration": 2.9
+			"duration": 2.9,
+			"fps": 23
 		},
 		{
 			"id": "D935F4FA-ECB5-4CF2-8652-C65D4BEAFB9D",
@@ -2376,7 +2484,8 @@
 			"view": "previews/FE752062-7B48-4C27-A8AD-38C4C1BA487F/view.jpg",
 			"motion": "originals/FE752062-7B48-4C27-A8AD-38C4C1BA487F/IMG_4737.mov",
 			"proxy": "previews/FE752062-7B48-4C27-A8AD-38C4C1BA487F/motion.mp4",
-			"duration": 1.5
+			"duration": 1.5,
+			"fps": 19.44
 		},
 		{
 			"id": "BA29CD6A-1B8F-4F8D-99F3-C673C26587FA",
@@ -2391,7 +2500,8 @@
 			"view": "previews/BA29CD6A-1B8F-4F8D-99F3-C673C26587FA/view.jpg",
 			"motion": "originals/BA29CD6A-1B8F-4F8D-99F3-C673C26587FA/IMG_4742.mov",
 			"proxy": "previews/BA29CD6A-1B8F-4F8D-99F3-C673C26587FA/motion.mp4",
-			"duration": 1.93
+			"duration": 1.93,
+			"fps": 15.53
 		},
 		{
 			"id": "9B46649F-05C4-4023-AC0C-27BAB1D1030F",
@@ -2406,7 +2516,8 @@
 			"view": "previews/9B46649F-05C4-4023-AC0C-27BAB1D1030F/view.jpg",
 			"motion": "originals/9B46649F-05C4-4023-AC0C-27BAB1D1030F/IMG_4758.mov",
 			"proxy": "previews/9B46649F-05C4-4023-AC0C-27BAB1D1030F/motion.mp4",
-			"duration": 2.14
+			"duration": 2.14,
+			"fps": 25.63
 		},
 		{
 			"id": "BDC547C0-35A9-4864-9C25-DA65865F0596",
@@ -2421,7 +2532,8 @@
 			"view": "previews/BDC547C0-35A9-4864-9C25-DA65865F0596/view.jpg",
 			"motion": "originals/BDC547C0-35A9-4864-9C25-DA65865F0596/IMG_4760.mov",
 			"proxy": "previews/BDC547C0-35A9-4864-9C25-DA65865F0596/motion.mp4",
-			"duration": 1.46
+			"duration": 1.46,
+			"fps": 19.14
 		},
 		{
 			"id": "7F8B91C1-49FF-4EC5-A785-DFE941FC6CAE",
@@ -2436,7 +2548,8 @@
 			"view": "previews/7F8B91C1-49FF-4EC5-A785-DFE941FC6CAE/view.jpg",
 			"motion": "originals/7F8B91C1-49FF-4EC5-A785-DFE941FC6CAE/IMG_4771.mov",
 			"proxy": "previews/7F8B91C1-49FF-4EC5-A785-DFE941FC6CAE/motion.mp4",
-			"duration": 1.68
+			"duration": 1.68,
+			"fps": 18.88
 		},
 		{
 			"id": "02EA35F0-C707-4372-849F-78042E7A83E8",
@@ -2496,7 +2609,8 @@
 			"view": "previews/6F191393-45BC-48D5-AD73-E14251861815/view.jpg",
 			"motion": "originals/6F191393-45BC-48D5-AD73-E14251861815/IMG_4845.mov",
 			"proxy": "previews/6F191393-45BC-48D5-AD73-E14251861815/motion.mp4",
-			"duration": 2.34
+			"duration": 2.34,
+			"fps": 29
 		},
 		{
 			"id": "45490D6A-527D-45F3-9C63-F346DD330B4C",
@@ -2511,7 +2625,8 @@
 			"view": "previews/45490D6A-527D-45F3-9C63-F346DD330B4C/view.jpg",
 			"motion": "originals/45490D6A-527D-45F3-9C63-F346DD330B4C/IMG_4849.mov",
 			"proxy": "previews/45490D6A-527D-45F3-9C63-F346DD330B4C/motion.mp4",
-			"duration": 2.71
+			"duration": 2.71,
+			"fps": 29.54
 		},
 		{
 			"id": "4E454290-32A8-4C66-80A8-36823287A891",
@@ -2526,7 +2641,8 @@
 			"view": "previews/4E454290-32A8-4C66-80A8-36823287A891/view.jpg",
 			"motion": "originals/4E454290-32A8-4C66-80A8-36823287A891/IMG_4850.mov",
 			"proxy": "previews/4E454290-32A8-4C66-80A8-36823287A891/motion.mp4",
-			"duration": 2.4
+			"duration": 2.4,
+			"fps": 29.23
 		},
 		{
 			"id": "390A0827-1D48-4A28-A386-1741C3178D7C",
@@ -2556,7 +2672,8 @@
 			"view": "previews/C0C64314-F18E-4ADA-9990-B4ACDE73C40C/view.jpg",
 			"motion": "originals/C0C64314-F18E-4ADA-9990-B4ACDE73C40C/IMG_4863.mov",
 			"proxy": "previews/C0C64314-F18E-4ADA-9990-B4ACDE73C40C/motion.mp4",
-			"duration": 2.57
+			"duration": 2.57,
+			"fps": 27.36
 		},
 		{
 			"id": "2E7F998B-4D9D-4209-B52C-2BC35F9C129F",
@@ -2571,7 +2688,8 @@
 			"view": "previews/2E7F998B-4D9D-4209-B52C-2BC35F9C129F/view.jpg",
 			"motion": "originals/2E7F998B-4D9D-4209-B52C-2BC35F9C129F/IMG_4890.mov",
 			"proxy": "previews/2E7F998B-4D9D-4209-B52C-2BC35F9C129F/motion.mp4",
-			"duration": 2.17
+			"duration": 2.17,
+			"fps": 23.38
 		},
 		{
 			"id": "5BD50484-EC5A-46F8-AC83-9DE5ED78E2B8",
@@ -2586,7 +2704,8 @@
 			"view": "previews/5BD50484-EC5A-46F8-AC83-9DE5ED78E2B8/view.jpg",
 			"motion": "originals/5BD50484-EC5A-46F8-AC83-9DE5ED78E2B8/IMG_4903.mov",
 			"proxy": "previews/5BD50484-EC5A-46F8-AC83-9DE5ED78E2B8/motion.mp4",
-			"duration": 2.83
+			"duration": 2.83,
+			"fps": 22.24
 		},
 		{
 			"id": "8D32ABE5-1593-4E8F-BC60-12DAA0ED7D1D",
@@ -2601,7 +2720,8 @@
 			"view": "previews/8D32ABE5-1593-4E8F-BC60-12DAA0ED7D1D/view.jpg",
 			"motion": "originals/8D32ABE5-1593-4E8F-BC60-12DAA0ED7D1D/IMG_4921.mov",
 			"proxy": "previews/8D32ABE5-1593-4E8F-BC60-12DAA0ED7D1D/motion.mp4",
-			"duration": 1.69
+			"duration": 1.69,
+			"fps": 26.03
 		},
 		{
 			"id": "7AD191FA-920E-4B66-A13B-9BEAB0F87E2E",
@@ -2616,7 +2736,8 @@
 			"view": "previews/7AD191FA-920E-4B66-A13B-9BEAB0F87E2E/view.jpg",
 			"motion": "originals/7AD191FA-920E-4B66-A13B-9BEAB0F87E2E/IMG_4934.mov",
 			"proxy": "previews/7AD191FA-920E-4B66-A13B-9BEAB0F87E2E/motion.mp4",
-			"duration": 2.3
+			"duration": 2.3,
+			"fps": 15.18
 		},
 		{
 			"id": "46811F43-F7F5-4C25-A7C8-1DF776B20086",
@@ -2631,7 +2752,8 @@
 			"view": "previews/46811F43-F7F5-4C25-A7C8-1DF776B20086/view.jpg",
 			"motion": "originals/46811F43-F7F5-4C25-A7C8-1DF776B20086/IMG_4942.mov",
 			"proxy": "previews/46811F43-F7F5-4C25-A7C8-1DF776B20086/motion.mp4",
-			"duration": 2.43
+			"duration": 2.43,
+			"fps": 17.7
 		},
 		{
 			"id": "C5B62D6C-EE48-4AE6-8962-233BA6CAE95E",
@@ -2646,7 +2768,8 @@
 			"view": "previews/C5B62D6C-EE48-4AE6-8962-233BA6CAE95E/view.jpg",
 			"motion": "originals/C5B62D6C-EE48-4AE6-8962-233BA6CAE95E/IMG_4948.mov",
 			"proxy": "previews/C5B62D6C-EE48-4AE6-8962-233BA6CAE95E/motion.mp4",
-			"duration": 2.17
+			"duration": 2.17,
+			"fps": 23.01
 		},
 		{
 			"id": "245D6AF4-8981-48CC-B6B1-2D559C46CA8F",
@@ -2661,7 +2784,8 @@
 			"view": "previews/245D6AF4-8981-48CC-B6B1-2D559C46CA8F/view.jpg",
 			"motion": "originals/245D6AF4-8981-48CC-B6B1-2D559C46CA8F/IMG_4955.mov",
 			"proxy": "previews/245D6AF4-8981-48CC-B6B1-2D559C46CA8F/motion.mp4",
-			"duration": 2.48
+			"duration": 2.48,
+			"fps": 29.05
 		},
 		{
 			"id": "0C7EDAE1-79F6-49D3-BFF3-224B65641599",
@@ -2676,7 +2800,8 @@
 			"view": "previews/0C7EDAE1-79F6-49D3-BFF3-224B65641599/view.jpg",
 			"motion": "originals/0C7EDAE1-79F6-49D3-BFF3-224B65641599/IMG_4963.mov",
 			"proxy": "previews/0C7EDAE1-79F6-49D3-BFF3-224B65641599/motion.mp4",
-			"duration": 1.42
+			"duration": 1.42,
+			"fps": 28.28
 		},
 		{
 			"id": "9AF6A62E-5EB9-4738-B4AA-56D732045789",
@@ -2691,7 +2816,8 @@
 			"view": "previews/9AF6A62E-5EB9-4738-B4AA-56D732045789/view.jpg",
 			"motion": "originals/9AF6A62E-5EB9-4738-B4AA-56D732045789/IMG_4968.mov",
 			"proxy": "previews/9AF6A62E-5EB9-4738-B4AA-56D732045789/motion.mp4",
-			"duration": 1.24
+			"duration": 1.24,
+			"fps": 15.23
 		},
 		{
 			"id": "42B65AEA-23EA-44D6-BE72-904576611279",
@@ -2706,7 +2832,8 @@
 			"view": "previews/42B65AEA-23EA-44D6-BE72-904576611279/view.jpg",
 			"motion": "originals/42B65AEA-23EA-44D6-BE72-904576611279/IMG_4980.mov",
 			"proxy": "previews/42B65AEA-23EA-44D6-BE72-904576611279/motion.mp4",
-			"duration": 2.77
+			"duration": 2.77,
+			"fps": 28.1
 		},
 		{
 			"id": "B7C988F2-71F1-4867-B445-3740B201F660",
@@ -2721,7 +2848,8 @@
 			"view": "previews/B7C988F2-71F1-4867-B445-3740B201F660/view.jpg",
 			"motion": "originals/B7C988F2-71F1-4867-B445-3740B201F660/IMG_4990.mov",
 			"proxy": "previews/B7C988F2-71F1-4867-B445-3740B201F660/motion.mp4",
-			"duration": 2.8
+			"duration": 2.8,
+			"fps": 25.01
 		},
 		{
 			"id": "F3DB2631-29F4-42FE-884E-2B9E2A08902F",
@@ -2751,7 +2879,8 @@
 			"view": "previews/88213782-B2AC-4CBB-AA14-AB43DA9E55AB/view.jpg",
 			"motion": "originals/88213782-B2AC-4CBB-AA14-AB43DA9E55AB/IMG_5016.mov",
 			"proxy": "previews/88213782-B2AC-4CBB-AA14-AB43DA9E55AB/motion.mp4",
-			"duration": 1.58
+			"duration": 1.58,
+			"fps": 28.51
 		},
 		{
 			"id": "611F78B2-34C2-45CE-9FC0-5372761861C5",
@@ -2796,7 +2925,8 @@
 			"view": "previews/C7925E72-F1EA-456D-94C7-0E049DF9C83E/view.jpg",
 			"motion": "originals/C7925E72-F1EA-456D-94C7-0E049DF9C83E/IMG_5031.mov",
 			"proxy": "previews/C7925E72-F1EA-456D-94C7-0E049DF9C83E/motion.mp4",
-			"duration": 2.25
+			"duration": 2.25,
+			"fps": 24
 		},
 		{
 			"id": "2A02DCF4-15EB-40D7-9006-3039C66A001F",
@@ -2811,7 +2941,8 @@
 			"view": "previews/2A02DCF4-15EB-40D7-9006-3039C66A001F/view.jpg",
 			"motion": "originals/2A02DCF4-15EB-40D7-9006-3039C66A001F/IMG_5032.MOV",
 			"proxy": "previews/2A02DCF4-15EB-40D7-9006-3039C66A001F/motion.mp4",
-			"duration": 34.84
+			"duration": 34.84,
+			"fps": 30
 		},
 		{
 			"id": "2FD42508-2F5B-4F9F-A072-5D57977BBCFC",
@@ -2826,7 +2957,8 @@
 			"view": "previews/2FD42508-2F5B-4F9F-A072-5D57977BBCFC/view.jpg",
 			"motion": "originals/2FD42508-2F5B-4F9F-A072-5D57977BBCFC/IMG_5037.mov",
 			"proxy": "previews/2FD42508-2F5B-4F9F-A072-5D57977BBCFC/motion.mp4",
-			"duration": 1.9
+			"duration": 1.9,
+			"fps": 20.45
 		},
 		{
 			"id": "8984AA03-866B-431E-89C2-2A8C9F5C0E41",
@@ -2853,7 +2985,8 @@
 			"view": "previews/1C25015C-DAF3-4411-ADF5-79E7DD6BFA14/view.jpg",
 			"motion": "originals/1C25015C-DAF3-4411-ADF5-79E7DD6BFA14/IMG_5043.mov",
 			"proxy": "previews/1C25015C-DAF3-4411-ADF5-79E7DD6BFA14/motion.mp4",
-			"duration": 2.4
+			"duration": 2.4,
+			"fps": 29.58
 		},
 		{
 			"id": "155C7F9F-7831-4575-AF8F-5C298B5CECD4",
@@ -2910,7 +3043,8 @@
 			"view": "previews/BA469171-1EA3-4947-9244-88EBBE98E041/view.jpg",
 			"motion": "originals/BA469171-1EA3-4947-9244-88EBBE98E041/IMG_5061.mov",
 			"proxy": "previews/BA469171-1EA3-4947-9244-88EBBE98E041/motion.mp4",
-			"duration": 2.88
+			"duration": 2.88,
+			"fps": 29.18
 		},
 		{
 			"id": "2896F199-6BEB-47CB-AE47-1A27F57F7CA0",
@@ -2925,7 +3059,8 @@
 			"view": "previews/2896F199-6BEB-47CB-AE47-1A27F57F7CA0/view.jpg",
 			"motion": "originals/2896F199-6BEB-47CB-AE47-1A27F57F7CA0/IMG_5066.mov",
 			"proxy": "previews/2896F199-6BEB-47CB-AE47-1A27F57F7CA0/motion.mp4",
-			"duration": 2.94
+			"duration": 2.94,
+			"fps": 29.58
 		},
 		{
 			"id": "5DCB58CD-4B99-416A-A83E-F3138FBACC9A",
@@ -2940,7 +3075,8 @@
 			"view": "previews/5DCB58CD-4B99-416A-A83E-F3138FBACC9A/view.jpg",
 			"motion": "originals/5DCB58CD-4B99-416A-A83E-F3138FBACC9A/IMG_5075.mov",
 			"proxy": "previews/5DCB58CD-4B99-416A-A83E-F3138FBACC9A/motion.mp4",
-			"duration": 2.44
+			"duration": 2.44,
+			"fps": 29.04
 		},
 		{
 			"id": "A54A05CF-C2F3-46CE-B38F-1564A8FC4559",
@@ -2955,7 +3091,8 @@
 			"view": "previews/A54A05CF-C2F3-46CE-B38F-1564A8FC4559/view.jpg",
 			"motion": "originals/A54A05CF-C2F3-46CE-B38F-1564A8FC4559/IMG_5078.mov",
 			"proxy": "previews/A54A05CF-C2F3-46CE-B38F-1564A8FC4559/motion.mp4",
-			"duration": 2.98
+			"duration": 2.98,
+			"fps": 29.55
 		},
 		{
 			"id": "C986795D-2457-42CC-9C83-64E7BF22433E",
@@ -2970,7 +3107,8 @@
 			"view": "previews/C986795D-2457-42CC-9C83-64E7BF22433E/view.jpg",
 			"motion": "originals/C986795D-2457-42CC-9C83-64E7BF22433E/IMG_5087.mov",
 			"proxy": "previews/C986795D-2457-42CC-9C83-64E7BF22433E/motion.mp4",
-			"duration": 2.91
+			"duration": 2.91,
+			"fps": 28.85
 		},
 		{
 			"id": "63320244-B14C-4EDD-AF22-CC98AA1D5C1C",
@@ -2985,7 +3123,8 @@
 			"view": "previews/63320244-B14C-4EDD-AF22-CC98AA1D5C1C/view.jpg",
 			"motion": "originals/63320244-B14C-4EDD-AF22-CC98AA1D5C1C/IMG_5091.mov",
 			"proxy": "previews/63320244-B14C-4EDD-AF22-CC98AA1D5C1C/motion.mp4",
-			"duration": 2.54
+			"duration": 2.54,
+			"fps": 29.49
 		},
 		{
 			"id": "953311B1-F92B-480B-A23F-EAB52E769D4B",
@@ -3030,7 +3169,8 @@
 			"view": "previews/1EA0071A-924E-4064-8507-F164BA2995A8/view.jpg",
 			"motion": "originals/1EA0071A-924E-4064-8507-F164BA2995A8/IMG_5129.MOV",
 			"proxy": "previews/1EA0071A-924E-4064-8507-F164BA2995A8/motion.mp4",
-			"duration": 64.97
+			"duration": 64.97,
+			"fps": 29.98
 		},
 		{
 			"id": "3697BA07-B347-48EC-A785-0962E019F7E6",
@@ -3045,7 +3185,8 @@
 			"view": "previews/3697BA07-B347-48EC-A785-0962E019F7E6/view.jpg",
 			"motion": "originals/3697BA07-B347-48EC-A785-0962E019F7E6/IMG_5138.mov",
 			"proxy": "previews/3697BA07-B347-48EC-A785-0962E019F7E6/motion.mp4",
-			"duration": 2.25
+			"duration": 2.25,
+			"fps": 29.31
 		},
 		{
 			"id": "CD0B3CDE-4885-4F37-A20C-32A4272679F9",
@@ -3060,7 +3201,8 @@
 			"view": "previews/CD0B3CDE-4885-4F37-A20C-32A4272679F9/view.jpg",
 			"motion": "originals/CD0B3CDE-4885-4F37-A20C-32A4272679F9/IMG_5147.mov",
 			"proxy": "previews/CD0B3CDE-4885-4F37-A20C-32A4272679F9/motion.mp4",
-			"duration": 2.81
+			"duration": 2.81,
+			"fps": 19.78
 		},
 		{
 			"id": "CD52F6CC-6BC7-44A0-B002-6E7D47C80422",
@@ -3147,7 +3289,8 @@
 			"view": "previews/95535C36-2DA7-48FE-931B-920645658404/view.jpg",
 			"motion": "originals/95535C36-2DA7-48FE-931B-920645658404/IMG_5203.mov",
 			"proxy": "previews/95535C36-2DA7-48FE-931B-920645658404/motion.mp4",
-			"duration": 2.49
+			"duration": 2.49,
+			"fps": 28.91
 		},
 		{
 			"id": "E05AE211-C0D8-4D24-A32D-7E001115D775",
@@ -3162,7 +3305,8 @@
 			"view": "previews/E05AE211-C0D8-4D24-A32D-7E001115D775/view.jpg",
 			"motion": "originals/E05AE211-C0D8-4D24-A32D-7E001115D775/IMG_5208.mov",
 			"proxy": "previews/E05AE211-C0D8-4D24-A32D-7E001115D775/motion.mp4",
-			"duration": 2.19
+			"duration": 2.19,
+			"fps": 29.18
 		},
 		{
 			"id": "6441C1B4-1CCE-4746-A0C2-DA5B6AD90965",
@@ -3177,7 +3321,8 @@
 			"view": "previews/6441C1B4-1CCE-4746-A0C2-DA5B6AD90965/view.jpg",
 			"motion": "originals/6441C1B4-1CCE-4746-A0C2-DA5B6AD90965/IMG_4907.MOV",
 			"proxy": "previews/6441C1B4-1CCE-4746-A0C2-DA5B6AD90965/motion.mp4",
-			"duration": 7.4
+			"duration": 7.4,
+			"fps": 29.99
 		},
 		{
 			"id": "81A6CA0F-84CB-47B9-B61C-ACB1F23DF27E",
@@ -3192,7 +3337,8 @@
 			"view": "previews/81A6CA0F-84CB-47B9-B61C-ACB1F23DF27E/view.jpg",
 			"motion": "originals/81A6CA0F-84CB-47B9-B61C-ACB1F23DF27E/IMG_5228.mov",
 			"proxy": "previews/81A6CA0F-84CB-47B9-B61C-ACB1F23DF27E/motion.mp4",
-			"duration": 1.46
+			"duration": 1.46,
+			"fps": 13.53
 		},
 		{
 			"id": "B9F2C175-83D3-4058-8280-AD0EF9BE276C",
@@ -3207,7 +3353,8 @@
 			"view": "previews/B9F2C175-83D3-4058-8280-AD0EF9BE276C/view.jpg",
 			"motion": "originals/B9F2C175-83D3-4058-8280-AD0EF9BE276C/IMG_5236.mov",
 			"proxy": "previews/B9F2C175-83D3-4058-8280-AD0EF9BE276C/motion.mp4",
-			"duration": 2.1
+			"duration": 2.1,
+			"fps": 29.52
 		},
 		{
 			"id": "E49AF023-E7E4-4E5C-93EB-C8731529A0C5",
@@ -3222,7 +3369,8 @@
 			"view": "previews/E49AF023-E7E4-4E5C-93EB-C8731529A0C5/view.jpg",
 			"motion": "originals/E49AF023-E7E4-4E5C-93EB-C8731529A0C5/IMG_5251.mov",
 			"proxy": "previews/E49AF023-E7E4-4E5C-93EB-C8731529A0C5/motion.mp4",
-			"duration": 2.76
+			"duration": 2.76,
+			"fps": 22.74
 		},
 		{
 			"id": "465059CA-8B72-4AB9-854F-DD6C519AD9BA",
@@ -3237,7 +3385,8 @@
 			"view": "previews/465059CA-8B72-4AB9-854F-DD6C519AD9BA/view.jpg",
 			"motion": "originals/465059CA-8B72-4AB9-854F-DD6C519AD9BA/IMG_0431.mov",
 			"proxy": "previews/465059CA-8B72-4AB9-854F-DD6C519AD9BA/motion.mp4",
-			"duration": 2.84
+			"duration": 2.84,
+			"fps": 29.59
 		},
 		{
 			"id": "91AA92EE-2A82-49BE-8C46-E7BF878E4D7C",
@@ -3252,7 +3401,8 @@
 			"view": "previews/91AA92EE-2A82-49BE-8C46-E7BF878E4D7C/view.jpg",
 			"motion": "originals/91AA92EE-2A82-49BE-8C46-E7BF878E4D7C/IMG_5261.mov",
 			"proxy": "previews/91AA92EE-2A82-49BE-8C46-E7BF878E4D7C/motion.mp4",
-			"duration": 1.77
+			"duration": 1.77,
+			"fps": 19.02
 		},
 		{
 			"id": "5793627F-0022-4AF9-AAA1-0CA3EB9AE521",
@@ -3267,7 +3417,8 @@
 			"view": "previews/5793627F-0022-4AF9-AAA1-0CA3EB9AE521/view.jpg",
 			"motion": "originals/5793627F-0022-4AF9-AAA1-0CA3EB9AE521/IMG_5271.mov",
 			"proxy": "previews/5793627F-0022-4AF9-AAA1-0CA3EB9AE521/motion.mp4",
-			"duration": 2.77
+			"duration": 2.77,
+			"fps": 21.27
 		},
 		{
 			"id": "0EBF9A7B-19DC-421D-BE4D-81894EF07C24",
@@ -3294,7 +3445,8 @@
 			"view": "previews/CBB82BE7-977A-4562-8B46-EE5C08AF65AE/view.jpg",
 			"motion": "originals/CBB82BE7-977A-4562-8B46-EE5C08AF65AE/IMG_3367.mov",
 			"proxy": "previews/CBB82BE7-977A-4562-8B46-EE5C08AF65AE/motion.mp4",
-			"duration": 2.94
+			"duration": 2.94,
+			"fps": 28.94
 		},
 		{
 			"id": "A705E850-AE44-4AFC-9EF2-C089C6950D85",
@@ -3369,7 +3521,8 @@
 			"view": "previews/0B715DC5-3A5C-4A59-A7C5-60678AA4B7F4/view.jpg",
 			"motion": "originals/0B715DC5-3A5C-4A59-A7C5-60678AA4B7F4/IMG_3377.mov",
 			"proxy": "previews/0B715DC5-3A5C-4A59-A7C5-60678AA4B7F4/motion.mp4",
-			"duration": 2.8
+			"duration": 2.8,
+			"fps": 21.48
 		},
 		{
 			"id": "DE70B286-6B51-42C6-BDFD-ECA371087487",
@@ -3384,7 +3537,8 @@
 			"view": "previews/DE70B286-6B51-42C6-BDFD-ECA371087487/view.jpg",
 			"motion": "originals/DE70B286-6B51-42C6-BDFD-ECA371087487/IMG_5298.mov",
 			"proxy": "previews/DE70B286-6B51-42C6-BDFD-ECA371087487/motion.mp4",
-			"duration": 2.17
+			"duration": 2.17,
+			"fps": 17.8
 		},
 		{
 			"id": "C828873E-06F7-44AD-87A9-F6BFB65FEDC3",
@@ -3411,7 +3565,8 @@
 			"view": "previews/45709799-BA85-4769-ABE7-B1D9068017EA/view.jpg",
 			"motion": "originals/45709799-BA85-4769-ABE7-B1D9068017EA/IMG_5350.mov",
 			"proxy": "previews/45709799-BA85-4769-ABE7-B1D9068017EA/motion.mp4",
-			"duration": 1.02
+			"duration": 1.02,
+			"fps": 14.17
 		},
 		{
 			"id": "3AC14CDC-D4DD-4602-A01B-29229678795C",
@@ -3426,7 +3581,8 @@
 			"view": "previews/3AC14CDC-D4DD-4602-A01B-29229678795C/view.jpg",
 			"motion": "originals/3AC14CDC-D4DD-4602-A01B-29229678795C/IMG_4419.mov",
 			"proxy": "previews/3AC14CDC-D4DD-4602-A01B-29229678795C/motion.mp4",
-			"duration": 2.81
+			"duration": 2.81,
+			"fps": 19.81
 		},
 		{
 			"id": "58785E60-2B8F-461C-B4A7-20855035FBE0",
@@ -3441,7 +3597,8 @@
 			"view": "previews/58785E60-2B8F-461C-B4A7-20855035FBE0/view.jpg",
 			"motion": "originals/58785E60-2B8F-461C-B4A7-20855035FBE0/IMG_5377.MOV",
 			"proxy": "previews/58785E60-2B8F-461C-B4A7-20855035FBE0/motion.mp4",
-			"duration": 5.81
+			"duration": 5.81,
+			"fps": 59.95
 		},
 		{
 			"id": "40E6E521-9259-40D6-8437-0957FC20B319",

@@ -57,7 +57,14 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { Slider } from "@/components/ui/slider"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { isBubbleLayout, layoutCapacity, resolveLayout } from "@/lib/layouts"
-import { analyzeFrameTiming, clipBestTargetDuration, MAIN_BEATS, MAX_CONSISTENT_CLIP_DUR } from "@/lib/rewindTiming"
+import {
+	analyzeFrameTiming,
+	clipBestTargetDuration,
+	MAIN_BEATS,
+	MAX_CONSISTENT_CLIP_DUR,
+	optimalClipDurations,
+	trimToDuration
+} from "@/lib/rewindTiming"
 import { smoothSeek } from "@/lib/seek"
 import { BURST, type BubbleConfig, type Frame, type FrameKey, type LibraryItem, type Plan } from "@/lib/types"
 import { clamp, cn, mediaSrc, pad, round2 } from "@/lib/utils"
@@ -287,7 +294,8 @@ export function FrameEditor({
 				minEffectiveDur: 0,
 				targetDur: 0,
 				frameFitScale: 1,
-				hasLengthConflict: false
+				hasLengthConflict: false,
+				hasJudder: false
 			}
 	const hasMotion = timing.clips.length > 0
 	const currentBeatWindow = timing.beat
@@ -748,7 +756,8 @@ export function FrameEditor({
 							<div className="flex-1 overflow-y-auto p-1.5 space-y-1">
 								{plan.frames.map((f, i) => {
 									const active = i === frameIdx
-									const conflict = analyzeFrameTiming(f, byId, i).hasLengthConflict
+									const railTiming = analyzeFrameTiming(f, byId, i)
+									const conflict = railTiming.hasLengthConflict || railTiming.hasJudder
 									return (
 										<button
 											key={i}
@@ -1365,6 +1374,57 @@ export function FrameEditor({
 												onSetTrim={trim => onSetTrim(selectedLib.id, trim)}
 												onSetStill={still => onSetStill(selectedLib.id, still)}
 											/>
+
+											{/* 60fps cadence: whether the beat-fitted speed shows source frames evenly, with snaps to even trim lengths */}
+											{(() => {
+												const clip = timing.clips.find(c => c.slotIdx === selectedSlot)
+												if (!isMoving || !clip?.cadence || !selectedLib.fps) return null
+												const { ratio, nearest, clean } = clip.cadence
+												const fullDur = selectedLib.duration ?? clipLen
+												const snaps = optimalClipDurations(currentBeatWindow, selectedLib.fps, fullDur)
+													.sort((a, b) => Math.abs(a - clipLen) - Math.abs(b - clipLen))
+													.slice(0, 4)
+													.sort((a, b) => a - b)
+												const pattern =
+													Math.abs(clip.finalBeatSpeed - 1) < 0.01
+														? "real time"
+														: nearest === 1
+															? "every source frame"
+															: nearest > 1
+																? `1 in every ${nearest} source frames`
+																: `each source frame held ${Math.round(1 / nearest)} frames`
+												return clean ? (
+													<div className="mt-2 flex items-center gap-1.5 text-[10px] text-muted-foreground tabular-nums">
+														<Check className="h-3 w-3 shrink-0 text-emerald-400" />
+														Even at 60fps · {pattern} ({selectedLib.fps} fps source)
+													</div>
+												) : (
+													<div className="mt-2 space-y-1.5 rounded-lg border border-amber-400/40 bg-amber-500/10 p-2 text-[10px] text-amber-200 tabular-nums">
+														<div className="flex items-start gap-1.5">
+															<AlertTriangle className="mt-px h-3 w-3 shrink-0" />
+															<span>
+																Judders: at {clip.finalBeatSpeed.toFixed(2)}× each 60fps frame moves {ratio.toFixed(2)} source frames, so frames
+																repeat or skip unevenly. Trim to an even length:
+															</span>
+														</div>
+														<div className="flex flex-wrap gap-1">
+															{snaps.map(d => (
+																<button
+																	key={d}
+																	type="button"
+																	onClick={() => {
+																		const t = trimToDuration(selectedEntry.trim?.start ?? 0, fullDur, d)
+																		onSetTrim(selectedLib.id, t.start <= 0.05 && t.end >= fullDur - 0.05 ? undefined : t)
+																	}}
+																	className="pressable rounded-md border border-amber-400/40 bg-amber-500/15 px-1.5 py-0.5 font-mono text-[10px] text-amber-100 hover:bg-amber-500/30 cursor-pointer"
+																>
+																	{d.toFixed(2)}s
+																</button>
+															))}
+														</div>
+													</div>
+												)
+											})()}
 
 											{/* Redesigned Per-clip Speed Control — glides open/closed with Live/Still */}
 											<div className={cn("collapse-panel", isMoving ? "mt-3" : "mt-0")} data-open={isMoving} aria-hidden={!isMoving}>

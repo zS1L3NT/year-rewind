@@ -9,6 +9,8 @@ export interface LibraryItem {
 	favorite?: boolean
 	kind: MediaKind
 	duration?: number
+	/** Average frame rate of `motion`; Live Photos are variable-rate, so this is their mean */
+	fps?: number
 	original: string
 	motion?: string
 	thumb: string

@@ -84,7 +84,8 @@ export function FrameBoard({ plan, byId, nextEmptyFrame, onOpenFrame, onPlace, o
 				{plan.frames.map((frame, i) => {
 					const isNext = i === nextEmptyFrame && frame.items.length === 0
 					const isTarget = dropTarget?.key === i
-					const hasConflict = analyzeFrameTiming(frame, byId, i).hasLengthConflict
+					const { hasLengthConflict, hasJudder } = analyzeFrameTiming(frame, byId, i)
+					const hasConflict = hasLengthConflict || hasJudder
 					return (
 						<div key={i} className="contents">
 							{i === target && (
@@ -170,7 +171,12 @@ export function FrameBoard({ plan, byId, nextEmptyFrame, onOpenFrame, onPlace, o
 									)}
 									{hasConflict && (
 										<span
-											title="Video length conflict: clips in this frame have different lengths"
+											title={[
+												hasLengthConflict && "Video length conflict: clips in this frame have different lengths",
+												hasJudder && "Judder: a clip's trim length makes it skip or repeat frames unevenly at 60fps"
+											]
+												.filter(Boolean)
+												.join("\n")}
 											className="pointer-events-none absolute left-1.5 top-1.5 z-[6] flex h-5 w-5 items-center justify-center rounded-full bg-amber-500 text-black shadow-md"
 										>
 											<AlertTriangle className="h-3 w-3" />

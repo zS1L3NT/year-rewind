@@ -1,4 +1,5 @@
 import type { Frame, LibraryItem } from "./types"
+import { round2 } from "./utils"
 
 // Exact 109 cut timestamps from src/2026/index.html ("Everything Goes On" — Porter Robinson, 157 BPM, 40.20s):
 // Beat 1 (2.620s) = vocal onset of "SAID" (Frame 1 zooms in), Beats 2..81 (3.233s..33.400s) = 80 main drum beats.
@@ -22,6 +23,9 @@ export const RAPID_BEATS = [
 
 export const OUTRO_BEATS = [38.367, 38.767, 39.167, 39.533] as const
 export const REWIND_TOTAL_DURATION = 40.2
+
+// The composition and the exported clips both render at 60fps (index.html data-fps, export-video.ts -r 60).
+export const RENDER_FPS = 60
 
 export interface BeatWindow {
 	beatNumber: number
@@ -78,6 +82,46 @@ export const frameIndexAtSongTime = (t: number): { section: "intro" | "main" | "
 	return { section: "outro", index: idx }
 }
 
+export interface Cadence {
+	/** Source frames each rendered 60fps frame moves forward */
+	ratio: number
+	/** Closest even ratio: a whole number of frames, or 1/2, 1/3… when every source frame is held */
+	nearest: number
+	clean: boolean
+}
+
+/**
+ * A retimed clip plays evenly when every 60fps output frame moves the source forward by the same whole number
+ * of frames (or holds every source frame equally long). Any other speed repeats or skips frames unevenly (judder).
+ * Real time (1×) always counts as clean: nothing about it can be improved by trimming.
+ */
+export const cadenceOf = (speed: number, fps: number, beatDur: number): Cadence => {
+	const ratio = (speed * fps) / RENDER_FPS
+	const nearest = ratio >= 1 ? Math.round(ratio) : 1 / Math.round(1 / ratio)
+	// Drift below half a source frame over the whole beat never shows up as a skipped or repeated frame.
+	const clean = Math.abs(speed - 1) < 0.01 || Math.abs(ratio - nearest) * beatDur * RENDER_FPS < 0.5
+	return { ratio, nearest, clean }
+}
+
+/**
+ * Trim lengths that play evenly when the clip fills this beat (the frame's longest clip, or any clip after
+ * "Match speeds"): real time, then every source frame once, every 2nd, every 3rd… plus even holds for clips under 60fps.
+ * They come from the beat length, so a new song or a frame moved to another beat changes them.
+ */
+export const optimalClipDurations = (beat: BeatWindow, fps: number, maxDur: number): number[] => {
+	const everyFrame = (beat.duration * RENDER_FPS) / fps
+	const candidates = [beat.duration]
+	for (let m = 2; everyFrame / m > beat.duration; m++) candidates.push(everyFrame / m)
+	for (let k = 1; k * everyFrame <= maxDur + 0.005; k++) candidates.push(k * everyFrame)
+	return [...new Set(candidates.filter(d => d <= maxDur + 0.005 && d >= beat.duration - 0.005).map(round2))].sort((a, b) => a - b)
+}
+
+/** Keeps the trim's start and changes its length, sliding back when the clip would run past the end of the file */
+export const trimToDuration = (start: number, fullDur: number, dur: number) => {
+	const s = Math.max(0, Math.min(start, fullDur - dur))
+	return { start: round2(s), end: round2(Math.min(fullDur, s + dur)) }
+}
+
 export interface ClipTimingInfo {
 	slotIdx: number
 	id: string
@@ -85,6 +129,8 @@ export interface ClipTimingInfo {
 	speed: number
 	effectiveDur: number
 	finalBeatSpeed: number
+	/** Missing when the source frame rate is unknown or the frame is past the song */
+	cadence?: Cadence
 }
 
 export const MAX_CONSISTENT_CLIP_DUR = 1.0
@@ -97,6 +143,8 @@ export interface FrameTimingAnalysis {
 	targetDur: number
 	frameFitScale: number
 	hasLengthConflict: boolean
+	/** A moving clip will repeat or skip frames unevenly at its final speed */
+	hasJudder: boolean
 }
 
 /**
@@ -106,6 +154,7 @@ export interface FrameTimingAnalysis {
  * - The full frame speeds up uniformly by `frameFitScale = maxEffectiveDur / beat.duration`
  *   so if all clips are <= 1.0s, the whole frame plays cleanly inside the 0.37s beat.
  * - Flags `hasLengthConflict` when 2+ moving clips differ in effective duration by > 0.15s.
+ * - Flags `hasJudder` when a clip's final speed gives an uneven 60fps cadence (see `cadenceOf`).
  */
 export const analyzeFrameTiming = (frame: Frame, byId: Map<string, LibraryItem>, frameIdx: number): FrameTimingAnalysis => {
 	const beat = beatWindowForFrame(frameIdx)
@@ -119,7 +168,7 @@ export const analyzeFrameTiming = (frame: Frame, byId: Map<string, LibraryItem>,
 			const rawDur = Math.max(0.1, end - start)
 			const speed = x.speed && x.speed > 0 ? x.speed : 1
 			const effectiveDur = rawDur / speed
-			return { slotIdx, id: x.id, rawDur, speed, effectiveDur }
+			return { slotIdx, id: x.id, rawDur, speed, effectiveDur, fps: m.fps }
 		})
 		.filter((c): c is NonNullable<typeof c> => Boolean(c))
 
@@ -129,12 +178,14 @@ export const analyzeFrameTiming = (frame: Frame, byId: Map<string, LibraryItem>,
 	const frameFitScale = beat.inTarget && beat.duration > 0 && maxEffectiveDur > beat.duration ? maxEffectiveDur / beat.duration : 1
 	const hasLengthConflict = rawClips.length >= 2 && maxEffectiveDur - minEffectiveDur > 0.15
 
-	const clips: ClipTimingInfo[] = rawClips.map(c => ({
-		...c,
-		finalBeatSpeed: Math.max(0.25, Math.min(16, c.speed * frameFitScale))
-	}))
+	const clips: ClipTimingInfo[] = rawClips.map(({ fps, ...c }) => {
+		const finalBeatSpeed = Math.max(0.25, Math.min(16, c.speed * frameFitScale))
+		const cadence = fps && beat.inTarget ? cadenceOf(finalBeatSpeed, fps, beat.duration) : undefined
+		return { ...c, finalBeatSpeed, cadence }
+	})
+	const hasJudder = clips.some(c => c.cadence && !c.cadence.clean)
 
-	return { beat, clips, maxEffectiveDur, minEffectiveDur, targetDur, frameFitScale, hasLengthConflict }
+	return { beat, clips, maxEffectiveDur, minEffectiveDur, targetDur, frameFitScale, hasLengthConflict, hasJudder }
 }
 
 /**

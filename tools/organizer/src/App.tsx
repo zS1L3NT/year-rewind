@@ -21,7 +21,7 @@ import { Button } from "@/components/ui/button"
 import { Toaster } from "@/components/ui/sonner"
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip"
 import { defaultBubbles, isBubbleLayout, resolveLayout } from "@/lib/layouts"
-import { analyzeFrameTiming, MAIN_BEATS } from "@/lib/rewindTiming"
+import { analyzeFrameTiming, MAIN_BEATS, optimalClipDurations, trimToDuration } from "@/lib/rewindTiming"
 import { type ApiState, BURST, type BubbleConfig, type Frame, type FrameItem, type FrameKey, type LibraryItem, type Plan } from "@/lib/types"
 import { clamp, cn, pad, round2 } from "@/lib/utils"
 
@@ -563,8 +563,39 @@ export function App() {
 					}
 				}
 			})
+
+			// Warn on every trim whose length makes the beat-fitted clip skip or repeat frames unevenly at 60fps.
+			const cur = planRef.current
+			const idx = cur?.frames.findIndex(f => f.items.some(x => x.id === itemId)) ?? -1
+			const m = byId.get(itemId)
+			if (!cur || idx < 0 || !m?.fps) return
+			const timing = analyzeFrameTiming(cur.frames[idx], byId, idx)
+			const clip = timing.clips.find(c => c.id === itemId)
+			if (!clip?.cadence || clip.cadence.clean) {
+				toast.dismiss("trim-cadence")
+				return
+			}
+			const fullDur = m.duration ?? clip.rawDur
+			const near = optimalClipDurations(timing.beat, m.fps, fullDur)
+				.sort((a, b) => Math.abs(a - clip.rawDur) - Math.abs(b - clip.rawDur))
+				.slice(0, 4)
+			const best = near[0]
+			const snapped = trimToDuration(trim?.start ?? 0, fullDur, best)
+			const unmatched = timing.maxEffectiveDur - clip.effectiveDur > 0.01
+			toast.warning(`Frame ${pad(idx + 1)}: ${clip.rawDur.toFixed(2)}s plays at ${clip.finalBeatSpeed.toFixed(2)}× and judders`, {
+				id: "trim-cadence",
+				description: `Even lengths for this ${m.fps} fps clip on beat ${pad(timing.beat.beatNumber)}: ${near
+					.sort((a, b) => a - b)
+					.map(d => `${d.toFixed(2)}s`)
+					.join(", ")}${unmatched ? ". Use Match all too, since another clip sets this frame’s pace." : ""}`,
+				duration: 8000,
+				action: {
+					label: `Snap to ${best.toFixed(2)}s`,
+					onClick: () => handleSetTrim(itemId, snapped.start <= 0.05 && snapped.end >= fullDur - 0.05 ? undefined : snapped)
+				}
+			})
 		},
-		[mutate]
+		[mutate, byId]
 	)
 
 	const handleSetStill = useCallback(
