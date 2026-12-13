@@ -10,9 +10,22 @@ import {
 	normalizeBurst,
 	resolveAllBurstPlacements
 } from "./src/lib/burst"
+import {
+	DEFAULT_AVATAR_FOCUS,
+	DEFAULT_AVATAR_ZOOM,
+	formatObjectPosition,
+	getAvatarConfig,
+	getIntroCard,
+	getIntroDefaults,
+	HIGHLIGHT_GRID_INDICES,
+	RECENT_DAY_GRID_INDICES,
+	resolveIntroCardItem,
+	resolveText,
+	SECOND_ALBUM_GRID_INDEX
+} from "./src/lib/intro"
 import { layoutCapacity, resolveLayout } from "./src/lib/layouts"
 import { analyzeFrameTiming, MAIN_BEATS } from "./src/lib/rewindTiming"
-import type { BurstCard, Frame, FrameItem, LibraryItem, Plan } from "./src/lib/types"
+import type { BurstCard, Frame, FrameItem, IntroCardConfig, LibraryItem, Plan } from "./src/lib/types"
 
 const { values, positionals } = parseArgs({
 	args: Bun.argv.slice(2),
@@ -307,31 +320,95 @@ const libraryGrid = Array.from({ length: 90 }, (_, i) => {
 const firstFrameItem = mainFrames[0]?.items[0]
 const heroThumb = firstFrameItem?.poster ?? (firstFrameItem?.kind === "photo" ? firstFrameItem.src : mainFrames[0]?.thumb) ?? "assets/placeholders/p01.jpg"
 const heroVideo = firstFrameItem?.kind === "video" ? firstFrameItem.src : ""
-const avatarSrc = existsSync(join(project, "assets", "avatar.jpg")) ? "assets/avatar.jpg" : heroThumb
+
+const introAssetsDir = join(project, "assets", "intro")
+const resolveIntroImageSrc = async (item: LibraryItem | undefined, tag: string, fallback: string): Promise<string> => {
+	if (!item) return fallback
+	if (quality === "preview") return `media/${item.view}`
+	mkdirSync(introAssetsDir, { recursive: true })
+	const outName = `${tag}.jpg`
+	const outPath = join(introAssetsDir, outName)
+	if (item.kind === "video") {
+		const videoRel = item.motion ?? item.proxy
+		if (videoRel) {
+			await runCmd(["ffmpeg", "-y", "-v", "error", "-ss", "0", "-i", join(mediaDir, videoRel), "-frames:v", "1", "-vf", "scale='min(1600,iw)':-2", "-q:v", "2", outPath])
+			if (existsSync(outPath)) return `assets/intro/${outName}`
+		}
+		return `media/${item.view}`
+	}
+	const inPath = join(mediaDir, item.original)
+	const ext = extname(inPath).toLowerCase()
+	if (ext === ".jpg" || ext === ".jpeg") {
+		await Bun.write(outPath, Bun.file(inPath))
+	} else {
+		await runCmd(["sips", "-Z", "1600", "-s", "format", "jpeg", "-s", "formatOptions", "92", inPath, "--out", outPath])
+	}
+	return `assets/intro/${outName}`
+}
+
+const introDefaults = getIntroDefaults(year, library.items.length)
+const introCfg = plan.intro
+const avatarCfg = getAvatarConfig(introCfg)
+const avatarLibItem = avatarCfg.itemId ? byId.get(avatarCfg.itemId) : undefined
+const avatarSrc = avatarLibItem
+	? await resolveIntroImageSrc(avatarLibItem, "avatar", heroThumb)
+	: existsSync(join(project, "assets", "avatar.jpg"))
+		? "assets/avatar.jpg"
+		: heroThumb
+const handle = resolveText(introCfg?.handle, introDefaults.handle)
+
+const exportIntroCard = async (card: IntroCardConfig | undefined, fallbackTitle: string, fallbackGridIdx: number, tag: string) => {
+	const libItem = resolveIntroCardItem(card, byId, library.items, fallbackGridIdx)
+	const src = await resolveIntroImageSrc(libItem, tag, heroThumb)
+	return {
+		title: resolveText(card?.title, fallbackTitle),
+		src,
+		position: card?.focus ? formatObjectPosition(card.focus) : undefined,
+		zoom: card?.zoom && card.zoom > 1 ? card.zoom : undefined
+	}
+}
+
+const secondAlbum = await exportIntroCard(
+	getIntroCard(introCfg, "secondAlbum"),
+	introDefaults.secondAlbumTitle,
+	SECOND_ALBUM_GRID_INDEX,
+	"second_album"
+)
+const highlights = await Promise.all(
+	introDefaults.highlightTitles.map((t, i) =>
+		exportIntroCard(getIntroCard(introCfg, "highlights", i), t, HIGHLIGHT_GRID_INDICES[i], `highlight_${i + 1}`)
+	)
+)
+const recentDays = await Promise.all(
+	introDefaults.recentDayTitles.map((t, i) =>
+		exportIntroCard(getIntroCard(introCfg, "recentDays", i), t, RECENT_DAY_GRID_INDICES[i], `recent_${i + 1}`)
+	)
+)
+
 const manifestData = {
 	year,
 	yearShort: `'${year.slice(-2)}`,
-	handle: "@zectsw",
-	handleUpper: "@ZECTSW",
+	handle,
+	handleUpper: handle.toUpperCase(),
 	audioSrc: "assets/audio.mp3",
 	intro: {
-		coverSubtitle: `${library.items.length.toLocaleString()} MEMORIES`,
-		librarySubtitle: `${year} · ${library.items.length.toLocaleString()} Photos`,
+		coverTitle: resolveText(introCfg?.coverTitle, introDefaults.coverTitle),
+		coverSubtitle: resolveText(introCfg?.coverSubtitle, introDefaults.coverSubtitle),
+		libraryTitle: resolveText(introCfg?.libraryTitle, introDefaults.libraryTitle),
+		librarySubtitle: resolveText(introCfg?.librarySubtitle, introDefaults.librarySubtitle),
+		collectionsTitle: resolveText(introCfg?.collectionsTitle, introDefaults.collectionsTitle),
+		albumsHeading: resolveText(introCfg?.albumsHeading, introDefaults.albumsHeading),
+		highlightsHeading: resolveText(introCfg?.highlightsHeading, introDefaults.highlightsHeading),
+		recentDaysHeading: resolveText(introCfg?.recentDaysHeading, introDefaults.recentDaysHeading),
 		avatarSrc,
-		heroAlbumTitle: `${year} Rewind`,
+		avatarPosition: formatObjectPosition(avatarCfg.focus, DEFAULT_AVATAR_FOCUS),
+		avatarZoom: avatarCfg.zoom ?? DEFAULT_AVATAR_ZOOM,
+		heroAlbumTitle: resolveText(introCfg?.heroAlbumTitle, introDefaults.heroAlbumTitle),
 		heroVideoSrc: heroVideo,
 		introThumbSrc: heroThumb,
-		secondAlbum: { title: "2024 Rewind", src: libraryGrid[4] },
-		highlights: [
-			{ title: "Friends", src: libraryGrid[8] },
-			{ title: "Trips", src: libraryGrid[15] },
-			{ title: "Milestones", src: libraryGrid[20] }
-		],
-		recentDays: [
-			{ title: `Dec ${year}`, src: libraryGrid[2] },
-			{ title: `Nov ${year}`, src: libraryGrid[10] },
-			{ title: `Oct ${year}`, src: libraryGrid[16] }
-		],
+		secondAlbum,
+		highlights,
+		recentDays,
 		libraryGrid
 	},
 	mainFrames,

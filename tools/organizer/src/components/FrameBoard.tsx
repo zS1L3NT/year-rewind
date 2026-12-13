@@ -1,4 +1,4 @@
-import { AlertTriangle, CheckCircle2, Crown, Film, MapPin, Sparkles } from "lucide-react"
+import { AlertTriangle, CheckCircle2, Crown, Film, MapPin, Sparkles, User } from "lucide-react"
 import { useMemo, useState } from "react"
 import {
 	BURST_CARD_H,
@@ -9,17 +9,35 @@ import {
 	CLOSING_POSES,
 	normalizeBurst
 } from "@/lib/burst"
+import {
+	DEFAULT_AVATAR_FOCUS,
+	DEFAULT_AVATAR_ZOOM,
+	formatObjectPosition,
+	getAvatarConfig,
+	getIntroCard,
+	getIntroDefaults,
+	HIGHLIGHT_GRID_INDICES,
+	RECENT_DAY_GRID_INDICES,
+	resolveIntroCardItem,
+	resolveText,
+	SECOND_ALBUM_GRID_INDEX
+} from "@/lib/intro"
 import { analyzeFrameTiming, MAIN_BEATS, OUTRO_BEATS, RAPID_BEATS } from "@/lib/rewindTiming"
 import { BURST, type BurstCard, type FrameKey, type LibraryItem, type NormalizedBurst, type Plan } from "@/lib/types"
 import { useFlipSort } from "@/lib/useFlipSort"
-import { cn, pad } from "@/lib/utils"
+import { cn, mediaSrc, pad } from "@/lib/utils"
 import type { BurstSelection } from "./BurstStagePreview"
 import { FrameCanvas } from "./FrameCanvas"
 
 interface FrameBoardProps {
 	plan: Plan
+	year: string
+	items: LibraryItem[]
 	byId: Map<string, LibraryItem>
+	hasCustomAvatar: boolean
+	avatarVersion: string | null
 	nextEmptyFrame: number
+	onOpenIntro: () => void
 	onOpenFrame: (key: FrameKey, burstSel?: BurstSelection) => void
 	onPlace: (ids: string[], dest: FrameKey) => void
 	onMoveFrame: (from: number, at: number, where: "over" | "gap-before" | "gap-after") => void
@@ -34,8 +52,13 @@ const CARD_ASPECT = BURST_CARD_W / BURST_CARD_H
 
 export function FrameBoard({
 	plan,
+	year,
+	items,
 	byId,
+	hasCustomAvatar,
+	avatarVersion,
 	nextEmptyFrame,
+	onOpenIntro,
 	onOpenFrame,
 	onPlace,
 	onMoveFrame,
@@ -58,6 +81,49 @@ export function FrameBoard({
 	)
 	const filledCount = plan.frames.filter(f => f.items.length > 0).length
 	const doneCount = plan.frames.filter(f => f.done).length
+
+	const introPreview = useMemo(() => {
+		const defaults = getIntroDefaults(year, items.length)
+		const intro = plan.intro
+		const avatarCfg = getAvatarConfig(intro)
+		const heroFirst = plan.frames[0]?.items.find(x => byId.has(x.id))
+		const heroLib = heroFirst ? byId.get(heroFirst.id) : undefined
+		const heroSrc = heroLib ? mediaSrc(heroLib.thumb) : "/rewind-assets/placeholders/p01.jpg"
+		const avatarLib = avatarCfg.itemId ? byId.get(avatarCfg.itemId) : undefined
+		const avatarSrc = avatarLib
+			? mediaSrc(avatarLib.thumb)
+			: hasCustomAvatar
+				? `/rewind-assets/avatar.jpg${avatarVersion ? `?v=${avatarVersion}` : ""}`
+				: heroSrc
+		const secondCard = getIntroCard(intro, "secondAlbum")
+		const secondLib = resolveIntroCardItem(secondCard, byId, items, SECOND_ALBUM_GRID_INDEX)
+		const cards = [
+			{ title: resolveText(intro?.heroAlbumTitle, defaults.heroAlbumTitle), src: heroSrc },
+			{
+				title: resolveText(secondCard.title, defaults.secondAlbumTitle),
+				src: secondLib ? mediaSrc(secondLib.thumb) : heroSrc
+			},
+			...defaults.highlightTitles.map((t, i) => {
+				const c = getIntroCard(intro, "highlights", i)
+				const m = resolveIntroCardItem(c, byId, items, HIGHLIGHT_GRID_INDICES[i])
+				return { title: resolveText(c.title, t), src: m ? mediaSrc(m.thumb) : heroSrc }
+			}),
+			...defaults.recentDayTitles.map((t, i) => {
+				const c = getIntroCard(intro, "recentDays", i)
+				const m = resolveIntroCardItem(c, byId, items, RECENT_DAY_GRID_INDICES[i])
+				return { title: resolveText(c.title, t), src: m ? mediaSrc(m.thumb) : heroSrc }
+			})
+		]
+		return {
+			coverTitle: resolveText(intro?.coverTitle, defaults.coverTitle),
+			coverSubtitle: resolveText(intro?.coverSubtitle, defaults.coverSubtitle),
+			handle: resolveText(intro?.handle, defaults.handle),
+			avatarSrc,
+			avatarPos: formatObjectPosition(avatarCfg.focus, DEFAULT_AVATAR_FOCUS),
+			avatarZoom: avatarCfg.zoom ?? DEFAULT_AVATAR_ZOOM,
+			cards
+		}
+	}, [plan.intro, plan.frames, year, items, byId, hasCustomAvatar, avatarVersion])
 
 	const frameFlipId = (idx: number) => {
 		const f = plan.frames[idx]
@@ -258,6 +324,70 @@ export function FrameBoard({
 
 	return (
 		<div ref={boardRef} className="flex-1 overflow-y-auto bg-card/40 p-4 space-y-5">
+			{/* SECTION 0: Intro (Act 1 — 0.0s – 2.6s) */}
+			<section className="rounded-2xl border border-border/80 bg-card/70 p-3.5">
+				<div className="mb-3 flex flex-wrap items-center gap-2 px-1">
+					<User className="h-3.5 w-3.5 text-primary" />
+					<h2 className="text-xs font-semibold text-foreground">Intro · Library & Collections</h2>
+					<span className="text-xs text-muted-foreground tabular-nums">
+						{introPreview.coverTitle} · {introPreview.coverSubtitle} · {introPreview.handle}
+					</span>
+					<span className="ml-auto flex items-center gap-2">
+						<span className="font-mono text-[11px] text-muted-foreground tabular-nums">0.0s – 2.6s</span>
+						<button
+							type="button"
+							onClick={onOpenIntro}
+							className="rounded-md bg-primary/15 px-2.5 py-1 text-[11px] font-medium text-primary transition-colors hover:bg-primary/25 cursor-pointer"
+						>
+							Edit Intro
+						</button>
+					</span>
+				</div>
+
+				<div
+					role="button"
+					tabIndex={0}
+					onClick={onOpenIntro}
+					onKeyDown={e => {
+						if (e.key === "Enter" || e.key === " ") {
+							e.preventDefault()
+							onOpenIntro()
+						}
+					}}
+					className="group flex flex-wrap items-center gap-3 rounded-xl border border-border/60 bg-background/50 p-2.5 transition-colors hover:border-primary/50 hover:bg-accent/40 cursor-pointer"
+				>
+					<div className="flex items-center gap-2.5 pr-2 border-r border-border/60">
+						<div className="h-11 w-11 shrink-0 overflow-hidden rounded-full border border-white/25 bg-black">
+							<img
+								src={introPreview.avatarSrc}
+								alt=""
+								style={{
+									objectPosition: introPreview.avatarPos,
+									transformOrigin: introPreview.avatarPos,
+									transform: introPreview.avatarZoom > 1 ? `scale(${introPreview.avatarZoom})` : undefined
+								}}
+								className="h-full w-full object-cover"
+							/>
+						</div>
+						<div className="min-w-0">
+							<div className="text-xs font-semibold text-foreground">{introPreview.handle}</div>
+							<div className="text-[11px] text-muted-foreground">Profile & text</div>
+						</div>
+					</div>
+
+					<div className="flex min-w-0 flex-1 items-center gap-2 overflow-x-auto">
+						{introPreview.cards.map((c, idx) => (
+							<div key={idx} className="flex shrink-0 items-center gap-1.5 rounded-lg border border-border/50 bg-card/70 p-1 pr-2">
+								<div className="h-8 w-8 overflow-hidden rounded-md bg-black">
+									<img src={c.src} alt="" className="h-full w-full object-cover" />
+								</div>
+								<span className="max-w-[92px] truncate text-[11px] font-medium text-foreground/90">{c.title}</span>
+							</div>
+						))}
+					</div>
+				</div>
+			</section>
+
 			{/* SECTION 1: Main Timeline (Act 2) */}
 			<section
 				onDragOver={e => {

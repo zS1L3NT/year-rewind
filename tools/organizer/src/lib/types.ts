@@ -104,9 +104,40 @@ export interface NormalizedBurst {
 	closing: BurstCard[]
 }
 
+export interface IntroCardConfig {
+	title?: string
+	itemId?: string
+	focus?: { x: number; y: number }
+	zoom?: number
+}
+
+export interface IntroAvatarConfig {
+	itemId?: string
+	focus?: { x: number; y: number }
+	zoom?: number
+}
+
+export interface IntroConfig {
+	coverTitle?: string
+	coverSubtitle?: string
+	libraryTitle?: string
+	librarySubtitle?: string
+	collectionsTitle?: string
+	handle?: string
+	albumsHeading?: string
+	heroAlbumTitle?: string
+	secondAlbum?: IntroCardConfig
+	highlightsHeading?: string
+	highlights?: IntroCardConfig[]
+	recentDaysHeading?: string
+	recentDays?: IntroCardConfig[]
+	avatar?: IntroAvatarConfig
+}
+
 export interface Plan {
 	version: number
 	target?: number
+	intro?: IntroConfig
 	frames: Frame[]
 	burst: BurstSection
 	excluded: string[]
@@ -118,6 +149,8 @@ export interface ApiState {
 	library: { album?: string; items: LibraryItem[] }
 	plan: Plan
 	version: string
+	hasCustomAvatar?: boolean
+	avatarVersion?: string | null
 }
 
 export const BURST = "burst" as const

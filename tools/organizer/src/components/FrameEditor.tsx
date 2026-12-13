@@ -98,6 +98,7 @@ interface FrameEditorProps {
 	onInspectorWidthChange: (w: number) => void
 	onToggleLibrary: () => void
 	onBack: () => void
+	onOpenIntro: () => void
 	onSelectFrame: (key: FrameKey) => void
 	onSelectBurst: (sel: BurstSelection | null) => void
 	onUndo: () => void
@@ -144,6 +145,7 @@ export function FrameEditor({
 	onInspectorWidthChange,
 	onToggleLibrary,
 	onBack,
+	onOpenIntro,
 	onSelectFrame,
 	onSelectBurst,
 	onUndo,
@@ -741,7 +743,20 @@ export function FrameEditor({
 										<div className="py-4 text-center text-xs text-muted-foreground">No matching frames</div>
 									)}
 								</div>
-								<div className="mt-1 border-t border-border/60 pt-1">
+								<div className="mt-1 space-y-0.5 border-t border-border/60 pt-1">
+									<button
+										type="button"
+										onClick={() => {
+											onOpenIntro()
+											setJumpOpen(false)
+											setJumpQuery("")
+										}}
+										className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-xs text-primary transition-colors hover:bg-accent cursor-pointer"
+									>
+										<Sparkles className="h-3 w-3 shrink-0" />
+										<span className="flex-1 font-medium">Intro Studio</span>
+										<span className="font-mono text-[11px] text-muted-foreground tabular-nums">0.0s</span>
+									</button>
 									<button
 										type="button"
 										onClick={() => {

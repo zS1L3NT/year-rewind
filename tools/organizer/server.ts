@@ -1,7 +1,7 @@
 // Local organizer UI for sorting src/<year>/media into src/<year>/frames.json.
 // Usage: bun tools/organizer/server.ts [year] [--port 4180]
-import { existsSync, mkdirSync, renameSync, statSync } from "node:fs"
-import { join, normalize, resolve } from "node:path"
+import { existsSync, mkdirSync, renameSync, statSync, unlinkSync } from "node:fs"
+import { extname, join, normalize, resolve } from "node:path"
 import { parseArgs } from "node:util"
 import {
 	BURST_CLOSING_TARGET,
@@ -10,9 +10,22 @@ import {
 	normalizeBurst,
 	resolveAllBurstPlacements
 } from "./src/lib/burst"
+import {
+	DEFAULT_AVATAR_FOCUS,
+	DEFAULT_AVATAR_ZOOM,
+	formatObjectPosition,
+	getAvatarConfig,
+	getIntroCard,
+	getIntroDefaults,
+	HIGHLIGHT_GRID_INDICES,
+	RECENT_DAY_GRID_INDICES,
+	resolveIntroCardItem,
+	resolveText,
+	SECOND_ALBUM_GRID_INDEX
+} from "./src/lib/intro"
 import { layoutCapacity, resolveLayout } from "./src/lib/layouts"
 import { analyzeFrameTiming, MAIN_BEATS } from "./src/lib/rewindTiming"
-import type { BurstCard, Frame, LibraryItem, Plan } from "./src/lib/types"
+import type { BurstCard, Frame, IntroCardConfig, LibraryItem, Plan } from "./src/lib/types"
 
 const { values, positionals } = parseArgs({
 	args: Bun.argv.slice(2),
@@ -322,31 +335,57 @@ const buildLiveManifestJs = async () => {
 	const firstFrameItem = mainFrames[0]?.items[0]
 	const heroThumb = firstFrameItem?.poster ?? (firstFrameItem?.kind === "photo" ? firstFrameItem.src : mainFrames[0]?.thumb) ?? "assets/placeholders/p01.jpg"
 	const heroVideo = firstFrameItem?.kind === "video" ? firstFrameItem.src : ""
-	const avatarSrc = existsSync(join(assetsDir, "avatar.jpg")) ? "assets/avatar.jpg" : heroThumb
+	const defaults = getIntroDefaults(year, library.items.length)
+	const introCfg = plan.intro
+	const avatarCfg = getAvatarConfig(introCfg)
+	const avatarFile = join(assetsDir, "avatar.jpg")
+	const avatarLibItem = avatarCfg.itemId ? byId.get(avatarCfg.itemId) : undefined
+	const avatarSrc = avatarLibItem
+		? `media/${avatarLibItem.view}`
+		: existsSync(avatarFile)
+			? `assets/avatar.jpg?v=${Math.round(statSync(avatarFile).mtimeMs)}`
+			: heroThumb
+	const handle = resolveText(introCfg?.handle, defaults.handle)
+
+	const mapIntroCard = (card: IntroCardConfig | undefined, fallbackTitle: string, fallbackGridIdx: number) => {
+		const libItem = resolveIntroCardItem(card, byId, library.items, fallbackGridIdx)
+		const src = libItem ? `media/${libItem.view}` : heroThumb
+		return {
+			title: resolveText(card?.title, fallbackTitle),
+			src,
+			position: card?.focus ? formatObjectPosition(card.focus) : undefined,
+			zoom: card?.zoom && card.zoom > 1 ? card.zoom : undefined
+		}
+	}
+
 	const data = {
 		year,
 		yearShort: `'${year.slice(-2)}`,
-		handle: "@zectsw",
-		handleUpper: "@ZECTSW",
+		handle,
+		handleUpper: handle.toUpperCase(),
 		audioSrc: "assets/audio.mp3",
 		intro: {
-			coverSubtitle: `${library.items.length.toLocaleString()} MEMORIES`,
-			librarySubtitle: `${year} · ${library.items.length.toLocaleString()} Photos`,
+			coverTitle: resolveText(introCfg?.coverTitle, defaults.coverTitle),
+			coverSubtitle: resolveText(introCfg?.coverSubtitle, defaults.coverSubtitle),
+			libraryTitle: resolveText(introCfg?.libraryTitle, defaults.libraryTitle),
+			librarySubtitle: resolveText(introCfg?.librarySubtitle, defaults.librarySubtitle),
+			collectionsTitle: resolveText(introCfg?.collectionsTitle, defaults.collectionsTitle),
+			albumsHeading: resolveText(introCfg?.albumsHeading, defaults.albumsHeading),
+			highlightsHeading: resolveText(introCfg?.highlightsHeading, defaults.highlightsHeading),
+			recentDaysHeading: resolveText(introCfg?.recentDaysHeading, defaults.recentDaysHeading),
 			avatarSrc,
-			heroAlbumTitle: `${year} Rewind`,
+			avatarPosition: formatObjectPosition(avatarCfg.focus, DEFAULT_AVATAR_FOCUS),
+			avatarZoom: avatarCfg.zoom ?? DEFAULT_AVATAR_ZOOM,
+			heroAlbumTitle: resolveText(introCfg?.heroAlbumTitle, defaults.heroAlbumTitle),
 			heroVideoSrc: heroVideo,
 			introThumbSrc: heroThumb,
-			secondAlbum: { title: "2024 Rewind", src: libraryGrid[4] ?? heroThumb },
-			highlights: [
-				{ title: "Friends", src: libraryGrid[8] ?? heroThumb },
-				{ title: "Trips", src: libraryGrid[15] ?? heroThumb },
-				{ title: "Milestones", src: libraryGrid[20] ?? heroThumb }
-			],
-			recentDays: [
-				{ title: `Dec ${year}`, src: libraryGrid[2] ?? heroThumb },
-				{ title: `Nov ${year}`, src: libraryGrid[10] ?? heroThumb },
-				{ title: `Oct ${year}`, src: libraryGrid[16] ?? heroThumb }
-			],
+			secondAlbum: mapIntroCard(getIntroCard(introCfg, "secondAlbum"), defaults.secondAlbumTitle, SECOND_ALBUM_GRID_INDEX),
+			highlights: defaults.highlightTitles.map((t, i) =>
+				mapIntroCard(getIntroCard(introCfg, "highlights", i), t, HIGHLIGHT_GRID_INDICES[i])
+			),
+			recentDays: defaults.recentDayTitles.map((t, i) =>
+				mapIntroCard(getIntroCard(introCfg, "recentDays", i), t, RECENT_DAY_GRID_INDICES[i])
+			),
 			libraryGrid
 		},
 		mainFrames,
@@ -363,11 +402,50 @@ const server = Bun.serve({
 		const { pathname } = new URL(req.url)
 
 		if (pathname === "/api/state") {
+			const avatarPath = join(assetsDir, "avatar.jpg")
+			const hasCustomAvatar = existsSync(avatarPath)
 			return Response.json({
 				year,
 				library: await Bun.file(join(media, "library.json")).json(),
 				plan: await Bun.file(planFile).json(),
-				version: version()
+				version: version(),
+				hasCustomAvatar,
+				avatarVersion: hasCustomAvatar ? String(Math.round(statSync(avatarPath).mtimeMs)) : null
+			})
+		}
+		if (pathname === "/api/avatar" && req.method === "POST") {
+			const form = await req.formData()
+			const file = form.get("file")
+			if (!(file instanceof File) || file.size === 0) {
+				return Response.json({ error: "Missing image file" }, { status: 400 })
+			}
+			mkdirSync(assetsDir, { recursive: true })
+			const ext = extname(file.name).toLowerCase() || ".img"
+			const tmpIn = join(assetsDir, `avatar-upload-${Date.now()}${ext}`)
+			const tmpOut = join(assetsDir, `avatar-out-${Date.now()}.jpg`)
+			const avatarPath = join(assetsDir, "avatar.jpg")
+			try {
+				await Bun.write(tmpIn, await file.arrayBuffer())
+				const proc = Bun.spawn(["sips", "-Z", "1024", "-s", "format", "jpeg", "-s", "formatOptions", "92", tmpIn, "--out", tmpOut], {
+					stdout: "ignore",
+					stderr: "pipe"
+				})
+				const code = await proc.exited
+				if (code === 0 && existsSync(tmpOut)) {
+					renameSync(tmpOut, avatarPath)
+				} else if (ext === ".jpg" || ext === ".jpeg") {
+					renameSync(tmpIn, avatarPath)
+				} else {
+					const err = await new Response(proc.stderr).text()
+					return Response.json({ error: err.trim() || "Unsupported image format" }, { status: 400 })
+				}
+			} finally {
+				if (existsSync(tmpIn)) unlinkSync(tmpIn)
+				if (existsSync(tmpOut)) unlinkSync(tmpOut)
+			}
+			return Response.json({
+				hasCustomAvatar: true,
+				avatarVersion: String(Math.round(statSync(avatarPath).mtimeMs))
 			})
 		}
 		if (pathname === "/api/plan" && req.method === "PUT") {

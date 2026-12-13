@@ -1,11 +1,12 @@
 import * as DialogPrimitive from "@radix-ui/react-dialog"
-import { Download, Film, Images, Minus, Plus, Redo2, RefreshCw, Trash2, Undo2 } from "lucide-react"
+import { Download, Film, Images, Minus, Plus, Redo2, RefreshCw, Sparkles, Trash2, Undo2 } from "lucide-react"
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { toast } from "sonner"
 import { type BurstSelection } from "@/components/BurstStagePreview"
 import { ExportModal } from "@/components/ExportModal"
 import { FrameBoard } from "@/components/FrameBoard"
 import { FrameEditor } from "@/components/FrameEditor"
+import { IntroEditor } from "@/components/IntroEditor"
 import { type FilterMode, type KindFilter, LibraryPanel } from "@/components/LibraryPanel"
 import { LightboxViewer } from "@/components/LightboxViewer"
 import { ResizeHandle } from "@/components/ResizeHandle"
@@ -31,6 +32,7 @@ import {
 	type Frame,
 	type FrameItem,
 	type FrameKey,
+	type IntroConfig,
 	type LibraryItem,
 	type NormalizedBurst,
 	type Plan
@@ -100,6 +102,9 @@ export function App() {
 	const [tileSize, setTileSize] = useState<number>(Number(stored.size) || 128)
 	const [panes, setPanes] = useState<PaneWidths>(readStoredPanes)
 	const [activeFrame, setActiveFrame] = useState<FrameKey | null>(stored.frame ?? null)
+	const [introOpen, setIntroOpen] = useState(false)
+	const [hasCustomAvatar, setHasCustomAvatar] = useState(false)
+	const [avatarVersion, setAvatarVersion] = useState<string | null>(null)
 	const [burstSelection, setBurstSelection] = useState<BurstSelection | null>(null)
 	const [libraryOpen, setLibraryOpen] = useState<boolean>(false)
 	const [isWideDesktop, setIsWideDesktop] = useState<boolean>(() =>
@@ -163,6 +168,8 @@ export function App() {
 		setRedoCount(0)
 		setYear(state.year)
 		setItems(state.library.items)
+		setHasCustomAvatar(Boolean(state.hasCustomAvatar))
+		setAvatarVersion(state.avatarVersion ?? null)
 		setPlan(nextPlan)
 		document.title = `Rewind ${state.year} Organizer`
 		setSaveStatus("Saved")
@@ -289,6 +296,19 @@ export function App() {
 			scheduleSave()
 		},
 		[scheduleSave]
+	)
+
+	const handleMutateIntro = useCallback(
+		(fn: (intro: IntroConfig) => void, skipHistory = false) => {
+			mutate(
+				draft => {
+					draft.intro = { ...(draft.intro ?? {}) }
+					fn(draft.intro)
+				},
+				{ skipHistory }
+			)
+		},
+		[mutate]
 	)
 
 	const undo = useCallback(() => {
@@ -822,6 +842,7 @@ export function App() {
 			}
 			if (targetEl?.matches(".send")) return
 			if (e.metaKey || e.ctrlKey || e.altKey) return
+			if (introOpen) return
 
 			const inWidget = Boolean(targetEl?.closest('[role="slider"], [role="separator"], [role="menu"], [role="listbox"], [role="combobox"]'))
 			const inButton = Boolean(targetEl?.closest("button, a, [role='button']"))
@@ -892,7 +913,7 @@ export function App() {
 
 		window.addEventListener("keydown", onKeyDown)
 		return () => window.removeEventListener("keydown", onKeyDown)
-	}, [viewerId, browsingList, libraryOpen, isWideDesktop, selected, activeFrame, nextEmptyFrame, undo, redo, placeItems, excludeItems, unplaceItems])
+	}, [introOpen, viewerId, browsingList, libraryOpen, isWideDesktop, selected, activeFrame, nextEmptyFrame, undo, redo, placeItems, excludeItems, unplaceItems])
 
 	if (!plan) {
 		return <div className="flex h-full items-center justify-center text-xs text-muted-foreground">Loading Rewind Organizer…</div>
@@ -948,7 +969,37 @@ export function App() {
 	return (
 		<TooltipProvider>
 			<div className="flex h-full flex-col overflow-hidden bg-background text-foreground">
-				{activeFrame !== null ? (
+				{introOpen ? (
+					<IntroEditor
+						plan={plan}
+						year={year}
+						items={items}
+						byId={byId}
+						hasCustomAvatar={hasCustomAvatar}
+						avatarVersion={avatarVersion}
+						saveStatus={saveStatus}
+						canUndo={undoCount > 0}
+						canRedo={redoCount > 0}
+						onBack={() => setIntroOpen(false)}
+						onUndo={undo}
+						onRedo={redo}
+						onMutateIntro={handleMutateIntro}
+						onAvatarUploaded={ver => {
+							setHasCustomAvatar(true)
+							setAvatarVersion(ver)
+						}}
+						onJumpToFrame1={() => {
+							setIntroOpen(false)
+							setActiveFrame(0)
+						}}
+						onOpenWatchIntro={() => {
+							setWatchStartIdx(0)
+							setWatchStartTime(0)
+							setWatchRewindOpen(true)
+						}}
+						onOpenExport={() => setExportOpen(true)}
+					/>
+				) : activeFrame !== null ? (
 					/* FULL-SCREEN FRAME EDITOR STUDIO */
 					<div className="relative flex min-h-0 flex-1 overflow-hidden">
 						{libraryOpen && isWideDesktop && (
@@ -1009,6 +1060,11 @@ export function App() {
 									setActiveFrame(null)
 									setLibraryOpen(false)
 								}}
+								onOpenIntro={() => {
+									setActiveFrame(null)
+									setLibraryOpen(false)
+									setIntroOpen(true)
+								}}
 								onSelectFrame={setActiveFrame}
 								onSelectBurst={setBurstSelection}
 								onUndo={undo}
@@ -1062,6 +1118,11 @@ export function App() {
 										{unplacedCount}
 									</span>
 								)}
+							</Button>
+
+							<Button variant="ghost" size="sm" onClick={() => setIntroOpen(true)}>
+								<Sparkles className="h-3.5 w-3.5 text-primary" />
+								<span>Intro</span>
 							</Button>
 
 							<div className="hidden min-w-0 flex-1 items-center gap-4 overflow-hidden text-xs text-muted-foreground md:flex">
@@ -1261,8 +1322,13 @@ export function App() {
 
 							<FrameBoard
 								plan={plan}
+								year={year}
+								items={items}
 								byId={byId}
+								hasCustomAvatar={hasCustomAvatar}
+								avatarVersion={avatarVersion}
 								nextEmptyFrame={nextEmptyFrame}
+								onOpenIntro={() => setIntroOpen(true)}
 								onOpenFrame={(key, burstSel) => {
 									if (burstSel) setBurstSelection(burstSel)
 									setActiveFrame(key)

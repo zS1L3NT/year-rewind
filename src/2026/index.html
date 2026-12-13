@@ -933,7 +933,7 @@
         <div id="libGrid" class="lib-grid"></div>
         <div class="lib-header">
           <div>
-            <div class="lib-title">Library</div>
+            <div id="libTitle" class="lib-title">Library</div>
             <div id="libSub" class="lib-sub"></div>
           </div>
           <div class="col-actions">
@@ -953,7 +953,7 @@
       <div id="collectionsScreen" class="collections-screen">
         <div class="col-header">
           <div>
-            <div class="col-title">Collections</div>
+            <div id="colTitle" class="col-title">Collections</div>
             <div class="col-sub">
               <span id="colHandle"></span>
             </div>
@@ -972,7 +972,7 @@
 
         <div class="sec-hdr" style="top: 256px;">
           <div class="sec-title">
-            <span>Albums</span>
+            <span id="albumsHeading">Albums</span>
             <svg class="sec-chev" viewBox="0 0 22 32" fill="none">
               <path d="m6 5 11 11L6 27" stroke="currentColor" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" />
             </svg>
@@ -992,7 +992,7 @@
 
         <div class="sec-hdr" style="top: 1022px;">
           <div class="sec-title">
-            <span>Highlights</span>
+            <span id="highlightsHeading">Highlights</span>
             <svg class="sec-chev" viewBox="0 0 22 32" fill="none">
               <path d="m6 5 11 11L6 27" stroke="currentColor" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" />
             </svg>
@@ -1008,7 +1008,7 @@
 
         <div class="sec-hdr" style="top: 1430px;">
           <div class="sec-title">
-            <span>Recent Days</span>
+            <span id="recentDaysHeading">Recent Days</span>
             <svg class="sec-chev" viewBox="0 0 22 32" fill="none">
               <path d="m6 5 11 11L6 27" stroke="currentColor" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" />
             </svg>
@@ -1227,25 +1227,60 @@
       }
 
       // 3a. Static text & intro cards
+      const applyImgFraming = (imgEl, position, zoom) => {
+        if (position) {
+          imgEl.style.objectPosition = position;
+          imgEl.style.transformOrigin = position;
+        }
+        if (typeof zoom === "number") {
+          imgEl.style.transform = zoom > 1 ? `scale(${zoom})` : "none";
+        }
+      };
+
+      if (DATA.intro.libraryTitle) document.getElementById("libTitle").textContent = DATA.intro.libraryTitle;
       document.getElementById("libSub").textContent = DATA.intro.librarySubtitle;
-      document.getElementById("libAvatar").src = DATA.intro.avatarSrc;
+      const libAvatar = document.getElementById("libAvatar");
+      libAvatar.src = DATA.intro.avatarSrc;
+      applyImgFraming(libAvatar, DATA.intro.avatarPosition, DATA.intro.avatarZoom);
+
+      if (DATA.intro.collectionsTitle) document.getElementById("colTitle").textContent = DATA.intro.collectionsTitle;
       document.getElementById("colHandle").textContent = DATA.handle;
-      document.getElementById("colAvatar").src = DATA.intro.avatarSrc;
-      document.getElementById("secondAlbumImg").src = DATA.intro.secondAlbum.src;
+      const colAvatar = document.getElementById("colAvatar");
+      colAvatar.src = DATA.intro.avatarSrc;
+      applyImgFraming(colAvatar, DATA.intro.avatarPosition, DATA.intro.avatarZoom);
+
+      if (DATA.intro.albumsHeading) document.getElementById("albumsHeading").textContent = DATA.intro.albumsHeading;
+      if (DATA.intro.highlightsHeading) document.getElementById("highlightsHeading").textContent = DATA.intro.highlightsHeading;
+      if (DATA.intro.recentDaysHeading) document.getElementById("recentDaysHeading").textContent = DATA.intro.recentDaysHeading;
+
+      const secondAlbumImg = document.getElementById("secondAlbumImg");
+      secondAlbumImg.src = DATA.intro.secondAlbum.src;
+      applyImgFraming(secondAlbumImg, DATA.intro.secondAlbum.position, DATA.intro.secondAlbum.zoom);
       document.getElementById("secondAlbumTitle").textContent = DATA.intro.secondAlbum.title;
       document.getElementById("heroAlbumLabel").textContent = DATA.intro.heroAlbumTitle;
-      document.getElementById("introCoverYear").textContent = DATA.year;
+      document.getElementById("introCoverYear").textContent = DATA.intro.coverTitle || DATA.year;
       document.getElementById("introCoverSub").textContent = DATA.intro.coverSubtitle;
       document.getElementById("yrTag").textContent = DATA.yearShort;
       document.getElementById("finaleYearBig").textContent = DATA.year;
 
       const renderMiniCards = (containerId, cards) => {
-        document.getElementById(containerId).innerHTML = cards
-          .map(
-            (card) =>
-              `<div class="mini-card"><img src="${card.src}" alt="" /><div class="card-scrim"></div><div class="mini-label">${card.title}</div></div>`
-          )
-          .join("");
+        const container = document.getElementById(containerId);
+        container.innerHTML = "";
+        cards.forEach((card) => {
+          const el = document.createElement("div");
+          el.className = "mini-card";
+          const img = document.createElement("img");
+          img.src = card.src;
+          img.alt = "";
+          applyImgFraming(img, card.position, card.zoom);
+          const scrim = document.createElement("div");
+          scrim.className = "card-scrim";
+          const label = document.createElement("div");
+          label.className = "mini-label";
+          label.textContent = card.title;
+          el.append(img, scrim, label);
+          container.appendChild(el);
+        });
       };
       renderMiniCards("highlightsRow", DATA.intro.highlights);
       renderMiniCards("recentDaysRow", DATA.intro.recentDays);
