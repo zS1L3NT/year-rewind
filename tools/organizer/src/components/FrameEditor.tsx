@@ -61,8 +61,8 @@ import {
 	analyzeFrameTiming,
 	clipBeatTiming,
 	describeCadence,
+	evenTrims,
 	MAIN_BEATS,
-	optimalClipDurations,
 	trimToDuration
 } from "@/lib/rewindTiming"
 import { smoothSeek } from "@/lib/seek"
@@ -1290,16 +1290,14 @@ export function FrameEditor({
 									const isMoving = !(selectedLib.kind === "live" && selectedEntry.still)
 									const fullDur = selectedLib.duration ?? 1
 									const trim = liveTrim ?? selectedEntry.trim
-									const clipLen = Math.max(0.1, (trim?.end ?? fullDur) - (trim?.start ?? 0))
+									const trimStart = trim?.start ?? 0
+									const clipLen = Math.max(0.1, (trim?.end ?? fullDur) - trimStart)
 									const bw = currentBeatWindow
 									const showSpeed = isMoving && bw.inTarget
-									const { finalBeatSpeed: speed, cadence } = clipBeatTiming(clipLen, selectedLib.fps, bw)
+									const { finalBeatSpeed: speed, cadence } = clipBeatTiming(selectedLib, trim, bw)
 									const judders = Boolean(cadence && !cadence.clean)
-									// A clip always fills its beat, so an even speed is an even trim length (speed = length / beat).
-									const evenLengths =
-										showSpeed && selectedLib.fps
-											? optimalClipDurations(bw, selectedLib.fps, fullDur).filter(d => d / bw.duration <= 16)
-											: []
+									// Trims from this start whose images spread evenly over the beat; each one's speed is its length / beat.
+									const evens = showSpeed ? evenTrims(selectedLib, trimStart, bw) : []
 
 									return (
 										<div className="panel-enter mt-3 border-t border-border/70 pt-3">
@@ -1312,7 +1310,7 @@ export function FrameEditor({
 												enableShortcuts={!modalOverlayOpen}
 												playing={playing}
 												disableAutoLoop={activeBeatMode}
-												evenLengths={evenLengths}
+												evenLengths={evens.map(t => t.length)}
 												onDragRange={setLiveTrim}
 												onTogglePlay={() => setPlaying(p => !p)}
 												onPause={() => setPlaying(false)}
@@ -1336,16 +1334,16 @@ export function FrameEditor({
 																)}
 															>
 																{judders ? <AlertTriangle className="h-3 w-3" /> : <Check className="h-3 w-3 text-emerald-400" />}
-																{Number(speed.toFixed(judders ? 2 : 1))}× · {describeCadence(speed, cadence)}
+																{Number(speed.toFixed(1))}× · {describeCadence(cadence)}
 															</span>
 														</div>
 
-														{evenLengths.length > 0 && (
+														{evens.length > 0 && (
 															<div className="flex flex-wrap gap-1">
 																{/* A juddering trim sits between the even speeds, so it shows which way to trim */}
-																{[...evenLengths.map(d => ({ d, current: false })), ...(judders ? [{ d: clipLen, current: true }] : [])]
-																	.sort((a, b) => a.d - b.d)
-																	.map(({ d, current }) => {
+																{[...evens.map(t => ({ ...t, current: false })), ...(judders ? [{ images: cadence?.images ?? 0, length: clipLen, current: true }] : [])]
+																	.sort((a, b) => a.length - b.length)
+																	.map(({ images, length, current }) => {
 																		if (current) {
 																			return (
 																				<span
@@ -1354,19 +1352,20 @@ export function FrameEditor({
 																					title="Current trim: stutters"
 																					className="inline-flex items-baseline gap-1 rounded-md border border-dashed border-warning/60 bg-warning/10 px-1.5 py-0.5 font-mono text-[10px] text-warning tabular-nums"
 																				>
-																					{round2(speed)}×
-																					<span className="opacity-70">{clipLen.toFixed(2)}s</span>
+																					{Number(speed.toFixed(1))}×
+																					<span className="opacity-70">{images} img</span>
 																				</span>
 																			)
 																		}
-																		const active = Math.abs(d - clipLen) < 0.015
+																		const active = !judders && images === cadence?.images
 																		return (
 																			<button
-																				key={d}
+																				key={images}
+																				title={`${length.toFixed(2)}s trim`}
 																				type="button"
 																				aria-pressed={active}
 																				onClick={() => {
-																					const t = trimToDuration(selectedEntry.trim?.start ?? 0, fullDur, d)
+																					const t = trimToDuration(trimStart, fullDur, length)
 																					onSetTrim(selectedLib.id, t.start <= 0.05 && t.end >= fullDur - 0.05 ? undefined : t)
 																				}}
 																				className={cn(
@@ -1376,8 +1375,8 @@ export function FrameEditor({
 																						: "border-border bg-card text-muted-foreground hover:border-zinc-500 hover:text-foreground"
 																				)}
 																			>
-																				{Number((d / bw.duration).toFixed(1))}×
-																				<span className="opacity-60">{d.toFixed(2)}s</span>
+																				{Number((length / bw.duration).toFixed(1))}×
+																				<span className="opacity-60">{images} img</span>
 																			</button>
 																		)
 																	})}
@@ -1385,8 +1384,8 @@ export function FrameEditor({
 														)}
 
 														<p className="font-mono text-[10px] text-muted-foreground tabular-nums">
-															Beat {bw.duration.toFixed(2)}s · Clip {selectedLib.fps ?? "?"} fps
-															{cadence && ` · ${cadence.ratio.toFixed(2)} clip frames per video frame`}
+															Beat {bw.duration.toFixed(2)}s = {Math.round(bw.duration * 60)} video frames · Trim {clipLen.toFixed(2)}s · Clip{" "}
+															{selectedLib.fps ?? "?"} fps
 														</p>
 													</div>
 												</div>

@@ -55,6 +55,7 @@ A `library.json` item:
 	"kind": "live",
 	"duration": 2.87,
 	"fps": 29.83,
+	"frameTimes": [0, 0.0333, 0.0667, 0.1],
 	"original": "originals/7F05F972-.../IMG_9169.HEIC",
 	"motion": "originals/7F05F972-.../IMG_9169.mov",
 	"thumb": "previews/7F05F972-.../thumb.jpg",
@@ -68,6 +69,7 @@ A `library.json` item:
 - `kind` is `photo`, `live` (a photo with a paired `.mov`) or `video`.
 - `duration`, `fps`, `motion` and `proxy` exist only for `live` and `video`.
 - `fps` is the average frame rate of `motion`. Live Photos have a variable frame rate, so for them it is the mean.
+- `frameTimes` lists the timestamp of every frame of `motion`, kept on one line. Clips over 1800 frames leave it out and are counted from `fps`, since long videos are constant-rate. Pre-roll frames before 0, which the file's edit list hides, are not included.
 - Paths are relative to `src/<year>/media/`.
 - Use `original` and `motion` for the final render. The proxies are for previewing only: they are smaller and lose HDR.
 
@@ -165,20 +167,22 @@ Clipping and the still-or-live choice are made in the organizer's viewer (see th
 
 ### Even Trim Lengths
 
-The rewind renders at 60 fps, and each main frame lasts one beat (about 0.37 s or 0.40 s, because the cuts sit on a 1/30 s grid). Every moving clip fills its beat on its own: a trim longer than the beat speeds up to `trim length / beat`, and a shorter one plays in real time and holds its last frame. So the trim length is the clip's speed, and there is no separate speed setting. That speed decides whether the clip plays evenly:
+The rewind renders at 60 fps, and each main frame lasts one beat: 24 video frames for a 0.40 s beat, 22 for a 0.367 s one. Every moving clip fills its beat on its own. The export takes the images (source frames) inside the trim and gives each one the same screen time, ignoring the phone's timestamps. Live Photos often record at an uneven rate (in low light an iPhone drops from 30 to about 15 fps partway through), so speeding them up by time would keep that unevenness.
 
-- **Even:** every rendered 60 fps frame moves the source forward by the same whole number of frames (every frame, every 2nd, every 3rd, and so on), or a clip under 60 fps holds every frame for the same time.
-- **Judder:** any other speed. For example, 1.36 source frames per rendered frame alternates between steps of 1 and 2 frames, so motion stutters. Two nearby trims such as 0.96 s and 0.99 s can then show almost the same frames.
+So the trim's **image count** decides how it plays:
 
-The even trim lengths for a clip are `k × beat × 60 / fps`, plus real time (one beat). For a 30 fps clip on a 0.367 s beat that is 0.37 (1×), 0.73 (2×, every frame), 1.47 (4×, every 2nd frame), 2.20 s (6×) and so on. For a 59.94 fps clip it is every multiple of the beat (1×, 2×, 3×…). `optimalClipDurations` in `tools/organizer/src/lib/rewindTiming.ts` computes them from the beat list, so a new song or a frame moved to another beat changes them automatically.
+- **Smooth:** the images divide the beat's video frames, so each image is on screen equally long. On a 24-frame beat that is 2, 3, 4, 6, 8, 12 or 24 images (12 images: 2 frames each; 24: every image once), or a multiple of 24 (48: every 2nd image). On a 22-frame beat it is 2, 11, 22, 44 and so on.
+- **Stutters:** any other count. For example, 13 images over 24 frames show for 2,2,2,1,2… frames.
+
+A trim can never show more images than the clip recorded, so a short or low-light clip may have no smooth option above 12 images. The speed shown in the organizer is just trim length ÷ beat.
+
+`clipBeatTiming` and `evenTrims` in `tools/organizer/src/lib/rewindTiming.ts` count a trim's frames from `frameTimes`, exactly as the export's ffmpeg cut does. They work from the beat's frame count, so a new song or a frame moved to another beat changes them automatically. The export cuts with `-ss` and a `trim` filter, retimes by frame index, and converts with the `fps=60` filter; `-r 60` would hold some images longer than others.
 
 Trimming stays manual. The organizer helps in three places:
 
-- The trim strip marks each even length from the in-point with a green tick, so you can drag the out-handle onto one.
-- The **Speed** row under the trim strip shows the clip's speed and whether it plays smoothly, live while you drag a handle, and offers only even speeds. Picking one moves the end handle to that length. When the trim stutters, a red chip shows where it sits between the even speeds.
-- After every trim that judders, a warning lists the nearest even lengths. Judder frames carry the amber warning on the board and in the frame list.
-
-Live Photos have a variable frame rate, so for them an even length is the best you can get, not an exact fit.
+- The trim strip marks each smooth trim length from the in-point with a green tick.
+- The **Speed** row under the trim strip shows the trim's image count and whether it plays smoothly, live while you drag a handle. Its buttons offer only smooth trims (speed and image count); picking one moves the end handle. When the trim stutters, a red chip shows where it sits between them.
+- After every trim that stutters, a warning lists the nearest smooth trims. Frames that stutter carry the red warning on the board and in the frame list.
 
 ## Step 4: Compose Frames (AI)
 

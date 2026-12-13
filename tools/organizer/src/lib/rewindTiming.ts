@@ -1,4 +1,4 @@
-import type { Frame, LibraryItem } from "./types"
+import type { Frame, FrameItem, LibraryItem } from "./types"
 import { round2 } from "./utils"
 
 // Exact 109 cut timestamps from src/2026/index.html ("Everything Goes On" — Porter Robinson, 157 BPM, 40.20s):
@@ -82,38 +82,79 @@ export const frameIndexAtSongTime = (t: number): { section: "intro" | "main" | "
 	return { section: "outro", index: idx }
 }
 
+/** Timestamps of the clip's frames in [from, to): exact for clips with `frameTimes`, else from the constant `fps` */
+const frameTimesIn = (item: LibraryItem, from: number, to: number): number[] => {
+	// Same edges as ffmpeg's -ss and trim: a frame exactly at the start is kept, one exactly at the end is not.
+	if (item.frameTimes) return item.frameTimes.filter(t => t > from - 0.0005 && t < to - 0.0005)
+	if (!item.fps) return []
+	const times: number[] = []
+	for (let i = Math.floor((from - 0.0005) * item.fps) + 1; i / item.fps < to - 0.0005; i++) times.push(i / item.fps)
+	return times
+}
+
 export interface Cadence {
-	/** Source frames each rendered 60fps frame moves forward */
-	ratio: number
-	/** Closest even ratio: a whole number of frames, or 1/2, 1/3… when every source frame is held */
-	nearest: number
+	/** Frames of the clip inside the trim */
+	images: number
+	/** 60fps video frames in the beat */
+	beatFrames: number
+	/** Every image stays on screen equally long, or the same number of images is skipped between shown ones */
 	clean: boolean
 }
 
+const isEven = (images: number, beatFrames: number) =>
+	images <= beatFrames ? beatFrames % images === 0 : images % beatFrames === 0
+
 /**
- * A retimed clip plays evenly when every 60fps output frame moves the source forward by the same whole number
- * of frames (or holds every source frame equally long). Any other speed repeats or skips frames unevenly (judder).
- * Real time (1×) always counts as clean: nothing about it can be improved by trimming.
+ * How a trimmed clip plays in its beat. The export spreads the trim's images evenly over the beat's 60fps video frames,
+ * ignoring the phone's timestamps (Live Photos record at an uneven rate), so the image count decides whether it plays
+ * smoothly. `finalBeatSpeed` (trim length / beat) only drives the organizer's browser preview.
  */
-export const cadenceOf = (speed: number, fps: number, beatDur: number): Cadence => {
-	const ratio = (speed * fps) / RENDER_FPS
-	const nearest = ratio >= 1 ? Math.round(ratio) : 1 / Math.round(1 / ratio)
-	// Drift below half a source frame over the whole beat never shows up as a skipped or repeated frame.
-	const clean = Math.abs(speed - 1) < 0.01 || Math.abs(ratio - nearest) * beatDur * RENDER_FPS < 0.5
-	return { ratio, nearest, clean }
+export const clipBeatTiming = (item: LibraryItem, trim: FrameItem["trim"], beat: BeatWindow) => {
+	const start = trim?.start ?? 0
+	const end = trim?.end ?? item.duration ?? 0
+	const rawDur = Math.max(0.1, end - start)
+	if (!beat.inTarget) return { rawDur, finalBeatSpeed: 1, cadence: undefined }
+	const images = frameTimesIn(item, start, end).length
+	const beatFrames = Math.round(beat.duration * RENDER_FPS)
+	return {
+		rawDur,
+		finalBeatSpeed: Math.max(0.25, Math.min(16, rawDur / beat.duration)),
+		cadence: images ? { images, beatFrames, clean: isEven(images, beatFrames) } : undefined
+	}
+}
+
+/** The cadence in plain words, e.g. "12 images, each shown for 2 frames" */
+export const describeCadence = (c?: Cadence) => {
+	if (!c) return "frame times unknown"
+	if (!c.clean) return `${c.images} images, stutters`
+	if (c.images <= c.beatFrames) {
+		const hold = c.beatFrames / c.images
+		return `${c.images} images, ${hold === 1 ? "each shown once" : `each shown for ${hold} frames`}`
+	}
+	const step = c.images / c.beatFrames
+	const suffix = step % 10 === 2 && step % 100 !== 12 ? "nd" : step % 10 === 3 && step % 100 !== 13 ? "rd" : step % 10 === 1 && step % 100 !== 11 ? "st" : "th"
+	return `${c.images} images, every ${step}${suffix} shown`
 }
 
 /**
- * Trim lengths that play evenly in this beat: real time, then every source frame once, every 2nd, every 3rd…
- * plus even holds for clips under 60fps. Each one is the trim of an even speed (`length / beat.duration`).
- * They come from the beat length, so a new song or a frame moved to another beat changes them.
+ * Trim lengths from `start` whose image count plays evenly in this beat (see `clipBeatTiming`). Each end sits halfway
+ * between two frames, so rounding the trim to 0.01s never adds or drops one. They come from the beat's frame count,
+ * so a new song or a frame moved to another beat changes them.
  */
-export const optimalClipDurations = (beat: BeatWindow, fps: number, maxDur: number): number[] => {
-	const everyFrame = (beat.duration * RENDER_FPS) / fps
-	const candidates = [beat.duration]
-	for (let m = 2; everyFrame / m > beat.duration; m++) candidates.push(everyFrame / m)
-	for (let k = 1; k * everyFrame <= maxDur + 0.005; k++) candidates.push(k * everyFrame)
-	return [...new Set(candidates.filter(d => d <= maxDur + 0.005 && d >= beat.duration - 0.005).map(round2))].sort((a, b) => a - b)
+export const evenTrims = (item: LibraryItem, start: number, beat: BeatWindow) => {
+	const fullDur = item.duration ?? 0
+	const beatFrames = Math.round(beat.duration * RENDER_FPS)
+	const to = Math.min(fullDur, start + 16 * beat.duration + 0.1)
+	const times = frameTimesIn(item, start, to)
+	const trims: { images: number; length: number }[] = []
+	for (let n = 2; n <= times.length; n++) {
+		if (!isEven(n, beatFrames)) continue
+		const end = n < times.length ? (times[n - 1] + times[n]) / 2 : to === fullDur ? fullDur : undefined
+		if (end === undefined) continue
+		const length = round2(end - start)
+		if (length >= 0.2 && length / beat.duration <= 16) trims.push({ images: n, length })
+	}
+	return trims
 }
 
 /** Keeps the trim's start and changes its length, sliding back when the clip would run past the end of the file */
@@ -122,51 +163,23 @@ export const trimToDuration = (start: number, fullDur: number, dur: number) => {
 	return { start: round2(s), end: round2(Math.min(fullDur, s + dur)) }
 }
 
-/**
- * How a clip with this trim length plays in its beat: a trim longer than the beat speeds up to fill it, a shorter one
- * plays in real time and holds its last frame. `cadence` says whether that speed plays evenly at 60fps.
- */
-export const clipBeatTiming = (rawDur: number, fps: number | undefined, beat: BeatWindow) => {
-	const finalBeatSpeed = beat.inTarget ? Math.min(16, Math.max(1, rawDur / beat.duration)) : 1
-	return { finalBeatSpeed, cadence: fps && beat.inTarget ? cadenceOf(finalBeatSpeed, fps, beat.duration) : undefined }
-}
-
-/** The cadence in plain words, e.g. "smooth, every 2nd frame shown" */
-export const describeCadence = (speed: number, cadence?: Cadence) => {
-	if (speed <= 1.01) return "real time"
-	if (!cadence) return "frame rate unknown"
-	if (!cadence.clean) return "stutters"
-	const n = cadence.nearest
-	if (n === 1) return "smooth, every frame shown"
-	if (n > 1) {
-		const suffix = n % 10 === 2 && n % 100 !== 12 ? "nd" : n % 10 === 3 && n % 100 !== 13 ? "rd" : n % 10 === 1 && n % 100 !== 11 ? "st" : "th"
-		return `smooth, every ${n}${suffix} frame shown`
-	}
-	const held = Math.round(1 / n)
-	return `smooth, each frame shown ${held === 2 ? "twice" : `${held} times`}`
-}
-
 export interface ClipTimingInfo {
 	slotIdx: number
 	id: string
 	rawDur: number
 	finalBeatSpeed: number
-	/** Missing when the source frame rate is unknown or the frame is past the song */
+	/** Missing when the clip's frame times are unknown or the frame is past the song */
 	cadence?: Cadence
 }
 
 export interface FrameTimingAnalysis {
 	beat: BeatWindow
 	clips: ClipTimingInfo[]
-	/** A moving clip will repeat or skip frames unevenly at its final speed */
+	/** A moving clip's images can't be spread evenly over its beat */
 	hasJudder: boolean
 }
 
-/**
- * How each moving clip plays inside its frame's beat (~0.37s). Every clip fills the beat on its own: a trim longer
- * than the beat speeds up to `rawDur / beat.duration`, and a shorter one plays in real time and holds its last frame.
- * So the trim length is the clip's speed, and `cadence` says whether that speed plays evenly at 60fps.
- */
+/** How each moving clip of a frame plays inside the frame's beat (~0.37s); see `clipBeatTiming` */
 export const analyzeFrameTiming = (frame: Frame, byId: Map<string, LibraryItem>, frameIdx: number): FrameTimingAnalysis => {
 	const beat = beatWindowForFrame(frameIdx)
 	const clips = frame.items
@@ -174,8 +187,7 @@ export const analyzeFrameTiming = (frame: Frame, byId: Map<string, LibraryItem>,
 		.map((x, slotIdx): ClipTimingInfo | null => {
 			const m = byId.get(x.id)
 			if (!m?.proxy || x.still) return null
-			const rawDur = Math.max(0.1, (x.trim?.end ?? m.duration ?? 0) - (x.trim?.start ?? 0))
-			return { slotIdx, id: x.id, rawDur, ...clipBeatTiming(rawDur, m.fps, beat) }
+			return { slotIdx, id: x.id, ...clipBeatTiming(m, x.trim, beat) }
 		})
 		.filter((c): c is ClipTimingInfo => Boolean(c))
 	return { beat, clips, hasJudder: clips.some(c => c.cadence && !c.cadence.clean) }

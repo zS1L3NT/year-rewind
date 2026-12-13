@@ -27,6 +27,7 @@ type Item = {
 	kind: "photo" | "live" | "video"
 	duration?: number
 	fps?: number
+	frameTimes?: number[]
 	original: string
 	motion?: string
 	thumb: string
@@ -78,6 +79,20 @@ const probeFps = async (file: string) => {
 		.map(Number)
 	return den ? Math.round((num / den) * 100) / 100 : undefined
 }
+// Frame timestamps of clips up to 1800 frames, so a trim's frames can be counted exactly (Live Photos are variable-rate).
+// Packets, not decoded frames, keep it fast. Pre-roll frames before 0 are hidden by the file's edit list, like in the proxy.
+// Longer videos are constant-rate and are counted from `fps`.
+const probeFrameTimes = async (file: string, duration: number) => {
+	const times = (await run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-read_intervals", "%+#1801", "-show_entries", "packet=pts_time", "-of", "csv=p=0", file]))
+		.split("\n")
+		.map(parseFloat)
+		.filter(Number.isFinite)
+	if (!times.length || times.length > 1800) return undefined
+	return times
+		.filter(t => t > -0.0005 && t < duration)
+		.sort((a, b) => a - b)
+		.map(t => Math.round(t * 10000) / 10000)
+}
 const sips = (src: string, out: string, size: number) =>
 	run(["sips", "-s", "format", "jpeg", "-s", "formatOptions", "82", "-Z", String(size), src, "--out", out])
 const frame = (src: string, out: string, size: number) =>
@@ -120,6 +135,7 @@ await Promise.all(
 				item.proxy = `previews/${id}/motion.mp4`
 				item.duration = Math.round((await probe(path(item.motion))) * 100) / 100
 				item.fps = await probeFps(path(item.motion))
+				item.frameTimes = await probeFrameTimes(path(item.motion), item.duration)
 				if (!existsSync(path(item.proxy))) await transcode(path(item.motion), path(item.proxy))
 			}
 			for (const [rel, size] of [[item.thumb, 480], [item.view, 1600]] as const) {
@@ -136,7 +152,12 @@ await Promise.all(
 items.sort((a, b) => a.date.localeCompare(b.date) || a.filename.localeCompare(b.filename))
 const libraryFile = join(media, "library.json")
 const before = new Set<string>(existsSync(libraryFile) ? (await Bun.file(libraryFile).json()).items.map((i: Item) => i.id) : [])
-await Bun.write(libraryFile, JSON.stringify({ album, importedAt: new Date().toISOString(), items }, null, "\t") + "\n")
+// Each frameTimes list stays on one line, so library.json does not grow by a line per frame.
+const libraryJson = JSON.stringify({ album, importedAt: new Date().toISOString(), items }, null, "\t").replace(
+	/("frameTimes": )\[([^\]]*)\]/g,
+	(_, key: string, list: string) => `${key}[${list.trim().split(/\s*,\s*/).join(", ")}]`
+)
+await Bun.write(libraryFile, libraryJson + "\n")
 const count = (kind: Item["kind"]) => items.filter(i => i.kind === kind).length
 console.log(`Wrote media/library.json: ${count("photo")} photos, ${count("live")} live photos, ${count("video")} videos`)
 

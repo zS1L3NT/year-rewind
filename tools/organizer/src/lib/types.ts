@@ -11,6 +11,8 @@ export interface LibraryItem {
 	duration?: number
 	/** Average frame rate of `motion`; Live Photos are variable-rate, so this is their mean */
 	fps?: number
+	/** Timestamps of every frame of `motion` (clips up to 1800 frames), for counting a trim's frames */
+	frameTimes?: number[]
 	original: string
 	motion?: string
 	thumb: string

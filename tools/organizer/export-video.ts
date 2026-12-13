@@ -56,7 +56,9 @@ const runCmd = async (cmd: string[]) => {
 // Convert/cut from originals/motion into src/<year>/assets/frames/<NN>/ when quality === "full"
 const resolveExportSrc = async (
 	item: LibraryItem,
-	entry: { still?: boolean; trim?: { start: number; end: number }; speed?: number },
+	entry: { still?: boolean; trim?: { start: number; end: number } },
+	/** Seconds each of the trim's images stays on screen, to spread them evenly over the beat */
+	spread: number | undefined,
 	frameIdx: number,
 	slotIdx: number
 ): Promise<{ src: string; kind: "photo" | "video" }> => {
@@ -75,23 +77,24 @@ const resolveExportSrc = async (
 		const inPath = join(mediaDir, item.motion)
 		const outName = `s${slotIdx + 1}.mp4`
 		const outPath = join(frameDir, outName)
-		const ss = entry.trim?.start ? ["-ss", String(entry.trim.start)] : []
-		const dur = entry.trim ? ["-t", String(Math.max(0.2, entry.trim.end - entry.trim.start))] : []
-		const speed = entry.speed && entry.speed !== 1 ? Math.max(0.25, Math.min(16, entry.speed)) : 1
-		const vf = speed !== 1 ? `scale='min(1920,iw)':-2,setpts=PTS/${speed}` : "scale='min(1920,iw)':-2"
+		// Cut by timestamp (frames in [start, end), as the organizer counts them), give every image the same screen time,
+		// and convert with the fps filter: `-r 60` re-decides repeats from each frame's original duration, so it holds
+		// some images longer than others.
+		const start = entry.trim?.start ?? 0
+		const end = entry.trim?.end ?? item.duration ?? 0
+		const retime = spread ? `setpts=N*${spread}/TB` : "setpts=PTS-STARTPTS"
 		await runCmd([
 			"ffmpeg",
 			"-y",
 			"-v",
 			"error",
-			...ss,
+			"-copyts",
+			"-ss",
+			String(start),
 			"-i",
 			inPath,
-			...dur,
 			"-vf",
-			vf,
-			"-r",
-			"60",
+			`trim=end=${end},scale='min(1920,iw)':-2,${retime},fps=60`,
 			"-c:v",
 			"libx264",
 			"-preset",
@@ -151,7 +154,8 @@ const buildFrame = async (i: number) => {
 		const m = byId.get(x.id)!
 		const clipTiming = timing.clips.find(c => c.slotIdx === s)
 		const finalSpeed = clipTiming ? Math.round(clipTiming.finalBeatSpeed * 100) / 100 : 1
-		const resolved = await resolveExportSrc(m, { ...x, speed: finalSpeed }, i, s)
+		const spread = clipTiming?.cadence ? timing.beat.duration / clipTiming.cadence.images : undefined
+		const resolved = await resolveExportSrc(m, x, spread, i, s)
 		const fx = Math.round((x.focus?.x ?? 0.5) * 100)
 		const fy = Math.round((x.focus?.y ?? 0.5) * 100)
 		mappedItems.push({
