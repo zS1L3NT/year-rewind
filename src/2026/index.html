@@ -157,12 +157,12 @@
         top: 0;
         left: 0;
         right: 0;
-        height: 230px;
-        padding: 94px 44px 0 44px;
-        background: linear-gradient(180deg, rgba(0, 0, 0, 0.82) 0%, rgba(0, 0, 0, 0.45) 60%, transparent 100%);
+        height: 224px;
+        padding: 84px 44px 0 44px;
+        background: linear-gradient(180deg, rgba(0, 0, 0, 0.84) 0%, rgba(0, 0, 0, 0.48) 62%, transparent 100%);
         display: flex;
         justify-content: space-between;
-        align-items: flex-start;
+        align-items: center;
         z-index: 26;
       }
 
@@ -190,7 +190,7 @@
 
       .col-header {
         position: absolute;
-        top: 94px;
+        top: 84px;
         left: 44px;
         right: 44px;
         display: flex;
@@ -252,31 +252,33 @@
         position: absolute;
         left: 44px;
         right: 44px;
+        height: 52px;
         display: flex;
         justify-content: space-between;
         align-items: center;
       }
 
       .sec-title {
-        font-size: 40px;
+        font-size: 38px;
         font-weight: 700;
         letter-spacing: -0.02em;
+        line-height: 1.1;
         display: flex;
         align-items: center;
         gap: 10px;
       }
 
       .sec-chev {
-        width: 22px;
-        height: 32px;
-        color: #77777c;
+        width: 18px;
+        height: 26px;
+        color: rgba(255, 255, 255, 0.46);
       }
 
       .sec-collapse {
-        width: 48px;
-        height: 48px;
+        width: 52px;
+        height: 52px;
         border-radius: 50%;
-        background: #1c1c1e;
+        background: rgba(255, 255, 255, 0.12);
         display: flex;
         align-items: center;
         justify-content: center;
@@ -284,10 +286,10 @@
 
       .album-second {
         position: absolute;
-        left: 726px;
-        top: 336px;
+        left: 722px;
+        top: 298px;
         width: 460px;
-        height: 620px;
+        height: 560px;
         border-radius: 32px;
         overflow: hidden;
         background: #14151a;
@@ -330,13 +332,13 @@
         right: 44px;
         display: grid;
         grid-template-columns: repeat(3, 1fr);
-        gap: 18px;
+        gap: 20px;
       }
 
       .mini-card {
         position: relative;
         height: 318px;
-        border-radius: 24px;
+        border-radius: 28px;
         overflow: hidden;
         background: #14151a;
       }
@@ -354,20 +356,10 @@
         right: 18px;
         bottom: 20px;
         font-size: 27px;
-        font-weight: 500;
+        font-weight: 600;
         letter-spacing: -0.015em;
         line-height: 1.18;
-      }
-
-      /* Recent Days labels sit at top-left so they clear the floating bottom Liquid Glass tab bar. */
-      .recent-row .mini-label {
-        top: 22px;
-        bottom: auto;
-        text-shadow: 0 1px 10px rgba(0, 0, 0, 0.6);
-      }
-
-      .recent-row .card-scrim {
-        background: linear-gradient(180deg, rgba(0, 0, 0, 0.48), transparent 42%, rgba(0, 0, 0, 0.18));
+        text-shadow: 0 1px 10px rgba(0, 0, 0, 0.55);
       }
 
       /* ===== ACT 1 · INTRO: HERO ALBUM CARD, FLOATING TAB BAR & COVER OVERLAY (z: 28..30) ===== */
@@ -393,17 +385,17 @@
         position: absolute;
         left: 0;
         right: 0;
-        top: 448px;
-        bottom: 448px;
+        top: 498px;
+        bottom: 498px;
         pointer-events: none;
         z-index: 6;
       }
 
       .hero-album-label {
         position: absolute;
-        left: 56px;
-        bottom: 50px;
-        font-size: 59.5px;
+        left: 50px;
+        bottom: 46px;
+        font-size: 54px;
         font-weight: 700;
         letter-spacing: -0.02em;
       }
@@ -417,7 +409,7 @@
         position: absolute;
         left: 44px;
         right: 44px;
-        bottom: 58px;
+        bottom: 52px;
         display: flex;
         justify-content: space-between;
         align-items: center;
@@ -985,7 +977,7 @@
           </div>
         </div>
 
-        <div class="sec-hdr" style="top: 256px;">
+        <div class="sec-hdr" style="top: 232px;">
           <div class="sec-title">
             <span id="albumsHeading">Albums</span>
             <svg class="sec-chev" viewBox="0 0 22 32" fill="none">
@@ -1005,7 +997,7 @@
           <div id="secondAlbumTitle" class="card-label"></div>
         </div>
 
-        <div class="sec-hdr" style="top: 1022px;">
+        <div class="sec-hdr" style="top: 916px;">
           <div class="sec-title">
             <span id="highlightsHeading">Highlights</span>
             <svg class="sec-chev" viewBox="0 0 22 32" fill="none">
@@ -1019,9 +1011,9 @@
           </div>
         </div>
 
-        <div id="highlightsRow" class="mini-row" style="top: 1098px;"></div>
+        <div id="highlightsRow" class="mini-row" style="top: 982px;"></div>
 
-        <div class="sec-hdr" style="top: 1430px;">
+        <div class="sec-hdr" style="top: 1358px;">
           <div class="sec-title">
             <span id="recentDaysHeading">Recent Days</span>
             <svg class="sec-chev" viewBox="0 0 22 32" fill="none">
@@ -1035,7 +1027,7 @@
           </div>
         </div>
 
-        <div id="recentDaysRow" class="mini-row recent-row" style="top: 1506px;"></div>
+        <div id="recentDaysRow" class="mini-row" style="top: 1424px;"></div>
       </div>
 
       <!-- Hero "2026 Rewind" Album Card: IS Frame 1, zooming smoothly from the 654×620 card slot into exact 1080×1920 full-screen -->
@@ -1475,13 +1467,13 @@
       const heroAlbumCardEl = document.getElementById("heroAlbumCard");
       const heroZoomState = { p: 0 };
       function renderHeroClip(p) {
-        const insetY = 448.07 * (1 - p);
+        const insetY = 497.61 * (1 - p);
         const radius = 52.84 * (1 - p);
         heroAlbumCardEl.style.clipPath = `inset(${insetY.toFixed(2)}px 0px ${insetY.toFixed(2)}px 0px round ${radius.toFixed(2)}px)`;
       }
       renderHeroClip(0);
       gsap.set("#collectionsScreen", { opacity: 0 });
-      gsap.set("#heroAlbumCard", { opacity: 0, x: -169, y: -314, scale: 654 / 1080 });
+      gsap.set("#heroAlbumCard", { opacity: 0, x: -169, y: -382, scale: 654 / 1080 });
       gsap.set("#railThumb", { y: slots[0].yearProgress * 166 });
       gsap.set("#libGrid", { y: 0 });
       gsap.set("#tabLibrary", { color: "#0a84ff" });
@@ -1506,8 +1498,8 @@
       tl.fromTo("#collectionsScreen", { opacity: 0, y: 24 }, { opacity: 1, y: 0, duration: 0.28, ease: "power3.out" }, CUES.tabSwitch);
       tl.fromTo(
         "#heroAlbumCard",
-        { opacity: 0, x: -169, y: -290, scale: (654 / 1080) * 0.96 },
-        { opacity: 1, x: -169, y: -314, scale: 654 / 1080, duration: 0.28, ease: "power3.out" },
+        { opacity: 0, x: -169, y: -358, scale: (654 / 1080) * 0.96 },
+        { opacity: 1, x: -169, y: -382, scale: 654 / 1080, duration: 0.28, ease: "power3.out" },
         CUES.tabSwitch
       );
 
