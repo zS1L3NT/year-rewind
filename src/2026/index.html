@@ -551,15 +551,20 @@
         height: 100%;
         overflow: hidden;
       }
+      /* A video's poster and the video stack in the same box. Without this a bubble left them in normal flow,
+         so its video sat below the poster, clipped by the circle (only a zoomed video peeked in at the bottom). */
       .collage-cell > img.clip-fallback,
-      .collage-cell > video.clip {
+      .collage-cell > video.clip,
+      .comp-bubbles .bubble > img,
+      .comp-bubbles .bubble > video.clip {
         position: absolute;
         inset: 0;
         width: 100%;
         height: 100%;
         object-fit: cover;
       }
-      .collage-cell > video.clip {
+      .collage-cell > video.clip,
+      .comp-bubbles .bubble > video.clip {
         z-index: 1;
       }
 
