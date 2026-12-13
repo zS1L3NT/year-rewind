@@ -1,6 +1,7 @@
 import { ImageOff } from "lucide-react"
 import { useEffect, useRef, useState } from "react"
 import { computePanOverflow, isBubbleLayout, layoutCapacity, resolveLayout } from "@/lib/layouts"
+import { analyzeFrameTiming } from "@/lib/rewindTiming"
 import type { BubbleConfig, Frame, FrameItem, LibraryItem } from "@/lib/types"
 import { clamp, cn, mediaSrc, round3 } from "@/lib/utils"
 
@@ -10,7 +11,8 @@ interface FrameCanvasProps {
 	interactive?: boolean
 	playing?: boolean
 	beatControlled?: boolean
-	frameSpeedMultiplier?: number
+	/** Beat whose per-clip speeds play while `beatControlled` */
+	frameIdx?: number
 	bubblePanMode?: boolean
 	selectedSlot?: number | null
 	onSelectSlot?: (idx: number) => void
@@ -112,7 +114,7 @@ export function FrameCanvas({
 	interactive = false,
 	playing = false,
 	beatControlled = false,
-	frameSpeedMultiplier = 1,
+	frameIdx,
 	bubblePanMode = false,
 	selectedSlot = null,
 	onSelectSlot,
@@ -127,6 +129,10 @@ export function FrameCanvas({
 	const shown = frame.items.filter(x => byId.has(x.id))
 	const { kind, bubbles } = resolveLayout(frame, byId)
 	const isBubble = isBubbleLayout(kind)
+	// In beat mode every clip plays at the speed that fits its trim into the beat; otherwise in real time.
+	const beatSpeeds = new Map(
+		beatControlled && frameIdx !== undefined ? analyzeFrameTiming(frame, byId, frameIdx).clips.map(c => [c.id, c.finalBeatSpeed]) : []
+	)
 
 	// Non-passive native wheel listener for smooth bubble resizing with normalized magnitude and grouped Undo.
 	const wheelStateRef = useRef({ interactive, bubbles, kind, onSelectSlot, onUpdateBubble })
@@ -164,7 +170,7 @@ export function FrameCanvas({
 		}
 	}, [interactive])
 
-	// Sync play/pause, per-clip playbackRate (speed * frameSpeedMultiplier), & trim looping on all mounted videos inside the 9:16 stage.
+	// Sync play/pause, per-clip playbackRate (data-speed), & trim looping on all mounted videos inside the 9:16 stage.
 	useEffect(() => {
 		if (!interactive || !containerRef.current) return
 		const videos = containerRef.current.querySelectorAll("video")
@@ -172,7 +178,7 @@ export function FrameCanvas({
 		videos.forEach(v => {
 			const start = Number(v.dataset.start) || 0
 			const end = Number(v.dataset.end) || 0
-			const speed = (Number(v.dataset.speed) || 1) * frameSpeedMultiplier
+			const speed = Number(v.dataset.speed) || 1
 			v.playbackRate = clamp(speed, 0.25, 16)
 			const onLoaded = () => {
 				v.playbackRate = clamp(speed, 0.25, 16)
@@ -206,7 +212,7 @@ export function FrameCanvas({
 			})
 		})
 		return () => cleanups.forEach(fn => fn())
-	}, [interactive, playing, beatControlled, frameSpeedMultiplier, frame])
+	}, [interactive, playing, beatControlled, frameIdx, frame])
 
 	if (!shown.length) return null
 
@@ -381,7 +387,7 @@ export function FrameCanvas({
 						src={mediaSrc(m.proxy)}
 						data-start={x.trim?.start ?? 0}
 						data-end={x.trim?.end ?? m.duration ?? 0}
-						data-speed={x.speed ?? 1}
+						data-speed={beatSpeeds.get(x.id) ?? 1}
 						style={style}
 						preload="auto"
 						muted

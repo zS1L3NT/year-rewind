@@ -21,9 +21,9 @@ import { Button } from "@/components/ui/button"
 import { Toaster } from "@/components/ui/sonner"
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip"
 import { defaultBubbles, isBubbleLayout, resolveLayout } from "@/lib/layouts"
-import { analyzeFrameTiming, MAIN_BEATS, optimalClipDurations, trimToDuration } from "@/lib/rewindTiming"
+import { analyzeFrameTiming, MAIN_BEATS, optimalClipDurations } from "@/lib/rewindTiming"
 import { type ApiState, BURST, type BubbleConfig, type Frame, type FrameItem, type FrameKey, type LibraryItem, type Plan } from "@/lib/types"
-import { clamp, cn, pad, round2 } from "@/lib/utils"
+import { cn, pad } from "@/lib/utils"
 
 interface UndoStep {
 	plan: string
@@ -575,24 +575,16 @@ export function App() {
 				toast.dismiss("trim-cadence")
 				return
 			}
-			const fullDur = m.duration ?? clip.rawDur
-			const near = optimalClipDurations(timing.beat, m.fps, fullDur)
+			const near = optimalClipDurations(timing.beat, m.fps, m.duration ?? clip.rawDur)
 				.sort((a, b) => Math.abs(a - clip.rawDur) - Math.abs(b - clip.rawDur))
 				.slice(0, 4)
-			const best = near[0]
-			const snapped = trimToDuration(trim?.start ?? 0, fullDur, best)
-			const unmatched = timing.maxEffectiveDur - clip.effectiveDur > 0.01
+				.sort((a, b) => a - b)
 			toast.warning(`Frame ${pad(idx + 1)}: ${clip.rawDur.toFixed(2)}s plays at ${clip.finalBeatSpeed.toFixed(2)}× and judders`, {
 				id: "trim-cadence",
 				description: `Even lengths for this ${m.fps} fps clip on beat ${pad(timing.beat.beatNumber)}: ${near
-					.sort((a, b) => a - b)
-					.map(d => `${d.toFixed(2)}s`)
-					.join(", ")}${unmatched ? ". Use Match all too, since another clip sets this frame’s pace." : ""}`,
-				duration: 8000,
-				action: {
-					label: `Snap to ${best.toFixed(2)}s`,
-					onClick: () => handleSetTrim(itemId, snapped.start <= 0.05 && snapped.end >= fullDur - 0.05 ? undefined : snapped)
-				}
+					.map(d => `${d.toFixed(2)}s (${Number((d / timing.beat.duration).toFixed(1))}×)`)
+					.join(", ")}`,
+				duration: 8000
 			})
 		},
 		[mutate, byId]
@@ -612,42 +604,6 @@ export function App() {
 			})
 		},
 		[mutate]
-	)
-
-	const handleUpdateSpeed = useCallback(
-		(idx: number, slotIdx: number, speed: number | undefined, skipHistory = false) => {
-			mutate(
-				draft => {
-					const item = draft.frames[idx]?.items[slotIdx]
-					if (!item) return
-					if (speed && Math.abs(speed - 1) > 0.01) item.speed = speed
-					else delete item.speed
-				},
-				{ skipHistory }
-			)
-		},
-		[mutate]
-	)
-
-	const handleMatchClipSpeeds = useCallback(
-		(idx: number) => {
-			mutate(draft => {
-				const f = draft.frames[idx]
-				if (!f) return
-				const analysis = analyzeFrameTiming(f, byId, idx)
-				if (analysis.clips.length < 2) return
-				const targetDur = analysis.targetDur
-				for (const c of analysis.clips) {
-					const entry = f.items[c.slotIdx]
-					if (!entry) continue
-					const nextSpeed = clamp(round2(c.rawDur / targetDur), 0.25, 16)
-					if (Math.abs(nextSpeed - 1) < 0.03) delete entry.speed
-					else entry.speed = nextSpeed
-				}
-			})
-			toast("Matched all clip speeds in this frame", { action: { label: "Undo", onClick: undo } })
-		},
-		[mutate, byId, undo]
 	)
 
 	const handleToggleDone = useCallback(
@@ -953,8 +909,6 @@ export function App() {
 								onUnplace={unplaceItems}
 								onSetTrim={handleSetTrim}
 								onSetStill={handleSetStill}
-								onUpdateSpeed={handleUpdateSpeed}
-								onMatchClipSpeeds={handleMatchClipSpeeds}
 								onToggleDone={handleToggleDone}
 								onOpenViewer={(id, from) => {
 									setViewerFrame(from)

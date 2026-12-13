@@ -57,14 +57,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { Slider } from "@/components/ui/slider"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { isBubbleLayout, layoutCapacity, resolveLayout } from "@/lib/layouts"
-import {
-	analyzeFrameTiming,
-	clipBestTargetDuration,
-	MAIN_BEATS,
-	MAX_CONSISTENT_CLIP_DUR,
-	optimalClipDurations,
-	trimToDuration
-} from "@/lib/rewindTiming"
+import { analyzeFrameTiming, MAIN_BEATS, optimalClipDurations, trimToDuration } from "@/lib/rewindTiming"
 import { smoothSeek } from "@/lib/seek"
 import { BURST, type BubbleConfig, type Frame, type FrameKey, type LibraryItem, type Plan } from "@/lib/types"
 import { clamp, cn, mediaSrc, pad, round2 } from "@/lib/utils"
@@ -108,8 +101,6 @@ interface FrameEditorProps {
 	onUnplace: (ids: string[]) => void
 	onSetTrim: (itemId: string, trim: { start: number; end: number } | undefined) => void
 	onSetStill: (itemId: string, still: boolean) => void
-	onUpdateSpeed: (idx: number, slotIdx: number, speed: number | undefined, skipHistory?: boolean) => void
-	onMatchClipSpeeds: (idx: number) => void
 	onToggleDone: (idx: number) => void
 	onOpenViewer: (itemId: string, fromFrame: FrameKey) => void
 	onOpenWatchRewind: (startFrameIdx?: number) => void
@@ -150,8 +141,6 @@ export function FrameEditor({
 	onUnplace,
 	onSetTrim,
 	onSetStill,
-	onUpdateSpeed,
-	onMatchClipSpeeds,
 	onToggleDone,
 	onOpenViewer,
 	onOpenWatchRewind,
@@ -290,20 +279,14 @@ export function FrameEditor({
 		: {
 				beat: { beatNumber: 0, start: 0, end: 0, duration: 0, inTarget: false },
 				clips: [],
-				maxEffectiveDur: 0,
-				minEffectiveDur: 0,
-				targetDur: 0,
-				frameFitScale: 1,
-				hasLengthConflict: false,
 				hasJudder: false
 			}
 	const hasMotion = timing.clips.length > 0
 	const currentBeatWindow = timing.beat
 	const activeBeatMode = beatMode && currentBeatWindow.inTarget
-	const activeSpeedMultiplier = activeBeatMode ? timing.frameFitScale : 1
-	const fullFrameDuration = timing.maxEffectiveDur
+	const fullFrameDuration = Math.max(0, ...timing.clips.map(c => c.rawDur))
 	// When Beat Timing toggle is ON, the Master Frame Scrubber shows the exact real beat duration (e.g. 0.37s)
-	// with the full frame sped up uniformly by frameFitScale so all clips play through inside the beat!
+	// with every clip sped up on its own (data-speed) so its whole trim plays inside the beat.
 	const timelineDuration = activeBeatMode ? currentBeatWindow.duration : fullFrameDuration
 
 	// Sync master scrubber & optional song audio during playback.
@@ -321,7 +304,7 @@ export function FrameEditor({
 			stageWrapRef.current?.querySelectorAll<HTMLVideoElement>("video").forEach(v => {
 				const start = Number(v.dataset.start) || 0
 				const end = Number(v.dataset.end) || v.duration || 0
-				const speed = (Number(v.dataset.speed) || 1) * timing.frameFitScale
+				const speed = Number(v.dataset.speed) || 1
 				const clipDur = Math.max(0.05, end - start)
 				const localOffset = Math.min(clipDur - 0.02, initOffset * speed)
 				if (v.readyState >= 1) v.currentTime = start + localOffset
@@ -362,7 +345,7 @@ export function FrameEditor({
 		}
 		raf = requestAnimationFrame(tick)
 		return () => cancelAnimationFrame(raf)
-	}, [hasMotion, playing, activeBeatMode, activeStageVideo, currentBeatWindow.start, currentBeatWindow.duration, timing.frameFitScale])
+	}, [hasMotion, playing, activeBeatMode, activeStageVideo, currentBeatWindow.start, currentBeatWindow.duration])
 
 	// Seek all moving videos on the 9:16 stage to a shared elapsed wall-clock offset T in [0, timelineDuration].
 	const seekAllStageVideos = (elapsed: number, excludeSlot?: number) => {
@@ -372,7 +355,7 @@ export function FrameEditor({
 			if (excludeSlot !== undefined && Number(v.dataset.slot) === excludeSlot) return
 			const start = Number(v.dataset.start) || 0
 			const end = Number(v.dataset.end) || v.duration || 0
-			const speed = (Number(v.dataset.speed) || 1) * activeSpeedMultiplier
+			const speed = Number(v.dataset.speed) || 1
 			const clipDur = Math.max(0.05, end - start)
 			const localOffset = Math.min(clipDur - 0.02, Math.max(0, elapsed * speed))
 			smoothSeek(v, start + localOffset)
@@ -756,8 +739,7 @@ export function FrameEditor({
 							<div className="flex-1 overflow-y-auto p-1.5 space-y-1">
 								{plan.frames.map((f, i) => {
 									const active = i === frameIdx
-									const railTiming = analyzeFrameTiming(f, byId, i)
-									const conflict = railTiming.hasLengthConflict || railTiming.hasJudder
+									const conflict = analyzeFrameTiming(f, byId, i).hasJudder
 									return (
 										<button
 											key={i}
@@ -864,59 +846,6 @@ export function FrameEditor({
 							</div>
 						</div>
 
-						{/* Video Length Conflict Warning when moving clips in the same frame have mismatched effective lengths */}
-						{(() => {
-							const showConflict = !isBurst && timing.hasLengthConflict
-							const selClip = timing.clips.find(c => c.slotIdx === selectedSlot)
-							const selTargetDur = selClip ? clipBestTargetDuration(timing, selectedSlot) : timing.targetDur
-							const selMatchSpeed = selClip ? clamp(round2(selClip.rawDur / selTargetDur), 0.25, 16) : null
-							const selNeedsMatch = Boolean(selClip && Math.abs(selClip.effectiveDur - selTargetDur) > 0.03)
-							const selLabel = isBubble ? (selectedSlot === 0 ? "Main" : `B${selectedSlot}`) : `#${selectedSlot + 1}`
-							return (
-								<div className={cn("collapse-panel", showConflict ? "mt-4" : "mt-0")} data-open={showConflict} aria-hidden={!showConflict}>
-									<div className="collapse-inner">
-										<div
-											role={showConflict ? "alert" : undefined}
-											className="flex flex-col gap-2 rounded-lg border border-amber-500/45 bg-amber-500/10 px-2.5 py-2 text-[11px] text-amber-200"
-										>
-											<div className="flex items-start gap-2">
-												<AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-400" />
-												<div className="min-w-0 flex-1 space-y-1">
-													<div className="font-semibold text-amber-100">Clip length conflict</div>
-													<div className="text-[10px] leading-relaxed text-amber-200/90 tabular-nums">
-														Videos have different durations ({timing.clips.map(c => `#${c.slotIdx + 1}: ${c.effectiveDur.toFixed(2)}s`).join(" · ")}). Target{" "}
-														<b>{timing.targetDur.toFixed(2)}s</b> (≤1s or shortest clip) so all clips finish together.
-													</div>
-												</div>
-											</div>
-											<div className="flex flex-wrap justify-end gap-1.5">
-												{selNeedsMatch && selMatchSpeed !== null && (
-													<Button
-														variant="secondary"
-														size="xs"
-														onClick={() => onUpdateSpeed(frameIdx, selectedSlot, Math.abs(selMatchSpeed - 1) < 0.03 ? undefined : selMatchSpeed)}
-														className="h-6 border-primary/50 bg-primary/20 text-[10px] text-primary hover:bg-primary/30"
-													>
-														<Gauge className="h-3 w-3" />
-														Match {selLabel} ({selMatchSpeed}×)
-													</Button>
-												)}
-												<Button
-													variant="secondary"
-													size="xs"
-													onClick={() => onMatchClipSpeeds(frameIdx)}
-													className="h-6 border-amber-400/40 bg-amber-500/15 text-[10px] text-amber-100 hover:bg-amber-500/25"
-												>
-													<Gauge className="h-3 w-3" />
-													Match all to {timing.targetDur.toFixed(2)}s
-												</Button>
-											</div>
-										</div>
-									</div>
-								</div>
-							)
-						})()}
-
 						{/* Clips / Layers List */}
 						<div className={cn(!isBurst && frameObj && layoutInfo && shownItems.length > 0 && "mt-4")}>
 							<div className="flex items-center justify-between">
@@ -969,6 +898,7 @@ export function FrameEditor({
 										const selected = !isBurst && selectedSlot === idx
 										const isHidden = !isBurst && idx >= capacity
 										const role = isBubble ? (idx === 0 ? "Main" : `B${idx}`) : String(idx + 1)
+										const clip = timing.clips.find(c => c.slotIdx === idx)
 										return (
 											<div
 												key={x.id}
@@ -1046,10 +976,18 @@ export function FrameEditor({
 																	{(x.trim.end - x.trim.start).toFixed(2)}s
 																</span>
 															)}
-															{x.speed && x.speed !== 1 && !(m.kind === "live" && x.still) && (
-																<span className="inline-flex items-center gap-0.5 rounded border border-fuchsia-400/35 bg-fuchsia-500/15 px-1 py-0.5 font-mono text-[9px] font-semibold leading-none text-fuchsia-300">
+															{clip && clip.finalBeatSpeed > 1.01 && (
+																<span
+																	title={clip.cadence && !clip.cadence.clean ? "Judders at 60fps" : undefined}
+																	className={cn(
+																		"inline-flex items-center gap-0.5 rounded border px-1 py-0.5 font-mono text-[9px] font-semibold leading-none",
+																		clip.cadence && !clip.cadence.clean
+																			? "border-amber-400/40 bg-amber-500/15 text-amber-300"
+																			: "border-fuchsia-400/35 bg-fuchsia-500/15 text-fuchsia-300"
+																	)}
+																>
 																	<Gauge className="h-2.5 w-2.5" />
-																	{x.speed}×
+																	{round2(clip.finalBeatSpeed)}×
 																</span>
 															)}
 															{x.zoom && x.zoom > 1 && (
@@ -1343,20 +1281,27 @@ export function FrameEditor({
 								{/* Motion & Trim — scrubs ONLY the selected clip on the 9:16 stage */}
 								{selectedLib.proxy && (() => {
 									const isMoving = !(selectedLib.kind === "live" && selectedEntry.still)
-									const curSpeed = selectedEntry.speed ?? 1
-									const clipLen = Math.max(
-										0.1,
-										(selectedEntry.trim?.end ?? selectedLib.duration ?? 1) - (selectedEntry.trim?.start ?? 0)
-									)
-									const effectiveDur = clipLen / curSpeed
-									const clipTargetDur = clipBestTargetDuration(timing, selectedSlot)
-									const matchSpeed = clamp(round2(clipLen / clipTargetDur), 0.25, 16)
-									const isMatchedBest = Math.abs(effectiveDur - clipTargetDur) <= 0.03
+									const fullDur = selectedLib.duration ?? 1
+									const clipLen = Math.max(0.1, (selectedEntry.trim?.end ?? fullDur) - (selectedEntry.trim?.start ?? 0))
 									const bw = currentBeatWindow
-									const fitSpeed = bw.inTarget && bw.duration > 0 ? clamp(round2(clipLen / bw.duration), 0.25, 16) : null
-									const isFitBeat = fitSpeed !== null && Math.abs(curSpeed - fitSpeed) < 0.03
-									const sliderMax = Math.max(800, Math.ceil(curSpeed * 100))
-									const speedModified = Math.abs(curSpeed - 1) >= 0.02
+									const showSpeed = isMoving && bw.inTarget
+									const clip = timing.clips.find(c => c.slotIdx === selectedSlot)
+									const speed = clip?.finalBeatSpeed ?? 1
+									const judders = Boolean(clip?.cadence && !clip.cadence.clean)
+									const nearest = clip?.cadence?.nearest ?? 1
+									const pattern =
+										speed <= 1.01
+											? "real time"
+											: nearest === 1
+												? "every frame"
+												: nearest > 1
+													? `1 in ${nearest} frames`
+													: `frames held ${Math.round(1 / nearest)}×`
+									// A clip always fills its beat, so an even speed is an even trim length (speed = length / beat).
+									const evenLengths =
+										showSpeed && selectedLib.fps
+											? optimalClipDurations(bw, selectedLib.fps, fullDur).filter(d => d / bw.duration <= 16)
+											: []
 
 									return (
 										<div className="panel-enter mt-3 border-t border-border/70 pt-3">
@@ -1369,169 +1314,68 @@ export function FrameEditor({
 												enableShortcuts={!modalOverlayOpen}
 												playing={playing}
 												disableAutoLoop={activeBeatMode}
+												evenLengths={evenLengths}
 												onTogglePlay={() => setPlaying(p => !p)}
 												onPause={() => setPlaying(false)}
 												onSetTrim={trim => onSetTrim(selectedLib.id, trim)}
 												onSetStill={still => onSetStill(selectedLib.id, still)}
 											/>
 
-											{/* 60fps cadence: whether the beat-fitted speed shows source frames evenly, with snaps to even trim lengths */}
-											{(() => {
-												const clip = timing.clips.find(c => c.slotIdx === selectedSlot)
-												if (!isMoving || !clip?.cadence || !selectedLib.fps) return null
-												const { ratio, nearest, clean } = clip.cadence
-												const fullDur = selectedLib.duration ?? clipLen
-												const snaps = optimalClipDurations(currentBeatWindow, selectedLib.fps, fullDur)
-													.sort((a, b) => Math.abs(a - clipLen) - Math.abs(b - clipLen))
-													.slice(0, 4)
-													.sort((a, b) => a - b)
-												const pattern =
-													Math.abs(clip.finalBeatSpeed - 1) < 0.01
-														? "real time"
-														: nearest === 1
-															? "every source frame"
-															: nearest > 1
-																? `1 in every ${nearest} source frames`
-																: `each source frame held ${Math.round(1 / nearest)} frames`
-												return clean ? (
-													<div className="mt-2 flex items-center gap-1.5 text-[10px] text-muted-foreground tabular-nums">
-														<Check className="h-3 w-3 shrink-0 text-emerald-400" />
-														Even at 60fps · {pattern} ({selectedLib.fps} fps source)
-													</div>
-												) : (
-													<div className="mt-2 space-y-1.5 rounded-lg border border-amber-400/40 bg-amber-500/10 p-2 text-[10px] text-amber-200 tabular-nums">
-														<div className="flex items-start gap-1.5">
-															<AlertTriangle className="mt-px h-3 w-3 shrink-0" />
-															<span>
-																Judders: at {clip.finalBeatSpeed.toFixed(2)}× each 60fps frame moves {ratio.toFixed(2)} source frames, so frames
-																repeat or skip unevenly. Trim to an even length:
-															</span>
-														</div>
-														<div className="flex flex-wrap gap-1">
-															{snaps.map(d => (
-																<button
-																	key={d}
-																	type="button"
-																	onClick={() => {
-																		const t = trimToDuration(selectedEntry.trim?.start ?? 0, fullDur, d)
-																		onSetTrim(selectedLib.id, t.start <= 0.05 && t.end >= fullDur - 0.05 ? undefined : t)
-																	}}
-																	className="pressable rounded-md border border-amber-400/40 bg-amber-500/15 px-1.5 py-0.5 font-mono text-[10px] text-amber-100 hover:bg-amber-500/30 cursor-pointer"
-																>
-																	{d.toFixed(2)}s
-																</button>
-															))}
-														</div>
-													</div>
-												)
-											})()}
-
-											{/* Redesigned Per-clip Speed Control — glides open/closed with Live/Still */}
-											<div className={cn("collapse-panel", isMoving ? "mt-3" : "mt-0")} data-open={isMoving} aria-hidden={!isMoving}>
+											{/* Speed: only speeds that play evenly at 60fps; picking one moves the end handle */}
+											<div className={cn("collapse-panel", showSpeed ? "mt-3" : "mt-0")} data-open={showSpeed} aria-hidden={!showSpeed}>
 												<div className="collapse-inner">
-													<div className="space-y-2.5 border-t border-border/50 pt-3">
+													<div className="space-y-2 border-t border-border/50 pt-3">
 														<div className="flex min-h-5 items-center justify-between gap-2">
 															<span className="flex items-center gap-1.5 text-[11px] font-semibold text-foreground">
 																<Gauge className="h-3.5 w-3.5 text-muted-foreground" />
 																Speed
 															</span>
-															<div className="flex items-center gap-1.5">
-																<button
-																	type="button"
-																	disabled={!speedModified}
-																	tabIndex={speedModified ? 0 : -1}
-																	aria-hidden={!speedModified}
-																	onClick={() => onUpdateSpeed(frameIdx, selectedSlot, undefined)}
-																	title="Reset speed to 1×"
-																	className={cn(
-																		"inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[10px] text-muted-foreground transition-opacity duration-150 hover:bg-accent hover:text-foreground cursor-pointer",
-																		speedModified ? "opacity-100" : "pointer-events-none opacity-0"
-																	)}
-																>
-																	<RotateCcw className="h-2.5 w-2.5" />
-																	Reset
-																</button>
-																<span className="font-mono text-[11px] text-foreground tabular-nums">
-																	{curSpeed}×{" "}
-																	<span
-																		className={cn(
-																			"transition-colors duration-150",
-																			effectiveDur > MAX_CONSISTENT_CLIP_DUR + 0.05 ? "text-amber-300" : "text-muted-foreground"
-																		)}
-																	>
-																		({effectiveDur.toFixed(2)}s)
-																	</span>
-																</span>
-															</div>
+															<span
+																className={cn(
+																	"inline-flex items-center gap-1 font-mono text-[11px] tabular-nums transition-colors duration-150",
+																	judders ? "text-amber-300" : "text-muted-foreground"
+																)}
+															>
+																{judders ? <AlertTriangle className="h-3 w-3" /> : <Check className="h-3 w-3 text-emerald-400" />}
+																{round2(speed)}× · {judders ? "judders" : pattern}
+															</span>
 														</div>
 
-														<Slider
-															aria-label="Clip playback speed"
-															min={25}
-															max={sliderMax}
-															step={5}
-															value={[Math.round(curSpeed * 100)]}
-															onValueChange={([v]) => {
-																const skip = sliderDraggingRef.current
-																sliderDraggingRef.current = true
-																const next = round2(v / 100)
-																onUpdateSpeed(frameIdx, selectedSlot, Math.abs(next - 1) < 0.03 ? undefined : next, skip)
-															}}
-															onValueCommit={() => {
-																sliderDraggingRef.current = false
-															}}
-														/>
-
-														<div className={cn("grid gap-1.5", fitSpeed !== null ? "grid-cols-2" : "grid-cols-1")}>
-															<Tooltip>
-																<TooltipTrigger asChild>
-																	<button
-																		type="button"
-																		aria-pressed={isMatchedBest}
-																		onClick={() =>
-																			onUpdateSpeed(frameIdx, selectedSlot, Math.abs(matchSpeed - 1) < 0.03 ? undefined : matchSpeed)
-																		}
-																		className={cn(
-																			"pressable inline-flex items-center justify-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-[11px] font-medium cursor-pointer tabular-nums",
-																			isMatchedBest
-																				? "border-emerald-400/45 bg-emerald-500/15 text-emerald-300"
-																				: "border-primary/45 bg-primary/15 text-primary hover:bg-primary/25"
-																		)}
-																	>
-																		{isMatchedBest ? <Check className="h-3 w-3 shrink-0" /> : <Gauge className="h-3 w-3 shrink-0" />}
-																		<span>{isMatchedBest ? `Matched ${clipTargetDur.toFixed(2)}s` : `Match ${clipTargetDur.toFixed(2)}s`}</span>
-																		{!isMatchedBest && <span className="font-mono text-[10px] opacity-75">{matchSpeed}×</span>}
-																	</button>
-																</TooltipTrigger>
-																<TooltipContent>
-																	Adjust ONLY this clip&apos;s speed so its {clipLen.toFixed(2)}s trim runs in {clipTargetDur.toFixed(2)}s (≤1s or shortest clip in this frame)
-																</TooltipContent>
-															</Tooltip>
-
-															{fitSpeed !== null && (
-																<Tooltip>
-																	<TooltipTrigger asChild>
+														{evenLengths.length > 0 && (
+															<div className="flex flex-wrap gap-1">
+																{evenLengths.map(d => {
+																	const active = Math.abs(d - clipLen) < 0.015
+																	return (
 																		<button
+																			key={d}
 																			type="button"
-																			aria-pressed={isFitBeat}
-																			onClick={() => onUpdateSpeed(frameIdx, selectedSlot, Math.abs(fitSpeed - 1) < 0.03 ? undefined : fitSpeed)}
+																			aria-pressed={active}
+																			onClick={() => {
+																				const t = trimToDuration(selectedEntry.trim?.start ?? 0, fullDur, d)
+																				onSetTrim(selectedLib.id, t.start <= 0.05 && t.end >= fullDur - 0.05 ? undefined : t)
+																			}}
 																			className={cn(
-																				"pressable inline-flex items-center justify-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-[11px] font-medium cursor-pointer tabular-nums",
-																				isFitBeat
-																					? "border-fuchsia-400/45 bg-fuchsia-500/15 text-fuchsia-200"
+																				"pressable inline-flex items-baseline gap-1 rounded-md border px-1.5 py-0.5 font-mono text-[10px] tabular-nums cursor-pointer",
+																				active
+																					? "border-emerald-400/45 bg-emerald-500/15 text-emerald-300"
 																					: "border-border bg-card text-muted-foreground hover:border-zinc-500 hover:text-foreground"
 																			)}
 																		>
-																			<span>Fit Beat</span>
-																			<span className="font-mono text-[10px] opacity-75">{fitSpeed}×</span>
+																			{Number((d / bw.duration).toFixed(1))}×
+																			<span className="opacity-60">{d.toFixed(2)}s</span>
 																		</button>
-																	</TooltipTrigger>
-																	<TooltipContent>
-																		Set this clip&apos;s speed so it finishes inside Beat {pad(bw.beatNumber)} ({bw.duration.toFixed(2)}s)
-																	</TooltipContent>
-																</Tooltip>
-															)}
-														</div>
+																	)
+																})}
+															</div>
+														)}
+
+														<p className="text-[10px] leading-relaxed text-muted-foreground">
+															{judders && clip?.cadence
+																? `Each 60fps frame moves ${clip.cadence.ratio.toFixed(2)} source frames, so frames repeat or skip unevenly. `
+																: ""}
+															Every clip fills its {bw.duration.toFixed(2)}s beat, so the trim sets the speed. These speeds play evenly at
+															60fps ({selectedLib.fps ?? "?"} fps source); picking one moves the end handle.
+														</p>
 													</div>
 												</div>
 											</div>
@@ -1593,14 +1437,6 @@ export function FrameEditor({
 													<span className="relative rounded bg-primary/15 px-1.5 py-px font-mono text-[10px] font-semibold text-primary tabular-nums">
 														{bw.duration.toFixed(2)}s ({Math.round(bw.duration * 1000)}ms)
 													</span>
-													{timing.frameFitScale > 1.05 && (
-														<span
-															title={`Whole frame auto-speeds up ${timing.frameFitScale.toFixed(1)}× to fit ${timing.maxEffectiveDur.toFixed(2)}s inside this ${bw.duration.toFixed(2)}s beat`}
-															className="relative rounded bg-fuchsia-500/15 px-1.5 py-px font-mono text-[10px] font-semibold text-fuchsia-300 tabular-nums"
-														>
-															Auto {timing.frameFitScale.toFixed(1)}×
-														</span>
-													)}
 												</>
 											) : (
 												<span className="relative text-amber-300">
@@ -1626,7 +1462,7 @@ export function FrameEditor({
 											interactive
 											playing={playing}
 											beatControlled={activeBeatMode}
-											frameSpeedMultiplier={activeSpeedMultiplier}
+											frameIdx={frameIdx}
 											bubblePanMode={bubblePanMode}
 											selectedSlot={selectedSlot}
 											onSelectSlot={setSelectedSlot}

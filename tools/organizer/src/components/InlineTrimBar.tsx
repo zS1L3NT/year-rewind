@@ -51,6 +51,8 @@ interface InlineTrimBarProps {
 	enableShortcuts?: boolean
 	playing?: boolean
 	disableAutoLoop?: boolean
+	/** Trim lengths that play evenly at 60fps, marked on the strip from the in-point */
+	evenLengths?: number[]
 	onTogglePlay?: () => void
 	onPause?: () => void
 	onSetTrim: (trim: { start: number; end: number } | undefined) => void
@@ -66,6 +68,7 @@ export function InlineTrimBar({
 	enableShortcuts = true,
 	playing,
 	disableAutoLoop = false,
+	evenLengths,
 	onTogglePlay,
 	onPause,
 	onSetTrim,
@@ -581,6 +584,20 @@ export function InlineTrimBar({
 										<>
 											<div className="absolute inset-y-0 left-0 bg-black/65" style={{ width: `${clampedAPct}%` }} />
 											<div className="absolute inset-y-0 right-0 bg-black/65" style={{ width: `${100 - clampedBPct}%` }} />
+											{evenLengths?.map(d => {
+												const t = start + d
+												if (t > duration + 0.005 || t < clampedViewStart || t > viewEnd) return null
+												return (
+													<div
+														key={d}
+														className={cn(
+															"absolute bottom-0 z-[1] h-2 w-0.5 -translate-x-1/2 rounded-t-sm",
+															Math.abs(end - t) < 0.015 ? "bg-emerald-300" : "bg-emerald-400/60"
+														)}
+														style={{ left: `${((t - clampedViewStart) / viewSpan) * 100}%` }}
+													/>
+												)
+											})}
 										</>
 									)}
 

@@ -104,8 +104,8 @@ export const cadenceOf = (speed: number, fps: number, beatDur: number): Cadence 
 }
 
 /**
- * Trim lengths that play evenly when the clip fills this beat (the frame's longest clip, or any clip after
- * "Match speeds"): real time, then every source frame once, every 2nd, every 3rd… plus even holds for clips under 60fps.
+ * Trim lengths that play evenly in this beat: real time, then every source frame once, every 2nd, every 3rd…
+ * plus even holds for clips under 60fps. Each one is the trim of an even speed (`length / beat.duration`).
  * They come from the beat length, so a new song or a frame moved to another beat changes them.
  */
 export const optimalClipDurations = (beat: BeatWindow, fps: number, maxDur: number): number[] => {
@@ -126,76 +126,37 @@ export interface ClipTimingInfo {
 	slotIdx: number
 	id: string
 	rawDur: number
-	speed: number
-	effectiveDur: number
 	finalBeatSpeed: number
 	/** Missing when the source frame rate is unknown or the frame is past the song */
 	cadence?: Cadence
 }
 
-export const MAX_CONSISTENT_CLIP_DUR = 1.0
-
 export interface FrameTimingAnalysis {
 	beat: BeatWindow
 	clips: ClipTimingInfo[]
-	maxEffectiveDur: number
-	minEffectiveDur: number
-	targetDur: number
-	frameFitScale: number
-	hasLengthConflict: boolean
 	/** A moving clip will repeat or skip frames unevenly at its final speed */
 	hasJudder: boolean
 }
 
 /**
- * Computes how a frame's moving clips fit into its real beat duration (~0.37s).
- * - Each clip's effective duration before frame-fit is `rawDur / speed`.
- * - `targetDur` is `min(1.0s, shortest effective duration)` for consistent <= 1s pacing.
- * - The full frame speeds up uniformly by `frameFitScale = maxEffectiveDur / beat.duration`
- *   so if all clips are <= 1.0s, the whole frame plays cleanly inside the 0.37s beat.
- * - Flags `hasLengthConflict` when 2+ moving clips differ in effective duration by > 0.15s.
- * - Flags `hasJudder` when a clip's final speed gives an uneven 60fps cadence (see `cadenceOf`).
+ * How each moving clip plays inside its frame's beat (~0.37s). Every clip fills the beat on its own: a trim longer
+ * than the beat speeds up to `rawDur / beat.duration`, and a shorter one plays in real time and holds its last frame.
+ * So the trim length is the clip's speed, and `cadence` says whether that speed plays evenly at 60fps.
  */
 export const analyzeFrameTiming = (frame: Frame, byId: Map<string, LibraryItem>, frameIdx: number): FrameTimingAnalysis => {
 	const beat = beatWindowForFrame(frameIdx)
-	const shown = frame.items.filter(x => byId.has(x.id))
-	const rawClips = shown
-		.map((x, slotIdx) => {
+	const clips = frame.items
+		.filter(x => byId.has(x.id))
+		.map((x, slotIdx): ClipTimingInfo | null => {
 			const m = byId.get(x.id)
 			if (!m?.proxy || x.still) return null
-			const start = x.trim?.start ?? 0
-			const end = x.trim?.end ?? m.duration ?? 0
-			const rawDur = Math.max(0.1, end - start)
-			const speed = x.speed && x.speed > 0 ? x.speed : 1
-			const effectiveDur = rawDur / speed
-			return { slotIdx, id: x.id, rawDur, speed, effectiveDur, fps: m.fps }
+			const rawDur = Math.max(0.1, (x.trim?.end ?? m.duration ?? 0) - (x.trim?.start ?? 0))
+			const finalBeatSpeed = beat.inTarget ? Math.min(16, Math.max(1, rawDur / beat.duration)) : 1
+			const cadence = m.fps && beat.inTarget ? cadenceOf(finalBeatSpeed, m.fps, beat.duration) : undefined
+			return { slotIdx, id: x.id, rawDur, finalBeatSpeed, cadence }
 		})
-		.filter((c): c is NonNullable<typeof c> => Boolean(c))
-
-	const maxEffectiveDur = rawClips.length ? Math.max(...rawClips.map(c => c.effectiveDur)) : 0
-	const minEffectiveDur = rawClips.length ? Math.min(...rawClips.map(c => c.effectiveDur)) : 0
-	const targetDur = rawClips.length ? Math.min(MAX_CONSISTENT_CLIP_DUR, minEffectiveDur) : 0
-	const frameFitScale = beat.inTarget && beat.duration > 0 && maxEffectiveDur > beat.duration ? maxEffectiveDur / beat.duration : 1
-	const hasLengthConflict = rawClips.length >= 2 && maxEffectiveDur - minEffectiveDur > 0.15
-
-	const clips: ClipTimingInfo[] = rawClips.map(({ fps, ...c }) => {
-		const finalBeatSpeed = Math.max(0.25, Math.min(16, c.speed * frameFitScale))
-		const cadence = fps && beat.inTarget ? cadenceOf(finalBeatSpeed, fps, beat.duration) : undefined
-		return { ...c, finalBeatSpeed, cadence }
-	})
-	const hasJudder = clips.some(c => c.cadence && !c.cadence.clean)
-
-	return { beat, clips, maxEffectiveDur, minEffectiveDur, targetDur, frameFitScale, hasLengthConflict, hasJudder }
-}
-
-/**
- * Best target duration for an individual clip: 1.0s or the shortest moving clip in the frame,
- * using this clip's untrimmed-speed (`rawDur`) so a previously over-sped clip can still return to the true target.
- */
-export const clipBestTargetDuration = (timing: FrameTimingAnalysis, slotIdx: number): number => {
-	if (!timing.clips.length) return MAX_CONSISTENT_CLIP_DUR
-	const candidates = timing.clips.map(c => (c.slotIdx === slotIdx ? c.rawDur : c.effectiveDur))
-	return Math.min(MAX_CONSISTENT_CLIP_DUR, ...candidates)
+		.filter((c): c is ClipTimingInfo => Boolean(c))
+	return { beat, clips, hasJudder: clips.some(c => c.cadence && !c.cadence.clean) }
 }
 
 export const frameDateMeta = (frame: Frame, byId: Map<string, LibraryItem>, fallbackIdx: number) => {

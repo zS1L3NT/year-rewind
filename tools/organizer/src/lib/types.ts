@@ -34,7 +34,6 @@ export interface FrameItem {
 	id: string
 	focus?: { x: number; y: number }
 	zoom?: number
-	speed?: number
 	trim?: { start: number; end: number }
 	still?: boolean
 	crop?: { x: number; y: number; w: number; h: number }
