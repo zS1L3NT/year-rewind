@@ -28,7 +28,7 @@ interface RewindIframeWindow extends Window {
  * Plays the REAL src/<year>/index.html 1080×1920 HyperFrames composition live in an iframe,
  * driven directly by /rewind-assets/audio.mp3 via __timelines.main.seek(t).
  * 100% pixel-identical to the exported video (Act 1 Apple Photos intro, Act 2 Liquid Glass + 6-band spectrum
- * + vertical portrait filmstrip + animated year rail, Act 3 24-card burst, Act 4 4-frame closing stack).
+ * + vertical portrait filmstrip + animated year rail, Act 3 burst, Act 4 4-frame closing stack).
  */
 export function RewindPreviewModal({ open, year, startFrameIdx = 0, startTime, onClose, onJumpToFrame }: RewindPreviewModalProps) {
 	const iframeRef = useRef<HTMLIFrameElement>(null)
@@ -213,7 +213,7 @@ export function RewindPreviewModal({ open, year, startFrameIdx = 0, startTime, o
 			: pos.section === "main"
 				? `Act 2 · Beat ${pad(pos.index + 1)} / ${MAIN_BEATS.length}`
 				: pos.section === "burst"
-					? `Act 3 · Burst ${pad(pos.index + 1)} / 24`
+					? `Act 3 · Burst ${pad(pos.index + 1)} / ${RAPID_BEATS.length}`
 					: `Act 4 · Closing Stack ${pos.index + 1} / 4`
 
 	const scale = stageDims.w / 1080

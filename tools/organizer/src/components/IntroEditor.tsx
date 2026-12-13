@@ -41,6 +41,7 @@ import {
 	resolveText,
 	SECOND_ALBUM_GRID_INDEX
 } from "@/lib/intro"
+import { MAIN_BEATS } from "@/lib/rewindTiming"
 import type { IntroCardConfig, IntroConfig, LibraryItem, Plan } from "@/lib/types"
 import { clamp, cn, mediaSrc, round2 } from "@/lib/utils"
 
@@ -92,7 +93,8 @@ const STAGE_W = 1080
 const STAGE_H = 1920
 const SCENE_TIME: Record<PreviewScene, number> = {
 	library: 0.1,
-	collections: 2.2
+	// Just before Frame 1 zooms in, when Collections has fully replaced Library whatever the song's intro timing
+	collections: MAIN_BEATS[0] - 0.1
 }
 
 const formatMonthDay = (iso?: string) => {

@@ -656,7 +656,7 @@ export function BurstStageCanvas({
 								<span className="ml-0.5 text-[10px] opacity-65">K</span>
 							</Button>
 						</TooltipTrigger>
-						<TooltipContent>Play 24-beat burst + 4 closing frames with song (K)</TooltipContent>
+						<TooltipContent>Play {RAPID_BEATS.length}-shot burst + 4 closing frames with song (K)</TooltipContent>
 					</Tooltip>
 
 					<div className="h-3.5 w-px bg-border" />

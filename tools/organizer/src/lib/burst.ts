@@ -1,7 +1,8 @@
+import { RAPID_BEATS } from "./rewindTiming"
 import type { BurstCard, BurstPatternId, BurstPlacement, BurstSection, Frame, FrameItem, LibraryItem, NormalizedBurst } from "./types"
 import { clamp, mediaSrc, round3 } from "./utils"
 
-export const BURST_MAIN_TARGET = 24
+export const BURST_MAIN_TARGET = RAPID_BEATS.length
 export const BURST_CLOSING_TARGET = 4
 
 /** Native 1080×1920 burst card dimensions in src/<year>/index.html */

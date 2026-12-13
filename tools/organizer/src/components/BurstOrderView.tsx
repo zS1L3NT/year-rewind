@@ -431,7 +431,7 @@ export function BurstOrderView({
 		const nextT = selection.idx < RAPID_BEATS.length - 1 ? RAPID_BEATS[selection.idx + 1] : OUTRO_BEATS[0]
 		return {
 			label: `Burst #${pad(selection.idx + 1)}`,
-			detail: t !== undefined ? `${t.toFixed(2)}s – ${nextT.toFixed(2)}s · ${Math.round((nextT - t) * 1000)}ms` : "Past 24 burst beats",
+			detail: t !== undefined ? `${t.toFixed(2)}s – ${nextT.toFixed(2)}s · ${Math.round((nextT - t) * 1000)}ms` : `Past ${RAPID_BEATS.length} burst beats`,
 			isClosing: false
 		}
 	})()
@@ -1381,7 +1381,7 @@ export function BurstOrderView({
 										</Button>
 									</TooltipTrigger>
 									<TooltipContent>
-										{selection.group === "main" ? "Promote into the last 4 hero closing frames" : "Move back into the 24-card burst body"}
+										{selection.group === "main" ? "Promote into the last 4 hero closing frames" : `Move back into the ${BURST_MAIN_TARGET}-card burst body`}
 									</TooltipContent>
 								</Tooltip>
 

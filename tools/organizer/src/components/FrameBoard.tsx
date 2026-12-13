@@ -22,7 +22,7 @@ import {
 	resolveText,
 	SECOND_ALBUM_GRID_INDEX
 } from "@/lib/intro"
-import { analyzeFrameTiming, MAIN_BEATS, OUTRO_BEATS, RAPID_BEATS } from "@/lib/rewindTiming"
+import { analyzeFrameTiming, MAIN_BEATS, OUTRO_BEATS, RAPID_BEATS, REWIND_TOTAL_DURATION } from "@/lib/rewindTiming"
 import { BURST, type BurstCard, type FrameKey, type LibraryItem, type NormalizedBurst, type Plan } from "@/lib/types"
 import { useFlipSort } from "@/lib/useFlipSort"
 import { cn, mediaSrc, pad } from "@/lib/utils"
@@ -415,7 +415,7 @@ export function FrameBoard({
 						{filledCount}/{plan.frames.length} frames
 						{doneCount > 0 ? ` · ${doneCount} done` : ""}
 					</span>
-					<span className="ml-auto font-mono text-[11px] text-muted-foreground tabular-nums">2.6s – 33.8s</span>
+					<span className="ml-auto font-mono text-[11px] text-muted-foreground tabular-nums">{MAIN_BEATS[0].toFixed(1)}s – {RAPID_BEATS[0].toFixed(1)}s</span>
 				</div>
 
 				<div className="grid grid-cols-[repeat(auto-fill,minmax(122px,1fr))] gap-3">
@@ -573,7 +573,7 @@ export function FrameBoard({
 					<span className="rounded bg-sky-500/15 px-1.5 py-0.5 font-mono text-[11px] font-semibold text-sky-300 tabular-nums">
 						{burst.frames.length} / {BURST_MAIN_TARGET}
 					</span>
-					<span className="text-xs text-muted-foreground tabular-nums">33.8s – 38.4s</span>
+					<span className="text-xs text-muted-foreground tabular-nums">{RAPID_BEATS[0].toFixed(1)}s – {OUTRO_BEATS[0].toFixed(1)}s</span>
 					<button
 						type="button"
 						onClick={() => onOpenFrame(BURST)}
@@ -624,7 +624,7 @@ export function FrameBoard({
 					<span className="rounded bg-primary/20 px-1.5 py-0.5 font-mono text-[11px] font-semibold text-primary tabular-nums">
 						{burst.closing.length} / {BURST_CLOSING_TARGET}
 					</span>
-					<span className="text-xs text-muted-foreground">38.4s – 40.2s · Overlays on top of 2026 &amp; burst</span>
+					<span className="text-xs text-muted-foreground">{OUTRO_BEATS[0].toFixed(1)}s – {REWIND_TOTAL_DURATION.toFixed(1)}s · Overlays on top of 2026 &amp; burst</span>
 				</div>
 
 				<div className="grid grid-cols-[repeat(auto-fill,minmax(122px,1fr))] gap-3">
