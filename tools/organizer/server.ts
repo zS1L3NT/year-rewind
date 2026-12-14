@@ -3,6 +3,7 @@
 import { existsSync, mkdirSync, renameSync, statSync, unlinkSync } from "node:fs"
 import { extname, join, normalize, resolve } from "node:path"
 import { parseArgs } from "node:util"
+import { readYearPhotos, resolvePhotoImage, updateAlbumMembership } from "./photos-library"
 import {
 	BURST_CLOSING_TARGET,
 	BURST_MAIN_TARGET,
@@ -460,6 +461,44 @@ const server = Bun.serve({
 		if (pathname === "/api/sync" && req.method === "POST") {
 			if (syncing) return new Response("Sync failed: a sync is already running\n", { status: 409 })
 			return new Response(await sync(), { headers: { "content-type": "text/plain; charset=utf-8" } })
+		}
+		if (pathname === "/api/photos-picker" && req.method === "GET") {
+			try {
+				const lib = (await Bun.file(join(media, "library.json")).json()) as { album?: string }
+				const albumName = lib.album || `${year} Rewind`
+				return Response.json(readYearPhotos(year, albumName))
+			} catch (err) {
+				const message = err instanceof Error ? err.message : "Failed to read Apple Photos library"
+				return Response.json({ error: message }, { status: 500 })
+			}
+		}
+		if (pathname === "/api/photos-picker/album" && req.method === "POST") {
+			try {
+				const lib = (await Bun.file(join(media, "library.json")).json()) as { album?: string }
+				const albumName = lib.album || `${year} Rewind`
+				const body = (await req.json()) as { add?: string[]; remove?: string[] }
+				const result = await updateAlbumMembership(
+					albumName,
+					Array.isArray(body.add) ? body.add : [],
+					Array.isArray(body.remove) ? body.remove : []
+				)
+				return Response.json(result, { status: result.ok ? 200 : 500 })
+			} catch (err) {
+				const message = err instanceof Error ? err.message : "Failed to update album"
+				return Response.json({ ok: false, error: message }, { status: 500 })
+			}
+		}
+		if (pathname.startsWith("/api/photos-picker/thumb/") || pathname.startsWith("/api/photos-picker/view/")) {
+			const isThumb = pathname.startsWith("/api/photos-picker/thumb/")
+			const id = decodeURIComponent(pathname.slice(isThumb ? 25 : 24))
+			const imgPath = resolvePhotoImage(id, isThumb ? "thumb" : "view", media)
+			if (!imgPath) return new Response("Not found", { status: 404 })
+			return new Response(Bun.file(imgPath), {
+				headers: {
+					"content-type": "image/jpeg",
+					"cache-control": "public, max-age=86400"
+				}
+			})
 		}
 		if (pathname === "/api/export" && req.method === "POST") {
 			if (exportJob.running) return Response.json({ error: "An export is already running" }, { status: 409 })

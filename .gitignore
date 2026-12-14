@@ -15,6 +15,7 @@ src/*/media/previews/
 
 # Generated organizer build & full-quality export clips
 tools/organizer/dist/
+tools/organizer/.cache/
 src/*/assets/frames/
 
 # Personal media: keep paths in manifests, never the files (repo is public)

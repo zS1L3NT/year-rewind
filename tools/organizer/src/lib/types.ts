@@ -153,5 +153,25 @@ export interface ApiState {
 	avatarVersion?: string | null
 }
 
+export interface YearPhotoItem {
+	id: string
+	filename: string
+	date: string
+	width: number
+	height: number
+	favorite: boolean
+	kind: MediaKind
+	duration?: number
+	inAlbum: boolean
+}
+
+export interface YearPhotosResponse {
+	year: string
+	albumName: string
+	albumFound: boolean
+	albumTotalCount: number
+	items: YearPhotoItem[]
+}
+
 export const BURST = "burst" as const
 export type FrameKey = number | typeof BURST

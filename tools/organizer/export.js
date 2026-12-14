@@ -33,4 +33,12 @@ function run(argv) {
 		}
 		return String(jobs.length)
 	}
+
+	if (command === "add") {
+		const album = photos.albums.whose({ name: arg })[0]
+		const ids = JSON.parse(argv[2] || "[]")
+		const items = ids.map(id => photos.mediaItems.byId(id.includes("/") ? id : `${id}/L0/001`))
+		if (items.length) photos.add(items, { to: album })
+		return String(items.length)
+	}
 }

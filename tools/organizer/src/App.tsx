@@ -1,5 +1,5 @@
 import * as DialogPrimitive from "@radix-ui/react-dialog"
-import { Download, Film, Images, Minus, Plus, Redo2, RefreshCw, Trash2, Undo2 } from "lucide-react"
+import { Download, Film, ImagePlus, Images, Minus, Plus, Redo2, RefreshCw, Trash2, Undo2 } from "lucide-react"
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { toast } from "sonner"
 import { type BurstSelection } from "@/components/BurstStagePreview"
@@ -11,6 +11,7 @@ import { type FilterMode, type KindFilter, LibraryPanel } from "@/components/Lib
 import { LightboxViewer } from "@/components/LightboxViewer"
 import { ResizeHandle } from "@/components/ResizeHandle"
 import { RewindPreviewModal } from "@/components/RewindPreviewModal"
+import { YearPhotoPicker } from "@/components/YearPhotoPicker"
 import {
 	AlertDialog,
 	AlertDialogAction,
@@ -103,6 +104,7 @@ export function App() {
 	const [panes, setPanes] = useState<PaneWidths>(readStoredPanes)
 	const [activeFrame, setActiveFrame] = useState<FrameKey | null>(stored.frame ?? null)
 	const [introOpen, setIntroOpen] = useState(false)
+	const [photoPickerOpen, setPhotoPickerOpen] = useState(false)
 	const [hasCustomAvatar, setHasCustomAvatar] = useState(false)
 	const [avatarVersion, setAvatarVersion] = useState<string | null>(null)
 	const [burstSelection, setBurstSelection] = useState<BurstSelection | null>(null)
@@ -138,6 +140,7 @@ export function App() {
 	activeFrameRef.current = activeFrame
 
 	const byId = useMemo(() => new Map(items.map(i => [i.id, i])), [items])
+	const importedIds = useMemo(() => new Set(items.map(i => i.id)), [items])
 
 	const placement = useMemo(() => {
 		const map = new Map<string, FrameKey>()
@@ -842,7 +845,7 @@ export function App() {
 			}
 			if (targetEl?.matches(".send")) return
 			if (e.metaKey || e.ctrlKey || e.altKey) return
-			if (introOpen) return
+			if (introOpen || photoPickerOpen) return
 
 			const inWidget = Boolean(targetEl?.closest('[role="slider"], [role="separator"], [role="menu"], [role="listbox"], [role="combobox"]'))
 			const inButton = Boolean(targetEl?.closest("button, a, [role='button']"))
@@ -913,7 +916,7 @@ export function App() {
 
 		window.addEventListener("keydown", onKeyDown)
 		return () => window.removeEventListener("keydown", onKeyDown)
-	}, [introOpen, viewerId, browsingList, libraryOpen, isWideDesktop, selected, activeFrame, nextEmptyFrame, undo, redo, placeItems, excludeItems, unplaceItems])
+	}, [introOpen, photoPickerOpen, viewerId, browsingList, libraryOpen, isWideDesktop, selected, activeFrame, nextEmptyFrame, undo, redo, placeItems, excludeItems, unplaceItems])
 
 	if (!plan) {
 		return <div className="flex h-full items-center justify-center text-xs text-muted-foreground">Loading Rewind Organizer…</div>
@@ -969,7 +972,17 @@ export function App() {
 	return (
 		<TooltipProvider>
 			<div className="flex h-full flex-col overflow-hidden bg-background text-foreground">
-				{introOpen ? (
+				{photoPickerOpen ? (
+					<YearPhotoPicker
+						year={year}
+						importedIds={importedIds}
+						placement={placement}
+						syncing={syncing}
+						saveStatus={saveStatus}
+						onBack={() => setPhotoPickerOpen(false)}
+						onSync={handleSync}
+					/>
+				) : introOpen ? (
 					<IntroEditor
 						plan={plan}
 						year={year}
@@ -1118,6 +1131,11 @@ export function App() {
 										{unplacedCount}
 									</span>
 								)}
+							</Button>
+
+							<Button variant="secondary" size="sm" onClick={() => setPhotoPickerOpen(true)}>
+								<ImagePlus className="h-3.5 w-3.5 text-primary" />
+								<span className="hidden sm:inline">Pick {year} Photos</span>
 							</Button>
 
 							<div className="hidden min-w-0 flex-1 items-center gap-4 overflow-hidden text-xs text-muted-foreground md:flex">
