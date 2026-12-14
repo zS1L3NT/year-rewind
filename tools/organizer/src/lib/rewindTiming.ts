@@ -82,7 +82,7 @@ export const frameIndexAtSongTime = (t: number): { section: "intro" | "main" | "
 }
 
 /** Timestamps of the clip's frames in [from, to): exact for clips with `frameTimes`, else from the constant `fps` */
-const frameTimesIn = (item: LibraryItem, from: number, to: number): number[] => {
+export const frameTimesIn = (item: LibraryItem, from: number, to: number): number[] => {
 	// Same edges as ffmpeg's -ss and trim: a frame exactly at the start is kept, one exactly at the end is not.
 	if (item.frameTimes) return item.frameTimes.filter(t => t > from - 0.0005 && t < to - 0.0005)
 	if (!item.fps) return []
@@ -98,7 +98,12 @@ export interface Cadence {
 	beatFrames: number
 	/** Every image stays on screen equally long, or the same number of images is skipped between shown ones */
 	clean: boolean
+	/** The export synthesizes the missing images, so every video frame of the beat gets its own image */
+	interpolated?: boolean
 }
+
+/** Interpolation is offered while a trim has fewer images than its beat has video frames */
+export const canInterpolate = (c?: Cadence) => Boolean(c && c.images < c.beatFrames)
 
 const isEven = (images: number, beatFrames: number) =>
 	images <= beatFrames ? beatFrames % images === 0 : images % beatFrames === 0
@@ -108,23 +113,25 @@ const isEven = (images: number, beatFrames: number) =>
  * ignoring the phone's timestamps (Live Photos record at an uneven rate), so the image count decides whether it plays
  * smoothly. `finalBeatSpeed` (trim length / beat) only drives the organizer's browser preview.
  */
-export const clipBeatTiming = (item: LibraryItem, trim: FrameItem["trim"], beat: BeatWindow) => {
+export const clipBeatTiming = (item: LibraryItem, trim: FrameItem["trim"], beat: BeatWindow, interpolate?: boolean) => {
 	const start = trim?.start ?? 0
 	const end = trim?.end ?? item.duration ?? 0
 	const rawDur = Math.max(0.1, end - start)
 	if (!beat.inTarget) return { rawDur, finalBeatSpeed: 1, cadence: undefined }
 	const images = frameTimesIn(item, start, end).length
 	const beatFrames = Math.round(beat.duration * RENDER_FPS)
+	const interpolated = Boolean(interpolate && images && images < beatFrames)
 	return {
 		rawDur,
 		finalBeatSpeed: Math.max(0.25, Math.min(16, rawDur / beat.duration)),
-		cadence: images ? { images, beatFrames, clean: isEven(images, beatFrames) } : undefined
+		cadence: images ? { images, beatFrames, clean: interpolated || isEven(images, beatFrames), interpolated } : undefined
 	}
 }
 
 /** The cadence in plain words, e.g. "12 images, each shown for 2 frames" */
 export const describeCadence = (c?: Cadence) => {
 	if (!c) return "frame times unknown"
+	if (c.interpolated) return `${c.images} → ${c.beatFrames} images, interpolated`
 	if (!c.clean) return `${c.images} images, stutters`
 	if (c.images <= c.beatFrames) {
 		const hold = c.beatFrames / c.images
@@ -186,7 +193,7 @@ export const analyzeFrameTiming = (frame: Frame, byId: Map<string, LibraryItem>,
 		.map((x, slotIdx): ClipTimingInfo | null => {
 			const m = byId.get(x.id)
 			if (!m?.proxy || x.still) return null
-			return { slotIdx, id: x.id, ...clipBeatTiming(m, x.trim, beat) }
+			return { slotIdx, id: x.id, ...clipBeatTiming(m, x.trim, beat, x.interpolate) }
 		})
 		.filter((c): c is ClipTimingInfo => Boolean(c))
 	return { beat, clips, hasJudder: clips.some(c => c.cadence && !c.cadence.clean) }

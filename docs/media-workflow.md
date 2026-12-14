@@ -184,6 +184,15 @@ Trimming stays manual. The organizer helps in three places:
 - The **Speed** row under the trim strip shows the trim's image count and whether it plays smoothly, live while you drag a handle. Its buttons offer only smooth trims (speed and image count); picking one moves the end handle. When the trim stutters, a red chip shows where it sits between them.
 - After every trim that stutters, a warning lists the nearest smooth trims. Frames that stutter carry the red warning on the board and in the frame list.
 
+### Interpolation
+
+A trim with fewer images than its beat has video frames (38 on a 0.64 s beat at 94 BPM) looks choppy however evenly it is spread. For those clips the Speed row offers **Interpolate** (or F), which stores `"interpolate": true` on the frame item. The export then fills every video frame of the beat with its own image, synthesizing the in-betweens with RIFE 4.25, and spaces them by the clip's real `frameTimes`, so a Live Photo that slowed down in low light still moves evenly. The stutter warning clears for an interpolated clip.
+
+- `tools/organizer/interpolate.py` does the work. It runs through `uv run --script`, uses the ncnn/Vulkan build of RIFE (MoltenVK on macOS, any Vulkan GPU elsewhere), and downloads the model into `tools/organizer/.cache/` on first use. A full-resolution clip takes a few seconds.
+- RIFE 4.25 was picked for faces in a December 2026 benchmark on an RTX 3060 against RIFE 4.26, FILM and GIMM-VFI, using the 2026 selfie clips. It matched GIMM-VFI's face quality at about 13 times the speed. On fast camera moves it softens a face, where FILM tore and melted faces.
+- In the frame view, turning it on renders a one-beat preview from the proxy (cached as `previews/<uuid>/interp-<start>-<end>-<frames>.mp4`), and the stage plays it. **AI | Original** switches back to the plain clip for comparison.
+- The flag stays on the item if the trim later gains enough images, but it is ignored until the trim falls below the beat's frame count again.
+
 ## Step 4: Compose Frames (AI)
 
 No script yet. For each frame with several items, an agent proposes how they share the 1080×1440 canvas (for example a split, a stack, a polaroid scatter, a sequence, or picture-in-picture) using the frame's notes, the items' aspect ratios and the chosen draft theme in `src/<year>/drafts/`. The decision is stored on the frame:

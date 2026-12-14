@@ -29,6 +29,8 @@ interface FrameCanvasProps {
 	onUpdateFocus?: (slotIdx: number, focus: { x: number; y: number } | undefined) => void
 	onUpdateBubble?: (bubbleIdx: number, bubble: BubbleConfig, kind: string, allBubbles: BubbleConfig[], skipHistory?: boolean) => void
 	onOpenViewer?: (itemId: string) => void
+	/** Rendered interpolation previews by item id: one beat at 60fps, played instead of the trimmed proxy */
+	interpolated?: Map<string, { src: string; duration: number }>
 }
 
 const mediaStyle = (item: FrameItem): React.CSSProperties => {
@@ -138,7 +140,8 @@ function FrameCanvasInner({
 	onSelectSlot,
 	onUpdateFocus,
 	onUpdateBubble,
-	onOpenViewer
+	onOpenViewer,
+	interpolated
 }: FrameCanvasProps) {
 	const containerRef = useRef<HTMLDivElement>(null)
 	const [draggingSlot, setDraggingSlot] = useState<number | null>(null)
@@ -230,7 +233,7 @@ function FrameCanvasInner({
 			})
 		})
 		return () => cleanups.forEach(fn => fn())
-	}, [interactive, playing, beatControlled, frameIdx, frame])
+	}, [interactive, playing, beatControlled, frameIdx, frame, interpolated])
 
 	if (!shown.length) return null
 
@@ -397,6 +400,7 @@ function FrameCanvasInner({
 		const style = mediaStyle(x)
 		const showScrubVideo = stillOnly && interactive && scrubbingSlot === slotIdx && Boolean(m.proxy)
 		const showVideo = !stillOnly && interactive && Boolean(m.proxy) && !x.still
+		const interp = interpolated?.get(x.id)
 		return (
 			<>
 				<SafeMediaImage item={m} entry={x} stillOnly={stillOnly} interactive={interactive} style={style} />
@@ -417,7 +421,24 @@ function FrameCanvasInner({
 						className="pointer-events-none absolute inset-0 z-[1] block h-full w-full object-cover"
 					/>
 				)}
-				{showVideo && m.proxy && (
+				{showVideo && m.proxy && interp && (
+					<video
+						key={interp.src}
+						data-slot={slotIdx}
+						data-interp
+						src={mediaSrc(interp.src)}
+						data-start={0}
+						data-end={interp.duration}
+						data-speed={1}
+						style={style}
+						preload="auto"
+						muted
+						loop={!beatControlled}
+						playsInline
+						className="pointer-events-none absolute inset-0 z-[1] block h-full w-full object-cover"
+					/>
+				)}
+				{showVideo && m.proxy && !interp && (
 					<video
 						data-slot={slotIdx}
 						src={mediaSrc(m.proxy)}

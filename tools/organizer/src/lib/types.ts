@@ -38,6 +38,8 @@ export interface FrameItem {
 	zoom?: number
 	trim?: { start: number; end: number }
 	still?: boolean
+	/** Synthesize in-between images with AI frame interpolation so the clip fills every video frame of its beat */
+	interpolate?: boolean
 	/** Timestamp (seconds) of a specific frame extracted from a video or Live Photo motion clip for still-image cards */
 	stillTime?: number
 	crop?: { x: number; y: number; w: number; h: number }

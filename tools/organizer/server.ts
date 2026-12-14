@@ -25,7 +25,7 @@ import {
 	SECOND_ALBUM_GRID_INDEX
 } from "./src/lib/intro"
 import { layoutCapacity, resolveLayout } from "./src/lib/layouts"
-import { analyzeFrameTiming, MAIN_BEATS } from "./src/lib/rewindTiming"
+import { analyzeFrameTiming, frameTimesIn, MAIN_BEATS } from "./src/lib/rewindTiming"
 import type { BurstCard, Frame, IntroCardConfig, LibraryItem, Plan } from "./src/lib/types"
 
 const { values, positionals } = parseArgs({
@@ -397,6 +397,26 @@ const buildLiveManifestJs = async () => {
 	return `(() => { window.REWIND_DATA = ${JSON.stringify(data)}; })();\n`
 }
 
+// Interpolated previews are rendered from the proxy once per trim and beat, then served from previews/<id>/.
+const interpolating = new Map<string, Promise<string>>()
+const interpolatePreview = (item: LibraryItem, start: number, end: number, frames: number) => {
+	const rel = `previews/${item.id}/interp-${start}-${end}-${frames}.mp4`
+	const out = join(media, rel)
+	if (existsSync(out)) return Promise.resolve(rel)
+	if (!interpolating.has(rel)) {
+		const run = (async () => {
+			const tmp = `${out}.part.mp4`
+			const times = JSON.stringify(frameTimesIn(item, start, end))
+			const proc = Bun.spawn(["uv", "run", "-q", "--script", join(import.meta.dir, "interpolate.py"), join(media, item.proxy!), String(start), String(end), String(frames), times, tmp, "--max-width", "1280"], { stdout: "pipe", stderr: "pipe" })
+			if ((await proc.exited) !== 0) throw new Error((await new Response(proc.stderr).text()).trim().split("\n").pop() || "interpolation failed")
+			renameSync(tmp, out)
+			return rel
+		})().finally(() => interpolating.delete(rel))
+		interpolating.set(rel, run)
+	}
+	return interpolating.get(rel)!
+}
+
 const server = Bun.serve({
 	port: Number(values.port),
 	idleTimeout: 255,
@@ -529,6 +549,17 @@ const server = Bun.serve({
 				url: `/out/rewind-${year}.mp4`,
 				mtimeMs: existsSync(file) ? statSync(file).mtimeMs : null
 			})
+		}
+		if (pathname === "/api/interpolate-preview" && req.method === "POST") {
+			const { id, start, end, frames } = (await req.json()) as { id: string; start: number; end: number; frames: number }
+			const library = (await Bun.file(join(media, "library.json")).json()) as { items: LibraryItem[] }
+			const item = library.items.find(x => x.id === id)
+			if (!item?.proxy) return Response.json({ error: "No motion to interpolate" }, { status: 404 })
+			try {
+				return Response.json({ src: await interpolatePreview(item, start, end, frames) })
+			} catch (e) {
+				return Response.json({ error: (e as Error).message }, { status: 500 })
+			}
 		}
 		if (pathname.startsWith("/api/still/")) {
 			return serveStill(pathname.slice(11), req)

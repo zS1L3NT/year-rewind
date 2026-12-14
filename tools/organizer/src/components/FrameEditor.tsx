@@ -19,6 +19,7 @@ import {
 	Hand,
 	ImagePlus,
 	Layers,
+	Loader2,
 	Maximize2,
 	MoreHorizontal,
 	Move,
@@ -60,6 +61,7 @@ import { allBurstItems, normalizeBurst } from "@/lib/burst"
 import { isBubbleLayout, layoutCapacity, resolveLayout } from "@/lib/layouts"
 import {
 	analyzeFrameTiming,
+	canInterpolate,
 	clipBeatTiming,
 	describeCadence,
 	evenTrims,
@@ -68,7 +70,7 @@ import {
 	trimToDuration
 } from "@/lib/rewindTiming"
 import { smoothSeek } from "@/lib/seek"
-import { BURST, type BubbleConfig, type Frame, type FrameKey, type LibraryItem, type NormalizedBurst, type Plan } from "@/lib/types"
+import { BURST, type BubbleConfig, type Frame, type FrameItem, type FrameKey, type LibraryItem, type NormalizedBurst, type Plan } from "@/lib/types"
 import { useFlipSort } from "@/lib/useFlipSort"
 import { clamp, cn, mediaSrc, pad, round2 } from "@/lib/utils"
 import { BurstOrderView } from "./BurstOrderView"
@@ -120,12 +122,15 @@ interface FrameEditorProps {
 	onUnplace: (ids: string[]) => void
 	onSetTrim: (itemId: string, trim: { start: number; end: number } | undefined) => void
 	onSetStill: (itemId: string, still: boolean) => void
+	onSetInterpolate: (itemId: string, interpolate: boolean) => void
 	onToggleDone: (idx: number) => void
 	onOpenViewer: (itemId: string, fromFrame: FrameKey) => void
 	onOpenWatchRewind: (opts?: { frameIdx?: number; startTime?: number }) => void
 	onOpenExport: () => void
 }
 
+/** One interpolation preview per item, trim and beat length */
+const interpKey = (x: FrameItem, m: LibraryItem, frames: number) => `${x.id}:${x.trim?.start ?? 0}:${x.trim?.end ?? m.duration ?? 0}:${frames}`
 
 export function FrameEditor({
 	plan,
@@ -167,6 +172,7 @@ export function FrameEditor({
 	onUnplace,
 	onSetTrim,
 	onSetStill,
+	onSetInterpolate,
 	onToggleDone,
 	onOpenViewer,
 	onOpenWatchRewind,
@@ -257,13 +263,49 @@ export function FrameEditor({
 		setBubblePanMode(false)
 	}, [frameKey])
 
+	// Interpolated clips render a one-beat preview from the proxy on the server; the stage plays it unless Original is picked.
+	const [interpPreviews, setInterpPreviews] = useState<Record<string, { src?: string; error?: string }>>({})
+	const [showOriginal, setShowOriginal] = useState(false)
+	const requestedPreviews = useRef(new Set<string>())
+	const interpClips = useMemo(() => {
+		if (isBurst || !frameObj) return []
+		return analyzeFrameTiming(frameObj, byId, frameIdx).clips.flatMap(c => {
+			const x = frameObj.items.find(i => i.id === c.id)
+			const m = byId.get(c.id)
+			if (!c.cadence?.interpolated || !x || !m) return []
+			const end = x.trim?.end ?? m.duration ?? 0
+			return [{ id: c.id, key: interpKey(x, m, c.cadence.beatFrames), start: x.trim?.start ?? 0, end, frames: c.cadence.beatFrames }]
+		})
+	}, [isBurst, frameObj, byId, frameIdx])
+	useEffect(() => {
+		for (const { id, key, start, end, frames } of interpClips) {
+			if (requestedPreviews.current.has(key)) continue
+			requestedPreviews.current.add(key)
+			fetch("/api/interpolate-preview", { method: "POST", body: JSON.stringify({ id, start, end, frames }) })
+				.then(r => r.json() as Promise<{ src?: string; error?: string }>)
+				.catch((e): { src?: string; error?: string } => ({ error: String(e) }))
+				.then(r => {
+					if (r.error) requestedPreviews.current.delete(key)
+					setInterpPreviews(p => ({ ...p, [key]: r.src ? { src: r.src } : { error: r.error ?? "Preview failed" } }))
+				})
+		}
+	}, [interpClips])
+	const stageInterp = useMemo(() => {
+		if (showOriginal) return undefined
+		const ready = interpClips.flatMap(c => {
+			const src = interpPreviews[c.key]?.src
+			return src ? [[c.id, { src, duration: c.frames / 60 }] as const] : []
+		})
+		return ready.length ? new Map(ready) : undefined
+	}, [interpClips, interpPreviews, showOriginal])
+
 	// Bind the inline trim bar directly to the selected clip's <video> element on the 9:16 stage.
 	const activeClipId = sectionItems.filter(x => byId.has(x.id))[selectedSlot]?.id
 	const activeClipStill = sectionItems.filter(x => byId.has(x.id))[selectedSlot]?.still
 	useEffect(() => {
-		const el = stageWrapRef.current?.querySelector<HTMLVideoElement>(`video[data-slot="${selectedSlot}"]`) ?? null
+		const el = stageWrapRef.current?.querySelector<HTMLVideoElement>(`video[data-slot="${selectedSlot}"]:not([data-interp])`) ?? null
 		setActiveStageVideo(prev => (prev === el ? prev : el))
-	}, [frameKey, selectedSlot, activeClipId, activeClipStill, sectionItems.length])
+	}, [frameKey, selectedSlot, activeClipId, activeClipStill, sectionItems.length, stageInterp])
 
 	// D toggles frame "Done" checkmark when not typing in inputs.
 	useEffect(() => {
@@ -280,6 +322,22 @@ export function FrameEditor({
 		window.addEventListener("keydown", onKeyDown)
 		return () => window.removeEventListener("keydown", onKeyDown)
 	}, [modalOverlayOpen, isBurst, frameIdx, onToggleDone])
+
+	// F toggles interpolation on the selected clip while its trim has fewer images than the beat has video frames.
+	useEffect(() => {
+		if (modalOverlayOpen || isBurst || !frameObj) return
+		const onKeyDown = (e: KeyboardEvent) => {
+			if (e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey || e.key.toLowerCase() !== "f") return
+			const target = e.target as HTMLElement | null
+			if (target?.closest("input, textarea, select, [contenteditable='true']")) return
+			const clip = analyzeFrameTiming(frameObj, byId, frameIdx).clips.find(c => c.slotIdx === selectedSlot)
+			if (!clip || !canInterpolate(clip.cadence)) return
+			e.preventDefault()
+			onSetInterpolate(clip.id, !clip.cadence?.interpolated)
+		}
+		window.addEventListener("keydown", onKeyDown)
+		return () => window.removeEventListener("keydown", onKeyDown)
+	}, [modalOverlayOpen, isBurst, frameObj, byId, frameIdx, selectedSlot, onSetInterpolate])
 
 	// Unified K shortcut when the selected clip doesn't have an active InlineTrimBar handling K.
 	const selectedHasMovingTrim = Boolean(
@@ -1354,6 +1412,15 @@ export function FrameEditor({
 																	{round2(clip.finalBeatSpeed)}×
 																</span>
 															)}
+															{clip?.cadence?.interpolated && (
+																<span
+																	title="AI interpolated to fill the beat"
+																	className="inline-flex items-center gap-0.5 rounded border px-1 py-0.5 font-mono text-[9px] leading-none border-violet-400/35 bg-violet-500/15 text-violet-300"
+																>
+																	<Sparkles className="h-2.5 w-2.5" />
+																	AI
+																</span>
+															)}
 															{x.zoom && x.zoom > 1 && (
 																<span className="inline-flex items-center gap-0.5 rounded border px-1 py-0.5 font-mono text-[9px] leading-none border-zinc-700 bg-zinc-800/80 text-zinc-200">
 																	<ZoomIn className="h-2.5 w-2.5" />
@@ -1653,7 +1720,7 @@ export function FrameEditor({
 									const clipLen = Math.max(0.1, (trim?.end ?? fullDur) - trimStart)
 									const bw = currentBeatWindow
 									const showSpeed = isMoving && bw.inTarget
-									const { finalBeatSpeed: speed, cadence } = clipBeatTiming(selectedLib, trim, bw)
+									const { finalBeatSpeed: speed, cadence } = clipBeatTiming(selectedLib, trim, bw, selectedEntry.interpolate)
 									const judders = Boolean(cadence && !cadence.clean)
 									// Trims from this start whose images spread evenly over the beat; each one's speed is its length / beat.
 									const evens = showSpeed ? evenTrims(selectedLib, trimStart, bw) : []
@@ -1689,10 +1756,16 @@ export function FrameEditor({
 															<span
 																className={cn(
 																	"inline-flex items-center gap-1 font-mono text-[11px] tabular-nums transition-colors duration-150",
-																	judders ? "text-warning" : "text-muted-foreground"
+																	judders ? "text-warning" : cadence?.interpolated ? "text-violet-300" : "text-muted-foreground"
 																)}
 															>
-																{judders ? <AlertTriangle className="h-3 w-3" /> : <Check className="h-3 w-3 text-emerald-400" />}
+																{judders ? (
+																	<AlertTriangle className="h-3 w-3" />
+																) : cadence?.interpolated ? (
+																	<Sparkles className="h-3 w-3 text-violet-400" />
+																) : (
+																	<Check className="h-3 w-3 text-emerald-400" />
+																)}
 																{Number(speed.toFixed(1))}× · {describeCadence(cadence)}
 															</span>
 														</div>
@@ -1739,6 +1812,73 @@ export function FrameEditor({
 																			</button>
 																		)
 																	})}
+															</div>
+														)}
+
+														{canInterpolate(cadence) && (
+															<div className="flex items-center justify-between gap-2">
+																<button
+																	type="button"
+																	aria-pressed={Boolean(cadence?.interpolated)}
+																	title={`Fill all ${cadence?.beatFrames} video frames with AI in-betweens (F)`}
+																	onClick={() => onSetInterpolate(selectedLib.id, !cadence?.interpolated)}
+																	className={cn(
+																		"pressable inline-flex items-center gap-1.5 rounded-md border px-2 py-1 text-[11px] font-medium cursor-pointer",
+																		cadence?.interpolated
+																			? "border-violet-400/45 bg-violet-500/15 text-violet-300"
+																			: "border-border bg-card text-muted-foreground hover:border-zinc-500 hover:text-foreground"
+																	)}
+																>
+																	<Sparkles className="h-3 w-3" />
+																	Interpolate
+																</button>
+																{(() => {
+																	const preview = cadence?.interpolated ? interpPreviews[interpKey(selectedEntry, selectedLib, cadence.beatFrames)] : undefined
+																	if (!cadence?.interpolated || liveTrim) {
+																		return (
+																			<span className="font-mono text-[10px] text-muted-foreground tabular-nums">
+																				{cadence?.images} → {cadence?.beatFrames} images
+																			</span>
+																		)
+																	}
+																	if (preview?.error) {
+																		return (
+																			<span title={preview.error} className="inline-flex items-center gap-1 font-mono text-[10px] text-warning">
+																				<AlertTriangle className="h-3 w-3" />
+																				Preview failed
+																			</span>
+																		)
+																	}
+																	if (!preview?.src) {
+																		return (
+																			<span className="inline-flex items-center gap-1 font-mono text-[10px] text-muted-foreground">
+																				<Loader2 className="h-3 w-3 animate-spin" />
+																				Rendering…
+																			</span>
+																		)
+																	}
+																	return (
+																		<div className="inline-flex rounded-md border border-border bg-card p-0.5">
+																			{[
+																				{ label: "AI", original: false },
+																				{ label: "Original", original: true }
+																			].map(o => (
+																				<button
+																					key={o.label}
+																					type="button"
+																					aria-pressed={showOriginal === o.original}
+																					onClick={() => setShowOriginal(o.original)}
+																					className={cn(
+																						"pressable rounded px-2 py-0.5 text-[10px] font-medium cursor-pointer",
+																						showOriginal === o.original ? "bg-secondary text-foreground" : "text-muted-foreground hover:text-foreground"
+																					)}
+																				>
+																					{o.label}
+																				</button>
+																			))}
+																		</div>
+																	)
+																})()}
 															</div>
 														)}
 
@@ -1840,6 +1980,7 @@ export function FrameEditor({
 											onUpdateFocus={(slotIdx, focus) => onUpdateFocus(frameIdx, slotIdx, focus)}
 											onUpdateBubble={(bi, b, k, all, skip) => onUpdateBubble(frameIdx, bi, b, k, all, skip)}
 											onOpenViewer={id => onOpenViewer(id, frameKey)}
+											interpolated={stageInterp}
 										/>
 										{showRewindChrome && (
 											<LiquidGlassChrome

@@ -24,7 +24,7 @@ import {
 	SECOND_ALBUM_GRID_INDEX
 } from "./src/lib/intro"
 import { layoutCapacity, resolveLayout } from "./src/lib/layouts"
-import { analyzeFrameTiming, MAIN_BEATS } from "./src/lib/rewindTiming"
+import { analyzeFrameTiming, frameTimesIn, MAIN_BEATS } from "./src/lib/rewindTiming"
 import type { BurstCard, Frame, FrameItem, IntroCardConfig, LibraryItem, Plan } from "./src/lib/types"
 
 const { values, positionals } = parseArgs({
@@ -79,6 +79,8 @@ const resolveExportSrc = async (
 	entry: { still?: boolean; trim?: { start: number; end: number } },
 	/** Seconds each of the trim's images stays on screen, to spread them evenly over the beat */
 	spread: number | undefined,
+	/** Video frames in the beat, when the clip's in-betweens are synthesized to fill every one of them */
+	interpolateFrames: number | undefined,
 	frameIdx: number,
 	slotIdx: number
 ): Promise<{ src: string; kind: "photo" | "video" }> => {
@@ -102,6 +104,11 @@ const resolveExportSrc = async (
 		// some images longer than others.
 		const start = entry.trim?.start ?? 0
 		const end = entry.trim?.end ?? item.duration ?? 0
+		if (interpolateFrames) {
+			const times = JSON.stringify(frameTimesIn(item, start, end))
+			await runCmd(["uv", "run", "-q", "--script", join(import.meta.dir, "interpolate.py"), inPath, String(start), String(end), String(interpolateFrames), times, outPath])
+			return { src: `assets/frames/${String(frameIdx + 1).padStart(2, "0")}/${outName}`, kind: "video" }
+		}
 		const retime = spread ? `setpts=N*${spread}/TB` : "setpts=PTS-STARTPTS"
 		await runCmd([
 			"ffmpeg",
@@ -176,7 +183,7 @@ const buildFrame = async (i: number) => {
 		const clipTiming = timing.clips.find(c => c.slotIdx === s)
 		const finalSpeed = clipTiming ? Math.round(clipTiming.finalBeatSpeed * 100) / 100 : 1
 		const spread = clipTiming?.cadence ? timing.beat.duration / clipTiming.cadence.images : undefined
-		const resolved = await resolveExportSrc(m, x, spread, i, s)
+		const resolved = await resolveExportSrc(m, x, spread, clipTiming?.cadence?.interpolated ? clipTiming.cadence.beatFrames : undefined, i, s)
 		const fx = Math.round((x.focus?.x ?? 0.5) * 100)
 		const fy = Math.round((x.focus?.y ?? 0.5) * 100)
 		mappedItems.push({

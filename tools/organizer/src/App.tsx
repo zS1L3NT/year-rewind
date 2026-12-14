@@ -744,6 +744,18 @@ export function App() {
 		[mutate]
 	)
 
+	const handleSetInterpolate = useCallback(
+		(itemId: string, interpolate: boolean) => {
+			mutate(draft => {
+				const found = draft.frames.flatMap(f => f.items).find(x => x.id === itemId)
+				if (!found) return
+				if (interpolate) found.interpolate = true
+				else delete found.interpolate
+			})
+		},
+		[mutate]
+	)
+
 	const handleToggleDone = useCallback(
 		(idx: number) => {
 			mutate(draft => {
@@ -1099,6 +1111,7 @@ export function App() {
 								onUnplace={unplaceItems}
 								onSetTrim={handleSetTrim}
 								onSetStill={handleSetStill}
+								onSetInterpolate={handleSetInterpolate}
 								onToggleDone={handleToggleDone}
 								onOpenViewer={(id, from) => {
 									setViewerFrame(from)
