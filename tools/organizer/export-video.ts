@@ -376,7 +376,7 @@ const [, burstFrames, closingFrames] = await Promise.all([
 	Promise.all(activeFrames.map((_, i) => buildFrame(i))),
 	Promise.all(
 		Array.from({ length: BURST_MAIN_TARGET }, async (_, i) => {
-			const card = validBurstCards.length ? validBurstCards[i % validBurstCards.length] : undefined
+			const card = validBurstCards.length ? validBurstCards[Math.min(i, validBurstCards.length - 1)] : undefined
 			const fallbackLib = library.items[i % Math.max(1, library.items.length)]
 			const fallbackSrc = fallbackLib ? `media/${fallbackLib.view}` : "assets/placeholders/p02.jpg"
 			const built = await exportStillCard(card, `b${String(i + 1).padStart(2, "0")}`, fallbackSrc)

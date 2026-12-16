@@ -443,8 +443,8 @@ export function BurstStageCanvas({
 					)}
 
 					{Array.from({ length: visibleBurstCount }, (_, i) => {
-						const card = burst.frames.length ? burst.frames[i % burst.frames.length] : undefined
-						const isRealSlot = i < burst.frames.length
+						const card = burst.frames[i]
+						const isRealSlot = Boolean(card)
 						const spot = resolvedSpots[i]
 						const isSelected = selectedMainIdx === i
 						const isDragging = draggingIdx === i

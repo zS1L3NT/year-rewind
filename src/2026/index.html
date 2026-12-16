@@ -1432,9 +1432,9 @@
       // 3e. Rapid-fire burst cards (z-index 45..68; cards 0..7 stay below exiting chrome at z: 60)
       const burstLayer = document.getElementById("burstLayer");
       const burstCards = RAPID_BEATS.map((_, i) => {
-        const card = DATA.burstFrames[i % DATA.burstFrames.length];
+        const card = DATA.burstFrames[i] || DATA.burstFrames[DATA.burstFrames.length - 1];
         const fallbackSpot = BURST_LAYOUT[i % BURST_LAYOUT.length];
-        const spot = card && card.placement
+        const spot = i < DATA.burstFrames.length && card && card.placement
           ? {
               x: Math.round(card.placement.x * 1080 - 290),
               y: Math.round(card.placement.y * 1920 - 380),

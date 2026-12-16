@@ -352,7 +352,7 @@ const buildLiveManifestJs = async () => {
 	const validBurstCards = burst.frames.filter(c => c.items.some(x => byId.has(x.id)))
 	const resolvedPlacements = resolveAllBurstPlacements(burst)
 	const burstFrames = Array.from({ length: BURST_MAIN_TARGET }, (_, i) => {
-		const card = validBurstCards.length ? validBurstCards[i % validBurstCards.length] : undefined
+		const card = validBurstCards.length ? validBurstCards[Math.min(i, validBurstCards.length - 1)] : undefined
 		const fallbackLib = library.items[i % Math.max(1, library.items.length)]
 		const fallbackSrc = fallbackLib ? `media/${fallbackLib.view}` : "assets/placeholders/p02.jpg"
 		return {
