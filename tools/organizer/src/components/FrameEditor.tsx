@@ -12,6 +12,7 @@ import {
 	ChevronRight,
 	Circle,
 	CircleDot,
+	Crown,
 	Download,
 	Film,
 	Gauge,
@@ -57,7 +58,7 @@ import {
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { Slider } from "@/components/ui/slider"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
-import { allBurstItems, normalizeBurst } from "@/lib/burst"
+import { allBurstItems, BURST_CLOSING_TARGET, BURST_MAIN_TARGET, normalizeBurst } from "@/lib/burst"
 import { isBubbleLayout, layoutCapacity, resolveLayout } from "@/lib/layouts"
 import {
 	analyzeFrameTiming,
@@ -66,11 +67,12 @@ import {
 	describeCadence,
 	evenTrims,
 	MAIN_BEATS,
+	OUTRO_BEATS,
 	RAPID_BEATS,
 	trimToDuration
 } from "@/lib/rewindTiming"
 import { smoothSeek } from "@/lib/seek"
-import { BURST, type BubbleConfig, type Frame, type FrameItem, type FrameKey, type ItemPlacement, type LibraryItem, type NormalizedBurst, type Plan, type UnplaceScope } from "@/lib/types"
+import { BURST, CLOSING, type BubbleConfig, type Frame, type FrameItem, type FrameKey, type ItemPlacement, type LibraryItem, type NormalizedBurst, type Plan, type UnplaceScope } from "@/lib/types"
 import { useFlipSort } from "@/lib/useFlipSort"
 import { clamp, cn, mediaSrc, pad, round2 } from "@/lib/utils"
 import { BurstOrderView } from "./BurstOrderView"
@@ -234,8 +236,9 @@ export function FrameEditor({
 		}
 	}, [])
 
-	const isBurst = frameKey === BURST
-	const frameIdx = isBurst ? -1 : frameKey
+	const isClosing = frameKey === CLOSING
+	const isBurst = frameKey === BURST || isClosing
+	const frameIdx = typeof frameKey === "number" ? frameKey : -1
 	const normalizedBurst = useMemo(() => normalizeBurst(plan.burst), [plan.burst])
 	const railJudder = useMemo(
 		() => plan.frames.map((f, i) => analyzeFrameTiming(f, byId, i).hasJudder),
@@ -264,23 +267,21 @@ export function FrameEditor({
 		return f?.items.length ? `f:${f.items.map(x => x.id).join("+")}` : `f-empty:${idx}`
 	}
 
-	// Keep burstSelection valid whenever cards are added/moved/removed or entering Burst Studio
+	// Keep burstSelection valid and strictly scoped to the active section (Burst vs Closing Stack)
 	useEffect(() => {
 		if (!isBurst) return
-		if (!burstSelection) {
-			if (normalizedBurst.frames.length > 0) onSelectBurst({ group: "main", idx: 0 })
-			else if (normalizedBurst.closing.length > 0) onSelectBurst({ group: "closing", idx: 0 })
+		const targetGroup: "main" | "closing" = isClosing ? "closing" : "main"
+		const list = targetGroup === "closing" ? normalizedBurst.closing : normalizedBurst.frames
+		if (list.length === 0) {
+			if (burstSelection !== null) onSelectBurst(null)
 			return
 		}
-		const list = burstSelection.group === "main" ? normalizedBurst.frames : normalizedBurst.closing
-		if (list.length === 0) {
-			const otherGroup = burstSelection.group === "main" ? "closing" : "main"
-			const otherList = otherGroup === "main" ? normalizedBurst.frames : normalizedBurst.closing
-			onSelectBurst(otherList.length > 0 ? { group: otherGroup, idx: 0 } : null)
+		if (!burstSelection || burstSelection.group !== targetGroup) {
+			onSelectBurst({ group: targetGroup, idx: 0 })
 		} else if (burstSelection.idx >= list.length) {
-			onSelectBurst({ group: burstSelection.group, idx: list.length - 1 })
+			onSelectBurst({ group: targetGroup, idx: list.length - 1 })
 		}
-	}, [isBurst, normalizedBurst.frames.length, normalizedBurst.closing.length, burstSelection, onSelectBurst])
+	}, [isBurst, isClosing, normalizedBurst.frames.length, normalizedBurst.closing.length, burstSelection, onSelectBurst])
 
 	useEffect(() => {
 		songAudioRef.current?.pause()
@@ -652,23 +653,18 @@ export function FrameEditor({
 
 				{isBurst ? (
 					(() => {
-						const flat: BurstSelection[] = [
-							...normalizedBurst.frames.map((_, idx): BurstSelection => ({ group: "main", idx })),
-							...normalizedBurst.closing.map((_, idx): BurstSelection => ({ group: "closing", idx }))
-						]
-						const flatIdx = burstSelection
-							? flat.findIndex(s => s.group === burstSelection.group && s.idx === burstSelection.idx)
-							: -1
-						const activeLabel = burstSelection
-							? burstSelection.group === "closing"
-								? `Closing C${burstSelection.idx + 1}`
-								: `Burst #${pad(burstSelection.idx + 1)}`
-							: "Burst Studio"
-						const activeTotal = burstSelection
-							? burstSelection.group === "closing"
-								? normalizedBurst.closing.length
-								: normalizedBurst.frames.length
-							: 0
+						const group: "main" | "closing" = isClosing ? "closing" : "main"
+						const list = isClosing ? normalizedBurst.closing : normalizedBurst.frames
+						const curIdx = burstSelection?.group === group ? burstSelection.idx : -1
+						const activeLabel =
+							curIdx >= 0
+								? isClosing
+									? `Closing C${curIdx + 1}`
+									: `Burst #${pad(curIdx + 1)}`
+								: isClosing
+									? "Closing Stack"
+									: "Burst"
+						const activeTotal = list.length
 
 						return (
 							<div className="flex shrink-0 items-center gap-0.5">
@@ -677,9 +673,9 @@ export function FrameEditor({
 										<Button
 											variant="ghost"
 											size="icon-sm"
-											disabled={flatIdx <= 0}
-											onClick={() => flatIdx > 0 && onSelectBurst(flat[flatIdx - 1])}
-											aria-label="Previous burst card"
+											disabled={curIdx <= 0}
+											onClick={() => curIdx > 0 && onSelectBurst({ group, idx: curIdx - 1 })}
+											aria-label={isClosing ? "Previous closing card" : "Previous burst card"}
 										>
 											<ChevronLeft className="h-4 w-4" />
 										</Button>
@@ -690,7 +686,11 @@ export function FrameEditor({
 								<Popover open={burstJumpOpen} onOpenChange={setBurstJumpOpen}>
 									<PopoverTrigger asChild>
 										<Button variant="ghost" size="sm" className="gap-1.5 px-2 font-semibold text-foreground tabular-nums">
-											<Sparkles className="h-3.5 w-3.5 text-sky-400" />
+											{isClosing ? (
+												<Crown className="h-3.5 w-3.5 text-pink-400" />
+											) : (
+												<Sparkles className="h-3.5 w-3.5 text-sky-400" />
+											)}
 											<span>{activeLabel}</span>
 											{activeTotal > 0 && <span className="font-normal text-muted-foreground">/ {activeTotal}</span>}
 											<ChevronDown className="h-3 w-3 text-muted-foreground" />
@@ -698,18 +698,25 @@ export function FrameEditor({
 									</PopoverTrigger>
 									<PopoverContent className="w-64 p-1.5" align="start">
 										<div className="max-h-72 overflow-y-auto space-y-1">
-											<div className="px-2 py-1 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
-												Main Burst ({normalizedBurst.frames.length})
+											<div
+												className={cn(
+													"px-2 py-1 text-[10px] font-semibold uppercase tracking-wider",
+													isClosing ? "text-pink-300" : "text-muted-foreground"
+												)}
+											>
+												{isClosing
+													? `Closing Stack (${normalizedBurst.closing.length}/${BURST_CLOSING_TARGET})`
+													: `Burst (${normalizedBurst.frames.length})`}
 											</div>
-											{normalizedBurst.frames.map((c, i) => {
-												const active = burstSelection?.group === "main" && burstSelection.idx === i
+											{list.map((c, i) => {
+												const active = curIdx === i
 												const lib = c.items[0] ? byId.get(c.items[0].id) : undefined
 												return (
 													<button
-														key={`m-${i}`}
+														key={`${group}-${i}`}
 														type="button"
 														onClick={() => {
-															onSelectBurst({ group: "main", idx: i })
+															onSelectBurst({ group, idx: i })
 															setBurstJumpOpen(false)
 														}}
 														className={cn(
@@ -717,37 +724,66 @@ export function FrameEditor({
 															active ? "bg-primary/15 text-primary font-medium" : "hover:bg-accent text-foreground"
 														)}
 													>
-														<span className="w-6 font-mono text-[11px] tabular-nums opacity-75">{pad(i + 1)}</span>
+														<span
+															className={cn(
+																"w-6 font-mono text-[11px] tabular-nums",
+																isClosing ? "font-semibold text-pink-300" : "opacity-75"
+															)}
+														>
+															{isClosing ? `C${i + 1}` : pad(i + 1)}
+														</span>
 														<span className="flex-1 truncate">{c.items.length > 1 ? `${c.items.length} images` : lib?.filename ?? "Empty"}</span>
 														{c.done && <Check className="h-3 w-3 shrink-0 text-emerald-400" />}
 													</button>
 												)
 											})}
-											<div className="mt-1 border-t border-border/60 px-2 pt-2 pb-1 text-[10px] font-semibold uppercase tracking-wider text-primary">
-												Closing Stack ({normalizedBurst.closing.length})
-											</div>
-											{normalizedBurst.closing.map((c, i) => {
-												const active = burstSelection?.group === "closing" && burstSelection.idx === i
-												const lib = c.items[0] ? byId.get(c.items[0].id) : undefined
-												return (
-													<button
-														key={`c-${i}`}
-														type="button"
-														onClick={() => {
-															onSelectBurst({ group: "closing", idx: i })
-															setBurstJumpOpen(false)
-														}}
-														className={cn(
-															"flex w-full items-center gap-2 rounded-md px-2 py-1 text-left text-xs transition-colors cursor-pointer",
-															active ? "bg-primary/15 text-primary font-medium" : "hover:bg-accent text-foreground"
-														)}
-													>
-														<span className="w-6 font-mono text-[11px] font-semibold text-primary">C{i + 1}</span>
-														<span className="flex-1 truncate">{c.items.length > 1 ? `${c.items.length} images` : lib?.filename ?? "Empty"}</span>
-														{c.done && <Check className="h-3 w-3 shrink-0 text-emerald-400" />}
-													</button>
-												)
-											})}
+											{list.length === 0 && (
+												<div className="py-3 text-center text-xs text-muted-foreground">No cards yet</div>
+											)}
+										</div>
+										<div className="mt-1 space-y-0.5 border-t border-border/60 pt-1">
+											<button
+												type="button"
+												onClick={() => {
+													onSelectFrame(0)
+													setBurstJumpOpen(false)
+												}}
+												className="flex w-full items-center justify-between rounded-md px-2 py-1.5 text-left text-xs text-muted-foreground transition-colors hover:bg-accent hover:text-foreground cursor-pointer"
+											>
+												<span className="font-medium">Main Timeline</span>
+												<span className="font-mono text-[11px] tabular-nums">{plan.frames.length}</span>
+											</button>
+											{isClosing ? (
+												<button
+													type="button"
+													onClick={() => {
+														onSelectFrame(BURST)
+														setBurstJumpOpen(false)
+													}}
+													className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-xs text-sky-300 transition-colors hover:bg-accent cursor-pointer"
+												>
+													<Sparkles className="h-3 w-3 shrink-0" />
+													<span className="flex-1 font-medium">Burst</span>
+													<span className="font-mono text-[11px] text-muted-foreground tabular-nums">
+														{normalizedBurst.frames.length}
+													</span>
+												</button>
+											) : (
+												<button
+													type="button"
+													onClick={() => {
+														onSelectFrame(CLOSING)
+														setBurstJumpOpen(false)
+													}}
+													className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-xs text-pink-300 transition-colors hover:bg-accent cursor-pointer"
+												>
+													<Crown className="h-3 w-3 shrink-0" />
+													<span className="flex-1 font-medium">Closing Stack</span>
+													<span className="font-mono text-[11px] text-muted-foreground tabular-nums">
+														{normalizedBurst.closing.length}/{BURST_CLOSING_TARGET}
+													</span>
+												</button>
+											)}
 										</div>
 									</PopoverContent>
 								</Popover>
@@ -757,9 +793,9 @@ export function FrameEditor({
 										<Button
 											variant="ghost"
 											size="icon-sm"
-											disabled={flatIdx < 0 || flatIdx >= flat.length - 1}
-											onClick={() => flatIdx >= 0 && flatIdx < flat.length - 1 && onSelectBurst(flat[flatIdx + 1])}
-											aria-label="Next burst card"
+											disabled={curIdx < 0 || curIdx >= list.length - 1}
+											onClick={() => curIdx >= 0 && curIdx < list.length - 1 && onSelectBurst({ group, idx: curIdx + 1 })}
+											aria-label={isClosing ? "Next closing card" : "Next burst card"}
 										>
 											<ChevronRight className="h-4 w-4" />
 										</Button>
@@ -768,7 +804,9 @@ export function FrameEditor({
 								</Tooltip>
 
 								<span className="ml-2 hidden text-xs text-muted-foreground tabular-nums md:inline">
-									{normalizedBurst.frames.length} burst · {normalizedBurst.closing.length} closing
+									{isClosing
+										? `${normalizedBurst.closing.length} / ${BURST_CLOSING_TARGET} closing`
+										: `${normalizedBurst.frames.length} / ${BURST_MAIN_TARGET} burst`}
 								</span>
 							</div>
 						)
@@ -868,9 +906,24 @@ export function FrameEditor({
 										className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-xs text-sky-300 transition-colors hover:bg-accent cursor-pointer"
 									>
 										<Sparkles className="h-3 w-3 shrink-0" />
-										<span className="flex-1 font-medium">Burst Studio</span>
+										<span className="flex-1 font-medium">Burst</span>
 										<span className="font-mono text-[11px] text-muted-foreground tabular-nums">
-											{normalizedBurst.frames.length}+{normalizedBurst.closing.length}
+											{normalizedBurst.frames.length}
+										</span>
+									</button>
+									<button
+										type="button"
+										onClick={() => {
+											onSelectFrame(CLOSING)
+											setJumpOpen(false)
+											setJumpQuery("")
+										}}
+										className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-xs text-pink-300 transition-colors hover:bg-accent cursor-pointer"
+									>
+										<Crown className="h-3 w-3 shrink-0" />
+										<span className="flex-1 font-medium">Closing Stack</span>
+										<span className="font-mono text-[11px] text-muted-foreground tabular-nums">
+											{normalizedBurst.closing.length}/{BURST_CLOSING_TARGET}
 										</span>
 									</button>
 								</div>
@@ -965,7 +1018,11 @@ export function FrameEditor({
 						<Button
 							variant="secondary"
 							size="sm"
-							onClick={() => onOpenWatchRewind(isBurst ? { startTime: RAPID_BEATS[0] } : { frameIdx })}
+							onClick={() =>
+								onOpenWatchRewind(
+									isClosing ? { startTime: OUTRO_BEATS[0] } : isBurst ? { startTime: RAPID_BEATS[0] } : { frameIdx }
+								)
+							}
 							className="shrink-0"
 						>
 							<Film className="h-3.5 w-3.5 text-primary" />
@@ -1176,7 +1233,7 @@ export function FrameEditor({
 									)
 								})}
 							</div>
-							<div className="shrink-0 border-t border-border/60 p-1.5">
+							<div className="shrink-0 space-y-0.5 border-t border-border/60 p-1.5">
 								<button
 									type="button"
 									onClick={() => onSelectFrame(BURST)}
@@ -1184,10 +1241,23 @@ export function FrameEditor({
 								>
 									<span className="flex items-center gap-1.5">
 										<Sparkles className="h-3 w-3" />
-										<span>Burst Studio</span>
+										<span>Burst</span>
 									</span>
 									<span className="font-mono text-[10px] text-muted-foreground tabular-nums">
-										{normalizedBurst.frames.length}+{normalizedBurst.closing.length}
+										{normalizedBurst.frames.length}
+									</span>
+								</button>
+								<button
+									type="button"
+									onClick={() => onSelectFrame(CLOSING)}
+									className="flex w-full items-center justify-between rounded-lg px-2 py-1.5 text-[11px] font-medium text-pink-300 transition-colors hover:bg-accent cursor-pointer"
+								>
+									<span className="flex items-center gap-1.5">
+										<Crown className="h-3 w-3" />
+										<span>Closing Stack</span>
+									</span>
+									<span className="font-mono text-[10px] text-muted-foreground tabular-nums">
+										{normalizedBurst.closing.length}/{BURST_CLOSING_TARGET}
 									</span>
 								</button>
 							</div>
@@ -1208,6 +1278,7 @@ export function FrameEditor({
 				{/* Burst Mode: unified 3-zone Studio (Left Rail | Inspector | Full-Height Stage) */}
 				{isBurst ? (
 					<BurstOrderView
+						mode={isClosing ? "closing" : "main"}
 						burst={normalizedBurst}
 						year={year}
 						mainFrameCount={plan.frames.length}
@@ -1223,10 +1294,12 @@ export function FrameEditor({
 						onRailWidthChange={onRailWidthChange}
 						onInspectorWidthChange={onInspectorWidthChange}
 						onJumpToMainTimeline={() => onSelectFrame(0)}
+						onJumpToBurst={() => onSelectFrame(BURST)}
+						onJumpToClosing={() => onSelectFrame(CLOSING)}
 						onMutateBurst={onMutateBurst}
 						onPlaceInBurst={onPlaceInBurst}
-						onUnplace={ids => onUnplace(ids, "burst")}
-						onOpenViewer={itemId => onOpenViewer(itemId, BURST)}
+						onUnplace={ids => onUnplace(ids, isClosing ? "closing" : "burst")}
+						onOpenViewer={itemId => onOpenViewer(itemId, isClosing ? CLOSING : BURST)}
 						onToggleLibrary={onToggleLibrary}
 					/>
 				) : (
@@ -1351,7 +1424,11 @@ export function FrameEditor({
 										const isHidden = idx >= capacity
 										const role = isBubble ? (idx === 0 ? "Main" : `B${idx}`) : String(idx + 1)
 										const clip = timing.clips.find(c => c.slotIdx === idx)
-										const inBurst = Boolean(placement.get(x.id)?.inBurst)
+										const itemPlace = placement.get(x.id)
+										const inBurst = Boolean(itemPlace?.inBurst)
+										const inClosing = Boolean(itemPlace?.inClosing)
+										const inClosingOnly = inClosing && !inBurst
+										const inBurstOrClosing = inBurst || inClosing
 										return (
 											<div
 												key={x.id}
@@ -1549,20 +1626,35 @@ export function FrameEditor({
 															<Button
 																variant="ghost"
 																size="icon-xs"
-																aria-pressed={inBurst}
+																aria-pressed={inBurstOrClosing}
 																onClick={e => {
 																	e.stopPropagation()
-																	if (inBurst) onUnplace([x.id], "burst")
+																	if (inClosingOnly) onUnplace([x.id], "closing")
+																	else if (inBurst) onUnplace([x.id], "burst")
 																	else onDropMediaIntoFrame([x.id], BURST)
 																}}
-																aria-label={inBurst ? "Remove from Burst" : "Also add to Burst"}
-																className={cn(inBurst && "bg-sky-500/15 text-sky-400 hover:bg-sky-500/25 hover:text-sky-300")}
+																aria-label={
+																	inClosingOnly
+																		? "Remove from Closing Stack"
+																		: inBurst
+																			? "Remove from Burst"
+																			: "Also add to Burst"
+																}
+																className={cn(
+																	inClosingOnly
+																		? "bg-pink-500/15 text-pink-400 hover:bg-pink-500/25 hover:text-pink-300"
+																		: inBurst && "bg-sky-500/15 text-sky-400 hover:bg-sky-500/25 hover:text-sky-300"
+																)}
 															>
-																<Sparkles className="h-3 w-3" />
+																{inClosingOnly ? <Crown className="h-3 w-3" /> : <Sparkles className="h-3 w-3" />}
 															</Button>
 														</TooltipTrigger>
 														<TooltipContent>
-															{inBurst ? "Also in Burst — click to remove from Burst" : "Also add to Burst"}
+															{inClosingOnly
+																? "Also in Closing Stack — click to remove from Closing Stack"
+																: inBurst
+																	? "Also in Burst — click to remove from Burst"
+																	: "Also add to Burst"}
 														</TooltipContent>
 													</Tooltip>
 													<Tooltip>
@@ -1597,7 +1689,13 @@ export function FrameEditor({
 															</Button>
 														</TooltipTrigger>
 														<TooltipContent>
-															{inBurst ? "Remove from frame (stays in Burst)" : "Remove from frame (back to unplaced)"}
+															{inBurst && inClosing
+																? "Remove from frame (stays in Burst & Closing Stack)"
+																: inClosing
+																	? "Remove from frame (stays in Closing Stack)"
+																	: inBurst
+																		? "Remove from frame (stays in Burst)"
+																		: "Remove from frame (back to unplaced)"}
 														</TooltipContent>
 													</Tooltip>
 												</div>

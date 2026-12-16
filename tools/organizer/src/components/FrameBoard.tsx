@@ -24,7 +24,7 @@ import {
 	SECOND_ALBUM_GRID_INDEX
 } from "@/lib/intro"
 import { analyzeFrameTiming, MAIN_BEATS, OUTRO_BEATS, RAPID_BEATS, REWIND_TOTAL_DURATION } from "@/lib/rewindTiming"
-import { BURST, type BurstCard, type FrameKey, type LibraryItem, type NormalizedBurst, type Plan } from "@/lib/types"
+import { BURST, CLOSING, type BurstCard, type FrameKey, type LibraryItem, type NormalizedBurst, type Plan } from "@/lib/types"
 import { useFlipSort } from "@/lib/useFlipSort"
 import { cn, mediaSrc, pad } from "@/lib/utils"
 import type { BurstSelection } from "./BurstStagePreview"
@@ -226,11 +226,11 @@ export function FrameBoard({
 				tabIndex={0}
 				aria-label={group === "closing" ? `Closing C${idx + 1}` : `Burst #${pad(idx + 1)}`}
 				draggable
-				onClick={() => onOpenFrame(BURST, { group, idx })}
+				onClick={() => onOpenFrame(group === "closing" ? CLOSING : BURST, { group, idx })}
 				onKeyDown={e => {
 					if (e.key === "Enter" || e.key === " ") {
 						e.preventDefault()
-						onOpenFrame(BURST, { group, idx })
+						onOpenFrame(group === "closing" ? CLOSING : BURST, { group, idx })
 					}
 				}}
 				onDragStart={e => {
@@ -714,7 +714,7 @@ export function FrameBoard({
 						return (
 							<div
 								key={`board-closing-empty-${slotNum}`}
-								onClick={() => onOpenFrame(BURST)}
+								onClick={() => onOpenFrame(CLOSING)}
 								className="flex flex-col p-1.5 cursor-pointer"
 							>
 								<div className="flex aspect-[580/760] flex-col items-center justify-center gap-1 rounded-lg border border-dashed border-pink-400/35 bg-background/50 p-2 text-center text-muted-foreground transition-colors hover:border-pink-400/60">

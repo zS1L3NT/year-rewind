@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button"
 import { Slider } from "@/components/ui/slider"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { allBurstItems } from "@/lib/burst"
-import { BURST, type FrameKey, type ItemPlacement, type LibraryItem, type MediaKind, type Plan, type UnplaceScope } from "@/lib/types"
+import { BURST, CLOSING, type FrameKey, type ItemPlacement, type LibraryItem, type MediaKind, type Plan, type UnplaceScope } from "@/lib/types"
 import { clock, cn, mediaSrc, pad } from "@/lib/utils"
 
 export type FilterMode = "unplaced" | "all" | "placed" | "excluded"
@@ -71,29 +71,42 @@ function LibraryTile({
 }) {
 	const [hovered, setHovered] = useState(false)
 	const showHoverVideo = hovered && Boolean(item.proxy) && !still
-	const whereLabel = placedAt
-		? placedAt.frame !== undefined && placedAt.inBurst
-			? `, in Frame ${pad(placedAt.frame + 1)} and Burst`
-			: placedAt.frame !== undefined
-				? `, in Frame ${pad(placedAt.frame + 1)}`
-				: ", in Burst"
-		: excluded
-			? ", excluded"
-			: ", unplaced"
+	const whereParts: string[] = []
+	if (placedAt?.frame !== undefined) whereParts.push(`Frame ${pad(placedAt.frame + 1)}`)
+	if (placedAt?.inBurst) whereParts.push("Burst")
+	if (placedAt?.inClosing) whereParts.push("Closing Stack")
+	const whereLabel = whereParts.length ? `, in ${whereParts.join(" and ")}` : excluded ? ", excluded" : ", unplaced"
 	const alreadyInActive =
-		activeFrame !== null && (activeFrame === BURST ? Boolean(placedAt?.inBurst) : placedAt?.frame === activeFrame)
+		activeFrame !== null &&
+		(activeFrame === BURST
+			? Boolean(placedAt?.inBurst)
+			: activeFrame === CLOSING
+				? Boolean(placedAt?.inClosing)
+				: placedAt?.frame === activeFrame)
+	const keptSecondary =
+		placedAt?.inBurst && placedAt?.inClosing
+			? "Burst & Closing Stack"
+			: placedAt?.inBurst
+				? "Burst"
+				: placedAt?.inClosing
+					? "Closing Stack"
+					: ""
 	const quickAddLabel =
 		activeFrame === BURST
 			? placedAt?.frame !== undefined
 				? `Also add to Burst (keeps Frame ${pad(placedAt.frame + 1)})`
 				: "Add to Burst"
-			: activeFrame !== null
-				? placedAt?.frame !== undefined && placedAt.frame !== activeFrame
-					? `Move from Frame ${pad(placedAt.frame + 1)} to Frame ${pad(activeFrame + 1)}`
-					: placedAt?.inBurst
-						? `Also add to Frame ${pad(activeFrame + 1)} (keeps Burst)`
-						: `Add to Frame ${pad(activeFrame + 1)}`
-				: ""
+			: activeFrame === CLOSING
+				? placedAt?.frame !== undefined
+					? `Also add to Closing Stack (keeps Frame ${pad(placedAt.frame + 1)})`
+					: "Add to Closing Stack"
+				: activeFrame !== null
+					? placedAt?.frame !== undefined && placedAt.frame !== activeFrame
+						? `Move from Frame ${pad(placedAt.frame + 1)} to Frame ${pad(activeFrame + 1)}`
+						: keptSecondary
+							? `Also add to Frame ${pad(activeFrame + 1)} (keeps ${keptSecondary})`
+							: `Add to Frame ${pad(activeFrame + 1)}`
+					: ""
 
 	return (
 		<div
@@ -175,8 +188,19 @@ function LibraryTile({
 					</span>
 				)}
 				{placedAt?.inBurst && (
-					<span className="rounded bg-sky-400 px-1.5 py-0.5 font-mono text-[10px] font-bold text-black tabular-nums">
+					<span
+						title="Burst"
+						className="rounded bg-sky-400 px-1.5 py-0.5 font-mono text-[10px] font-bold text-black tabular-nums"
+					>
 						B
+					</span>
+				)}
+				{placedAt?.inClosing && (
+					<span
+						title="Closing Stack"
+						className="rounded bg-pink-400 px-1.5 py-0.5 font-mono text-[10px] font-bold text-black tabular-nums"
+					>
+						C
 					</span>
 				)}
 				{selected && (
@@ -477,7 +501,7 @@ export function LibraryPanel({
 						{activeFrame !== null ? (
 							<Button variant="default" size="xs" onClick={() => onPlace([...selected], activeFrame)}>
 								<Plus className="h-3 w-3" />
-								Add to {activeFrame === BURST ? "Burst" : `Frame ${pad(activeFrame + 1)}`}
+								Add to {activeFrame === BURST ? "Burst" : activeFrame === CLOSING ? "Closing Stack" : `Frame ${pad(activeFrame + 1)}`}
 							</Button>
 						) : (
 							<Button variant="secondary" size="xs" onClick={() => onPlace([...selected], BURST)}>

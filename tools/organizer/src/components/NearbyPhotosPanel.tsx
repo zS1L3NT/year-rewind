@@ -130,23 +130,26 @@ const NearbyTile = memo(function NearbyTile({
 	const inThisFrame = slotIdxInFrame >= 0
 	const inOtherMainFrame = placedAt?.frame !== undefined && !inThisFrame
 	const inBurst = Boolean(placedAt?.inBurst)
+	const inClosing = Boolean(placedAt?.inClosing)
+	const inAnyBurst = inBurst || inClosing
 	const imported = Boolean(libItem)
 	const thumbSrc = libItem ? mediaSrc(libItem.thumb) : pickerThumbUrl(item.id)
 
 	const otherLabel = inOtherMainFrame ? `Frame ${pad(placedAt!.frame! + 1)}` : ""
+	const keepLabel = inBurst && inClosing ? "Burst & Closing Stack" : inClosing ? "Closing Stack" : "Burst"
 	const addTitle = !imported
 		? `Import from Photos & add to Frame ${pad(frameNumber)}`
 		: inOtherMainFrame
 			? `Move from ${otherLabel} to Frame ${pad(frameNumber)}`
-			: inBurst
-				? `Add to Frame ${pad(frameNumber)} (keeps Burst)`
+			: inAnyBurst
+				? `Add to Frame ${pad(frameNumber)} (keeps ${keepLabel})`
 				: `Add to Frame ${pad(frameNumber)}`
 	const replaceTitle = !imported
 		? `Import from Photos & replace ${selectedSlotLabel}`
 		: inOtherMainFrame
 			? `Move from ${otherLabel} to replace ${selectedSlotLabel}`
-			: inBurst
-				? `Replace ${selectedSlotLabel} (keeps Burst)`
+			: inAnyBurst
+				? `Replace ${selectedSlotLabel} (keeps ${keepLabel})`
 				: `Replace ${selectedSlotLabel}`
 
 	return (
@@ -215,19 +218,30 @@ const NearbyTile = memo(function NearbyTile({
 					<span className="rounded bg-primary/90 px-1 py-0.5 font-mono text-[9px] font-bold leading-none text-black shadow tabular-nums">
 						F{pad(placedAt!.frame! + 1)}
 					</span>
-				) : !inBurst && excluded ? (
+				) : !inAnyBurst && excluded ? (
 					<span className="rounded bg-zinc-800/90 px-1 py-0.5 font-mono text-[8px] font-semibold leading-none text-zinc-300">
 						Excl
 					</span>
-				) : !inBurst && imported ? (
+				) : !inAnyBurst && imported ? (
 					<span
 						title="Already in Rewind library (unplaced)"
 						className="h-2 w-2 rounded-full bg-emerald-400 shadow-[0_0_0_1.5px_rgba(0,0,0,0.75)]"
 					/>
 				) : null}
 				{inBurst && (
-					<span className="rounded bg-sky-400 px-1 py-0.5 font-mono text-[9px] font-bold leading-none text-black shadow tabular-nums">
+					<span
+						title="Burst"
+						className="rounded bg-sky-400 px-1 py-0.5 font-mono text-[9px] font-bold leading-none text-black shadow tabular-nums"
+					>
 						B
+					</span>
+				)}
+				{inClosing && (
+					<span
+						title="Closing Stack"
+						className="rounded bg-pink-400 px-1 py-0.5 font-mono text-[9px] font-bold leading-none text-black shadow tabular-nums"
+					>
+						C
 					</span>
 				)}
 			</div>
@@ -871,13 +885,13 @@ export function NearbyPhotosPanel({
 								<span className="rounded bg-primary/20 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-primary">
 									In Frame {pad(previewPlacedAt.frame + 1)}
 								</span>
-							) : !previewPlacedAt?.inBurst && excludedIds.has(previewItem.id) ? (
+							) : !(previewPlacedAt?.inBurst || previewPlacedAt?.inClosing) && excludedIds.has(previewItem.id) ? (
 								<span className="rounded bg-zinc-800 px-1.5 py-0.5 text-[10px] text-zinc-300">Excluded</span>
-							) : !previewPlacedAt?.inBurst && previewLib ? (
+							) : !(previewPlacedAt?.inBurst || previewPlacedAt?.inClosing) && previewLib ? (
 								<span className="rounded bg-emerald-500/20 px-1.5 py-0.5 text-[10px] font-medium text-emerald-300">
 									In library (unplaced)
 								</span>
-							) : !previewPlacedAt?.inBurst ? (
+							) : !(previewPlacedAt?.inBurst || previewPlacedAt?.inClosing) ? (
 								<span className="rounded bg-white/10 px-1.5 py-0.5 text-[10px] text-zinc-300">
 									Not in {albumName || "Rewind album"} yet
 								</span>
@@ -885,6 +899,11 @@ export function NearbyPhotosPanel({
 							{previewPlacedAt?.inBurst && (
 								<span className="rounded bg-sky-500/20 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-sky-300">
 									In Burst
+								</span>
+							)}
+							{previewPlacedAt?.inClosing && (
+								<span className="rounded bg-pink-500/20 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-pink-300">
+									Closing Stack
 								</span>
 							)}
 						</div>

@@ -1,9 +1,9 @@
 import * as DialogPrimitive from "@radix-ui/react-dialog"
-import { AlertTriangle, ExternalLink, Loader2, Pause, Play, RotateCcw, Sparkles, Volume2, VolumeX, X } from "lucide-react"
+import { AlertTriangle, Crown, ExternalLink, Loader2, Pause, Play, RotateCcw, Sparkles, Volume2, VolumeX, X } from "lucide-react"
 import { useEffect, useRef, useState } from "react"
 import { Button } from "@/components/ui/button"
 import { frameIndexAtSongTime, MAIN_BEATS, RAPID_BEATS, REWIND_TOTAL_DURATION } from "@/lib/rewindTiming"
-import { BURST, type FrameKey } from "@/lib/types"
+import { BURST, CLOSING, type FrameKey } from "@/lib/types"
 import { clamp, pad } from "@/lib/utils"
 
 interface RewindPreviewModalProps {
@@ -250,7 +250,7 @@ export function RewindPreviewModal({ open, year, startFrameIdx = 0, startTime, o
 									Edit Frame {pad(pos.index + 1)}
 								</Button>
 							)}
-							{(pos.section === "burst" || pos.section === "outro") && (
+							{pos.section === "burst" && (
 								<Button
 									variant="secondary"
 									size="xs"
@@ -261,6 +261,19 @@ export function RewindPreviewModal({ open, year, startFrameIdx = 0, startTime, o
 								>
 									<Sparkles className="h-3 w-3 text-sky-400" />
 									Edit Burst
+								</Button>
+							)}
+							{pos.section === "outro" && (
+								<Button
+									variant="secondary"
+									size="xs"
+									onClick={() => {
+										onJumpToFrame(CLOSING)
+										onClose()
+									}}
+								>
+									<Crown className="h-3 w-3 text-pink-400" />
+									Edit Closing Stack
 								</Button>
 							)}
 							<Button variant="secondary" size="icon-sm" onClick={onClose} aria-label="Close preview">

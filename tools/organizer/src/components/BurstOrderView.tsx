@@ -3,11 +3,9 @@ import {
 	ArrowDown,
 	ArrowLeftRight,
 	ArrowUp,
-	ArrowUpToLine,
 	CheckCircle2,
 	ChevronDown,
 	CircleDot,
-	Combine,
 	Crown,
 	Film,
 	GripVertical,
@@ -52,6 +50,7 @@ import { ResizeHandle } from "./ResizeHandle"
 import { StillFramePicker } from "./StillFramePicker"
 
 interface BurstOrderViewProps {
+	mode: "main" | "closing"
 	burst: NormalizedBurst
 	year: string
 	mainFrameCount: number
@@ -67,6 +66,8 @@ interface BurstOrderViewProps {
 	onRailWidthChange: (w: number) => void
 	onInspectorWidthChange: (w: number) => void
 	onJumpToMainTimeline: () => void
+	onJumpToBurst: () => void
+	onJumpToClosing: () => void
 	onMutateBurst: (fn: (burst: NormalizedBurst) => void, skipHistory?: boolean) => void
 	onPlaceInBurst: (ids: string[], target: { group: "main" | "closing"; mode: "insert" | "pair"; idx?: number }) => void
 	onUnplace: (ids: string[]) => void
@@ -81,6 +82,7 @@ type DropHint = { group: "main" | "closing"; idx: number; mode: "before" | "afte
 const CARD_ASPECT = BURST_CARD_W / BURST_CARD_H
 
 export function BurstOrderView({
+	mode,
 	burst,
 	year,
 	mainFrameCount,
@@ -96,6 +98,8 @@ export function BurstOrderView({
 	onRailWidthChange,
 	onInspectorWidthChange,
 	onJumpToMainTimeline,
+	onJumpToBurst,
+	onJumpToClosing,
 	onMutateBurst,
 	onPlaceInBurst,
 	onUnplace,
@@ -161,7 +165,7 @@ export function BurstOrderView({
 		else if (selectedSlot >= selectedCardItems.length) setSelectedSlot(selectedCardItems.length - 1)
 	}, [selectedCardItems.length, selectedSlot])
 
-	// Left / Right arrow keys step across all burst & closing cards (identical to Main Timeline Editor!)
+	// Left / Right arrow keys step across cards in the active section (Burst or Closing Stack)
 	useEffect(() => {
 		if (modalOverlayOpen) return
 		const onKeyDown = (e: KeyboardEvent) => {
@@ -170,23 +174,20 @@ export function BurstOrderView({
 			if (target?.closest("input, textarea, select, [contenteditable='true'], [role='slider'], [role='separator'], [role='menu'], [role='listbox']")) return
 			if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return
 
-			const flat: BurstSelection[] = [
-				...burst.frames.map((_, idx): BurstSelection => ({ group: "main", idx })),
-				...burst.closing.map((_, idx): BurstSelection => ({ group: "closing", idx }))
-			]
-			if (!flat.length) return
-			const curFlat = selection ? flat.findIndex(s => s.group === selection.group && s.idx === selection.idx) : -1
-			if (e.key === "ArrowLeft" && curFlat > 0) {
+			const list = mode === "closing" ? burst.closing : burst.frames
+			if (!list.length) return
+			const curIdx = selection?.group === mode ? selection.idx : -1
+			if (e.key === "ArrowLeft" && curIdx > 0) {
 				e.preventDefault()
-				onSelect(flat[curFlat - 1])
-			} else if (e.key === "ArrowRight" && curFlat < flat.length - 1) {
+				onSelect({ group: mode, idx: curIdx - 1 })
+			} else if (e.key === "ArrowRight" && curIdx >= 0 && curIdx < list.length - 1) {
 				e.preventDefault()
-				onSelect(flat[curFlat + 1])
+				onSelect({ group: mode, idx: curIdx + 1 })
 			}
 		}
 		window.addEventListener("keydown", onKeyDown)
 		return () => window.removeEventListener("keydown", onKeyDown)
-	}, [modalOverlayOpen, burst.frames.length, burst.closing.length, selection, onSelect])
+	}, [modalOverlayOpen, mode, burst.frames.length, burst.closing.length, selection, onSelect])
 
 	const clearDrag = () => {
 		setDragCard(null)
@@ -246,6 +247,10 @@ export function BurstOrderView({
 			finalIdx = clampedIdx
 		})
 		onSelect({ group: toGroup, idx: finalIdx })
+		if (from.group !== toGroup) {
+			if (toGroup === "closing") onJumpToClosing()
+			else onJumpToBurst()
+		}
 		setLiveAnnouncement(`Moved card to ${toGroup === "closing" ? `Closing C${finalIdx + 1}` : `Burst #${finalIdx + 1}`}`)
 	}
 
@@ -262,21 +267,6 @@ export function BurstOrderView({
 		})
 		onSelect({ group, idx: nextIdx })
 		setLiveAnnouncement(`Moved card to position ${nextIdx + 1}`)
-	}
-
-	const pairWithNextCard = (group: "main" | "closing", idx: number) => {
-		const list = group === "main" ? burst.frames : burst.closing
-		if (idx < 0 || idx + 1 >= list.length) return
-		onMutateBurst(draft => {
-			const arr = group === "main" ? draft.frames : draft.closing
-			const current = arr[idx]
-			const next = arr[idx + 1]
-			if (!current || !next) return
-			current.items.push(...next.items)
-			delete current.done
-			arr.splice(idx + 1, 1)
-		})
-		onSelect({ group, idx })
 	}
 
 	const splitSlotOut = (group: "main" | "closing", cardIdx: number, slotIdx: number) => {
@@ -540,92 +530,93 @@ export function BurstOrderView({
 				{liveAnnouncement}
 			</div>
 
-			{/* ZONE 1: Left Collapsible + Resizable Burst & Closing Filmstrip Rail (mirrors FrameEditor Zone 1) */}
+			{/* ZONE 1: Left Collapsible + Resizable Filmstrip Rail (strictly scoped to Burst OR Closing Stack) */}
 			{railOpen && (
 				<>
 					<aside style={{ width: railWidth }} className="hidden shrink-0 flex-col bg-card/60 lg:flex">
 						<div className="flex items-center justify-between border-b border-border/60 px-2.5 py-2 text-[11px] font-medium text-muted-foreground">
-							<span>Burst</span>
-							<span className="tabular-nums">
-								<span className="text-emerald-400">
-									{burst.frames.filter(c => c.done).length + burst.closing.filter(c => c.done).length}
-								</span>
-								/{burst.frames.length + burst.closing.length} done
-							</span>
-						</div>
-
-						<div ref={railFlip.containerRef} className="flex-1 overflow-y-auto p-1.5 space-y-2">
-							{/* Main Burst group */}
-							<div
-								onDragOver={e => {
-									e.preventDefault()
-									// Only highlight empty/cross-section drop target, never flash when crossing gaps between rows
-									if (burst.frames.length === 0 || (dragCard && dragCard.group !== "main")) {
-										setDropZoneGroup(prev => (prev === "main" ? prev : "main"))
-									}
-								}}
-								onDragLeave={e => {
-									if (!e.currentTarget.contains(e.relatedTarget as Node)) {
-										setDropHint(prev => (prev?.group === "main" ? null : prev))
-										setDropZoneGroup(prev => (prev === "main" ? null : prev))
-									}
-								}}
-								onDrop={e => handleSectionDrop(e, "main")}
-								className={cn("space-y-1 rounded-lg transition-colors", dropZoneGroup === "main" && "bg-primary/8 ring-1 ring-primary/50")}
-							>
-								<div className="flex items-center justify-between px-1.5 pt-0.5 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
-									<span>Main Burst</span>
-									<span className="font-mono tabular-nums">{burst.frames.length}/{BURST_MAIN_TARGET}</span>
-								</div>
-								{burst.frames.map((card, idx) => renderRailRow(card, "main", idx))}
-								{burst.frames.length === 0 && (
-									<div className="rounded-md border border-dashed border-border px-2 py-3 text-center text-[10px] text-muted-foreground">
-										Drop shots here
-									</div>
-								)}
-							</div>
-
-							{/* Closing Stack (Last 4) group */}
-							<div
-								onDragOver={e => {
-									e.preventDefault()
-									if (burst.closing.length === 0 || (dragCard && dragCard.group !== "closing")) {
-										setDropZoneGroup(prev => (prev === "closing" ? prev : "closing"))
-									}
-								}}
-								onDragLeave={e => {
-									if (!e.currentTarget.contains(e.relatedTarget as Node)) {
-										setDropHint(prev => (prev?.group === "closing" ? null : prev))
-										setDropZoneGroup(prev => (prev === "closing" ? null : prev))
-									}
-								}}
-								onDrop={e => handleSectionDrop(e, "closing")}
-								className={cn(
-									"space-y-1 rounded-lg border border-pink-400/30 bg-pink-500/[0.04] p-1 transition-colors",
-									dropZoneGroup === "closing" && "border-pink-400 bg-pink-500/12"
-								)}
-							>
-								<div className="flex items-center justify-between px-1 pt-0.5 text-[10px] font-semibold uppercase tracking-wider text-pink-300">
-									<span className="flex items-center gap-1">
-										<Crown className="h-2.5 w-2.5" />
-										Closing 4
+							{mode === "closing" ? (
+								<>
+									<span className="flex items-center gap-1 text-pink-300">
+										<Crown className="h-3 w-3" />
+										<span>Closing</span>
 									</span>
-									<span className="font-mono tabular-nums">{burst.closing.length}/{BURST_CLOSING_TARGET}</span>
-								</div>
-								{burst.closing.map((card, idx) => renderRailRow(card, "closing", idx))}
-								{Array.from({ length: Math.max(0, BURST_CLOSING_TARGET - burst.closing.length) }, (_, ei) => (
-									<div
-										key={`rail-closing-empty-${ei}`}
-										className="rounded-md border border-dashed border-pink-400/30 px-2 py-2 text-center font-mono text-[10px] text-pink-300/70"
-									>
-										C{burst.closing.length + ei + 1} · Drop here
-									</div>
-								))}
-							</div>
+									<span className="tabular-nums">
+										<span className="text-emerald-400">{burst.closing.filter(c => c.done).length}</span>
+										/{burst.closing.length} done
+									</span>
+								</>
+							) : (
+								<>
+									<span>Burst</span>
+									<span className="tabular-nums">
+										<span className="text-emerald-400">{burst.frames.filter(c => c.done).length}</span>
+										/{burst.frames.length} done
+									</span>
+								</>
+							)}
 						</div>
 
-						{/* Footer link back to Main Timeline (symmetric with Main Timeline rail footer!) */}
-						<div className="shrink-0 border-t border-border/60 p-1.5">
+						<div ref={railFlip.containerRef} className="flex-1 overflow-y-auto p-1.5 space-y-1">
+							{mode === "main" ? (
+								<div
+									onDragOver={e => {
+										e.preventDefault()
+										if (burst.frames.length === 0 || (dragCard && dragCard.group !== "main")) {
+											setDropZoneGroup(prev => (prev === "main" ? prev : "main"))
+										}
+									}}
+									onDragLeave={e => {
+										if (!e.currentTarget.contains(e.relatedTarget as Node)) {
+											setDropHint(prev => (prev?.group === "main" ? null : prev))
+											setDropZoneGroup(prev => (prev === "main" ? null : prev))
+										}
+									}}
+									onDrop={e => handleSectionDrop(e, "main")}
+									className={cn("space-y-1 rounded-lg transition-colors", dropZoneGroup === "main" && "bg-primary/8 ring-1 ring-primary/50")}
+								>
+									{burst.frames.map((card, idx) => renderRailRow(card, "main", idx))}
+									{burst.frames.length === 0 && (
+										<div className="rounded-md border border-dashed border-border px-2 py-3 text-center text-[10px] text-muted-foreground">
+											Drop shots here
+										</div>
+									)}
+								</div>
+							) : (
+								<div
+									onDragOver={e => {
+										e.preventDefault()
+										if (burst.closing.length === 0 || (dragCard && dragCard.group !== "closing")) {
+											setDropZoneGroup(prev => (prev === "closing" ? prev : "closing"))
+										}
+									}}
+									onDragLeave={e => {
+										if (!e.currentTarget.contains(e.relatedTarget as Node)) {
+											setDropHint(prev => (prev?.group === "closing" ? null : prev))
+											setDropZoneGroup(prev => (prev === "closing" ? null : prev))
+										}
+									}}
+									onDrop={e => handleSectionDrop(e, "closing")}
+									className={cn(
+										"space-y-1 rounded-lg transition-colors",
+										dropZoneGroup === "closing" && "bg-pink-500/12 ring-1 ring-pink-400"
+									)}
+								>
+									{burst.closing.map((card, idx) => renderRailRow(card, "closing", idx))}
+									{Array.from({ length: Math.max(0, BURST_CLOSING_TARGET - burst.closing.length) }, (_, ei) => (
+										<div
+											key={`rail-closing-empty-${ei}`}
+											className="rounded-md border border-dashed border-pink-400/30 px-2 py-2 text-center font-mono text-[10px] text-pink-300/70"
+										>
+											C{burst.closing.length + ei + 1} · Drop here
+										</div>
+									))}
+								</div>
+							)}
+						</div>
+
+						{/* Footer links to sibling sections */}
+						<div className="shrink-0 space-y-0.5 border-t border-border/60 p-1.5">
 							<button
 								type="button"
 								onClick={onJumpToMainTimeline}
@@ -634,6 +625,33 @@ export function BurstOrderView({
 								<span>Main Timeline</span>
 								<span className="font-mono text-[10px] tabular-nums">{mainFrameCount}</span>
 							</button>
+							{mode === "main" ? (
+								<button
+									type="button"
+									onClick={onJumpToClosing}
+									className="flex w-full items-center justify-between rounded-lg px-2 py-1.5 text-[11px] font-medium text-pink-300 transition-colors hover:bg-accent cursor-pointer"
+								>
+									<span className="flex items-center gap-1.5">
+										<Crown className="h-3 w-3" />
+										<span>Closing Stack</span>
+									</span>
+									<span className="font-mono text-[10px] text-muted-foreground tabular-nums">
+										{burst.closing.length}/{BURST_CLOSING_TARGET}
+									</span>
+								</button>
+							) : (
+								<button
+									type="button"
+									onClick={onJumpToBurst}
+									className="flex w-full items-center justify-between rounded-lg px-2 py-1.5 text-[11px] font-medium text-sky-300 transition-colors hover:bg-accent cursor-pointer"
+								>
+									<span className="flex items-center gap-1.5">
+										<Sparkles className="h-3 w-3" />
+										<span>Burst</span>
+									</span>
+									<span className="font-mono text-[10px] text-muted-foreground tabular-nums">{burst.frames.length}</span>
+								</button>
+							)}
 						</div>
 					</aside>
 					<div className="hidden lg:flex">
@@ -702,18 +720,10 @@ export function BurstOrderView({
 						) : (
 							<div className="flex items-center justify-between gap-2 rounded-lg border border-dashed border-border/80 bg-background/50 px-2.5 py-2">
 								<span className="text-[11px] text-muted-foreground">Single image · add a 2nd?</span>
-								<div className="flex items-center gap-1">
-									{selection.idx < selectedList.length - 1 && (
-										<Button variant="secondary" size="xs" onClick={() => pairWithNextCard(selection.group, selection.idx)}>
-											<Combine className="h-3 w-3" />
-											Pair next
-										</Button>
-									)}
-									<Button variant="secondary" size="xs" onClick={onToggleLibrary}>
-										<ImagePlus className="h-3 w-3" />
-										Library
-									</Button>
-								</div>
+								<Button variant="secondary" size="xs" onClick={onToggleLibrary}>
+									<ImagePlus className="h-3 w-3" />
+									Library
+								</Button>
 							</div>
 						)
 					)}
@@ -1385,57 +1395,6 @@ export function BurstOrderView({
 
 							{/* Bottom Stage Transport Pill (mirrors FrameEditor!) */}
 							<div className="mt-3 flex shrink-0 flex-nowrap items-center justify-center gap-1 whitespace-nowrap rounded-full border border-border/90 bg-card/85 px-2 py-1 shadow-xl backdrop-blur-md">
-								<Tooltip>
-									<TooltipTrigger asChild>
-										<Button
-											variant="ghost"
-											size="xs"
-											onClick={() => {
-												if (selection.group === "main") moveCard(selection, "closing", burst.closing.length)
-												else moveCard(selection, "main", burst.frames.length)
-											}}
-											className="rounded-full px-2.5"
-										>
-											{selection.group === "main" ? (
-												<>
-													<Crown className="h-3 w-3 text-pink-400" />
-													<span>Move to Closing 4</span>
-												</>
-											) : (
-												<>
-													<ArrowUpToLine className="h-3 w-3 text-sky-300" />
-													<span>Move to Main Burst</span>
-												</>
-											)}
-										</Button>
-									</TooltipTrigger>
-									<TooltipContent>
-										{selection.group === "main" ? "Promote into the last 4 hero closing frames" : `Move back into the ${BURST_MAIN_TARGET}-card burst body`}
-									</TooltipContent>
-								</Tooltip>
-
-								{selection.idx < selectedList.length - 1 && (
-									<>
-										<div className="h-3.5 w-px bg-border" />
-										<Tooltip>
-											<TooltipTrigger asChild>
-												<Button
-													variant="ghost"
-													size="xs"
-													onClick={() => pairWithNextCard(selection.group, selection.idx)}
-													className="rounded-full px-2.5"
-												>
-													<Combine className="h-3 w-3" />
-													<span>Pair Next</span>
-												</Button>
-											</TooltipTrigger>
-											<TooltipContent>Combine the next card into this frame (2 images in 1 card)</TooltipContent>
-										</Tooltip>
-									</>
-								)}
-
-								<div className="h-3.5 w-px bg-border" />
-
 								<Tooltip>
 									<TooltipTrigger asChild>
 										<Button variant="ghost" size="xs" onClick={() => setStageMode("stage")} className="rounded-full px-2.5">

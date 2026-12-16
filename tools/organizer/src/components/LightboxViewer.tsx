@@ -1,9 +1,9 @@
 import * as DialogPrimitive from "@radix-ui/react-dialog"
-import { ChevronLeft, ChevronRight, ImageOff, Sparkles, X } from "lucide-react"
+import { ChevronLeft, ChevronRight, Crown, ImageOff, Sparkles, X } from "lucide-react"
 import { useEffect, useRef, useState } from "react"
 import { MediaBadge } from "@/components/MediaBadge"
 import { Button } from "@/components/ui/button"
-import { BURST, type FrameItem, type FrameKey, type ItemPlacement, type LibraryItem, type Plan, type UnplaceScope } from "@/lib/types"
+import { BURST, CLOSING, type FrameItem, type FrameKey, type ItemPlacement, type LibraryItem, type Plan, type UnplaceScope } from "@/lib/types"
 import { clock, cn, mediaSrc, pad } from "@/lib/utils"
 import { InlineTrimBar } from "./InlineTrimBar"
 
@@ -60,15 +60,13 @@ export function LightboxViewer({
 	const at = placement.get(item.id)
 	const isExcluded = plan.excluded.includes(item.id)
 	const moving = item.kind === "video" || Boolean(entry && !entry.still)
-	const whereText = at
-		? at.frame !== undefined && at.inBurst
-			? `In Frame ${pad(at.frame + 1)} · Burst`
-			: at.frame !== undefined
-				? `In Frame ${pad(at.frame + 1)}`
-				: "In Burst"
-		: isExcluded
-			? "Excluded"
-			: "Unplaced"
+	const whereParts: string[] = []
+	if (at?.frame !== undefined) whereParts.push(`Frame ${pad(at.frame + 1)}`)
+	if (at?.inBurst) whereParts.push("Burst")
+	if (at?.inClosing) whereParts.push("Closing Stack")
+	const whereText = whereParts.length ? `In ${whereParts.join(" · ")}` : isExcluded ? "Excluded" : "Unplaced"
+	const inClosingOnly = Boolean(at?.inClosing && !at?.inBurst)
+	const inBurstOrClosing = Boolean(at?.inBurst || at?.inClosing)
 
 	// Start playback at trim start when opened
 	useEffect(() => {
@@ -215,7 +213,9 @@ export function LightboxViewer({
 				{idx !== -1 && (
 					<span className="tabular-nums">
 						{idx + 1} / {browsingList.length}
-						{viewerFrame !== null ? ` in ${viewerFrame === BURST ? "Burst" : `Frame ${pad(viewerFrame + 1)}`}` : ""}
+						{viewerFrame !== null
+							? ` in ${viewerFrame === BURST ? "Burst" : viewerFrame === CLOSING ? "Closing Stack" : `Frame ${pad(viewerFrame + 1)}`}`
+							: ""}
 					</span>
 				)}
 				<span className={cn("font-medium", at && "text-primary")}>
@@ -223,19 +223,33 @@ export function LightboxViewer({
 				</span>
 				<div className="flex-1" />
 				<Button
-					variant={at?.inBurst ? "secondary" : "ghost"}
+					variant={inBurstOrClosing ? "secondary" : "ghost"}
 					size="xs"
-					onClick={() => (at?.inBurst ? onUnplace([item.id], "burst") : onPlace([item.id], BURST))}
-					title={at?.inBurst ? "Remove from Burst" : "Also add to Burst (B)"}
+					onClick={() =>
+						inClosingOnly
+							? onUnplace([item.id], "closing")
+							: at?.inBurst
+								? onUnplace([item.id], "burst")
+								: onPlace([item.id], BURST)
+					}
+					title={
+						inClosingOnly
+							? "Remove from Closing Stack"
+							: at?.inBurst
+								? "Remove from Burst"
+								: "Also add to Burst (B)"
+					}
 					className={cn(
 						"h-6 border px-2 text-[11px]",
-						at?.inBurst
-							? "border-sky-400/45 bg-sky-500/15 text-sky-300 hover:bg-sky-500/25"
-							: "border-border text-muted-foreground hover:text-foreground"
+						inClosingOnly
+							? "border-pink-400/45 bg-pink-500/15 text-pink-300 hover:bg-pink-500/25"
+							: at?.inBurst
+								? "border-sky-400/45 bg-sky-500/15 text-sky-300 hover:bg-sky-500/25"
+								: "border-border text-muted-foreground hover:text-foreground"
 					)}
 				>
-					<Sparkles className="h-3 w-3" />
-					<span>{at?.inBurst ? "In Burst" : "+ Burst"}</span>
+					{inClosingOnly ? <Crown className="h-3 w-3" /> : <Sparkles className="h-3 w-3" />}
+					<span>{inClosingOnly ? "Closing Stack" : at?.inBurst ? "In Burst" : "+ Burst"}</span>
 				</Button>
 				<label className="inline-flex items-center gap-1.5">
 					<span>Frame</span>

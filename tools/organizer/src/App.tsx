@@ -29,6 +29,7 @@ import { analyzeFrameTiming, evenTrims, MAIN_BEATS } from "@/lib/rewindTiming"
 import {
 	type ApiState,
 	BURST,
+	CLOSING,
 	type BubbleConfig,
 	type Frame,
 	type FrameItem,
@@ -62,7 +63,8 @@ const DEFAULT_PANES: PaneWidths = {
 }
 
 const isBlankFrame = (f: Frame) => !f.items.length && !f.title && !f.notes && !f.layout
-const namedSection = (k: FrameKey) => (k === BURST ? "the burst" : `Frame ${pad(k + 1)}`)
+const namedSection = (k: FrameKey) =>
+	k === BURST ? "the burst" : k === CLOSING ? "Closing Stack" : `Frame ${pad(k + 1)}`
 const frameContentKey = (f: Frame) => {
 	const { done: _, ...rest } = f
 	return JSON.stringify(rest)
@@ -157,13 +159,23 @@ export function App() {
 			for (const x of f.items) {
 				const cur = map.get(x.id)
 				if (cur) cur.frame = i
-				else map.set(x.id, { frame: i, inBurst: false })
+				else map.set(x.id, { frame: i, inBurst: false, inClosing: false })
 			}
 		})
-		for (const x of allBurstItems(plan.burst)) {
-			const cur = map.get(x.id)
-			if (cur) cur.inBurst = true
-			else map.set(x.id, { inBurst: true })
+		const burst = normalizeBurst(plan.burst)
+		for (const card of burst.frames) {
+			for (const x of card.items) {
+				const cur = map.get(x.id)
+				if (cur) cur.inBurst = true
+				else map.set(x.id, { inBurst: true, inClosing: false })
+			}
+		}
+		for (const card of burst.closing) {
+			for (const x of card.items) {
+				const cur = map.get(x.id)
+				if (cur) cur.inClosing = true
+				else map.set(x.id, { inBurst: false, inClosing: true })
+			}
 		}
 		return map
 	}, [plan])
@@ -389,10 +401,11 @@ export function App() {
 		}
 	}
 
-	const detachFromBurst = (draft: Plan, ids: string[]) => {
+	const detachFromBurst = (draft: Plan, ids: string[], group: "main" | "closing" | "all" = "all") => {
 		const set = new Set(ids)
 		const norm = normalizeBurst(draft.burst)
-		for (const list of [norm.frames, norm.closing]) {
+		const lists = group === "main" ? [norm.frames] : group === "closing" ? [norm.closing] : [norm.frames, norm.closing]
+		for (const list of lists) {
 			for (const card of list) {
 				const before = card.items.length
 				card.items = card.items.filter(x => !set.has(x.id))
@@ -400,8 +413,8 @@ export function App() {
 				if (card.items.length === 1) delete card.layout
 			}
 		}
-		norm.frames = norm.frames.filter(c => c.items.length > 0)
-		norm.closing = norm.closing.filter(c => c.items.length > 0)
+		if (group === "main" || group === "all") norm.frames = norm.frames.filter(c => c.items.length > 0)
+		if (group === "closing" || group === "all") norm.closing = norm.closing.filter(c => c.items.length > 0)
 		draft.burst = norm
 	}
 
@@ -415,35 +428,46 @@ export function App() {
 			const uniqueIds = [...new Set(ids)]
 			if (!uniqueIds.length) return
 			setSelected(new Set())
-			if (dest === BURST) {
+			if (dest === BURST || dest === CLOSING) {
+				const group = dest === CLOSING ? "closing" : "main"
 				const cur = planRef.current
-				const existingBurstIds = cur ? new Set(allBurstItems(cur.burst).map(x => x.id)) : new Set<string>()
-				const toAdd = insertBeforeIdx === undefined ? uniqueIds.filter(id => !existingBurstIds.has(id)) : uniqueIds
+				const curNorm = cur ? normalizeBurst(cur.burst) : null
+				const existingIds = curNorm
+					? new Set((group === "closing" ? curNorm.closing : curNorm.frames).flatMap(c => c.items.map(x => x.id)))
+					: new Set<string>()
+				const toAdd = insertBeforeIdx === undefined ? uniqueIds.filter(id => !existingIds.has(id)) : uniqueIds
 				if (!toAdd.length) {
-					toast("Already in the burst")
+					toast(dest === CLOSING ? "Already in Closing Stack" : "Already in the burst")
 					return
 				}
 				mutate(draft => {
 					const existingBurst = collectBurstItems(draft)
-					if (insertBeforeIdx !== undefined) detachFromBurst(draft, toAdd)
+					if (insertBeforeIdx !== undefined) detachFromBurst(draft, toAdd, group)
 					detachFromExcluded(draft, toAdd)
 					const norm = normalizeBurst(draft.burst)
 					const newCards = toAdd.map(id => ({ items: [existingBurst.get(id) ?? { id }] }))
-					if (insertBeforeIdx !== undefined) {
+					if (group === "closing") {
+						if (insertBeforeIdx !== undefined) norm.closing.splice(insertBeforeIdx, 0, ...newCards)
+						else norm.closing.push(...newCards)
+					} else if (insertBeforeIdx !== undefined) {
 						norm.frames.splice(insertBeforeIdx, 0, ...newCards)
 					} else {
 						norm.frames = sortBurstCardsByDate([...norm.frames, ...newCards], byId)
 					}
 					draft.burst = norm
 				})
-				const keptFrame = toAdd.length === 1 ? placement.get(toAdd[0])?.frame : undefined
-				const keptNote = keptFrame !== undefined ? ` (kept in Frame ${pad(keptFrame + 1)})` : ""
+				const prev = toAdd.length === 1 ? placement.get(toAdd[0]) : undefined
+				const keptParts: string[] = []
+				if (prev?.frame !== undefined) keptParts.push(`Frame ${pad(prev.frame + 1)}`)
+				if (dest === BURST && prev?.inClosing) keptParts.push("Closing Stack")
+				if (dest === CLOSING && prev?.inBurst) keptParts.push("Burst")
+				const keptNote = keptParts.length ? ` (kept in ${keptParts.join(" & ")})` : ""
 				toast(`${toAdd.length > 1 ? `${toAdd.length} items placed` : "Placed"} in ${namedSection(dest)}${keptNote}`, {
 					action: { label: "Undo", onClick: undo }
 				})
 				return
 			}
-			const keptInBurst = uniqueIds.length === 1 && Boolean(placement.get(uniqueIds[0])?.inBurst)
+			const prevPlace = uniqueIds.length === 1 ? placement.get(uniqueIds[0]) : undefined
 			mutate(draft => {
 				while (draft.frames.length <= dest) draft.frames.push({ title: "", notes: "", items: [] })
 				const existingMain = collectMainItems(draft)
@@ -454,7 +478,13 @@ export function App() {
 				if (insertBeforeIdx !== undefined) list.splice(insertBeforeIdx, 0, ...mapped)
 				else list.push(...mapped)
 			})
-			const keptNote = keptInBurst ? " (kept in Burst)" : ""
+			const keptNote = prevPlace?.inBurst && prevPlace.inClosing
+				? " (kept in Burst & Closing Stack)"
+				: prevPlace?.inBurst
+					? " (kept in Burst)"
+					: prevPlace?.inClosing
+						? " (kept in Closing Stack)"
+						: ""
 			toast(`${uniqueIds.length > 1 ? `${uniqueIds.length} items placed` : "Placed"} in ${namedSection(dest)}${keptNote}`, {
 				action: { label: "Undo", onClick: undo }
 			})
@@ -557,19 +587,29 @@ export function App() {
 	const unplaceItems = useCallback(
 		(ids: string[], scope: UnplaceScope = "all") => {
 			if (!ids.length) return
-			const keptInBurst = scope === "main" && ids.length === 1 && Boolean(placement.get(ids[0])?.inBurst)
-			const keptInFrame = scope === "burst" && ids.length === 1 ? placement.get(ids[0])?.frame : undefined
+			const prevPlace = ids.length === 1 ? placement.get(ids[0]) : undefined
 			setSelected(new Set())
 			mutate(draft => {
 				if (scope === "main" || scope === "all") detachFromMain(draft, ids)
-				if (scope === "burst" || scope === "all") detachFromBurst(draft, ids)
+				if (scope === "burst") detachFromBurst(draft, ids, "main")
+				else if (scope === "closing") detachFromBurst(draft, ids, "closing")
+				else if (scope === "all") detachFromBurst(draft, ids, "all")
 			})
-			const where = scope === "burst" ? "burst" : scope === "main" ? "frame" : "timeline"
-			const keptNote = keptInBurst
-				? " (kept in Burst)"
-				: keptInFrame !== undefined
-					? ` (kept in Frame ${pad(keptInFrame + 1)})`
-					: ""
+			const where =
+				scope === "burst"
+					? "burst"
+					: scope === "closing"
+						? "closing stack"
+						: scope === "main"
+							? "frame"
+							: "timeline"
+			const keptParts: string[] = []
+			if (scope !== "main" && scope !== "all" && prevPlace?.frame !== undefined) {
+				keptParts.push(`Frame ${pad(prevPlace.frame + 1)}`)
+			}
+			if (scope !== "burst" && scope !== "all" && prevPlace?.inBurst) keptParts.push("Burst")
+			if (scope !== "closing" && scope !== "all" && prevPlace?.inClosing) keptParts.push("Closing Stack")
+			const keptNote = keptParts.length ? ` (kept in ${keptParts.join(" & ")})` : ""
 			toast(`Removed ${ids.length > 1 ? `${ids.length} items` : "item"} from ${where}${keptNote}`, {
 				action: { label: "Undo", onClick: undo }
 			})
@@ -673,7 +713,7 @@ export function App() {
 			textDirtyRef.current = true
 			mutate(
 				draft => {
-					if (key === BURST) {
+					if (key === BURST || key === CLOSING) {
 						if (field === "notes") draft.burst.notes = value
 					} else {
 						draft.frames[key][field] = value
@@ -802,7 +842,7 @@ export function App() {
 
 	const handleReorderClip = useCallback(
 		(key: FrameKey, fromIdx: number, toIdx: number) => {
-			if (key === BURST) return
+			if (typeof key !== "number") return
 			mutate(draft => {
 				const list = draft.frames[key].items
 				if (fromIdx < 0 || fromIdx >= list.length || toIdx < 0 || toIdx >= list.length) return
@@ -833,6 +873,7 @@ export function App() {
 			const notes: string[] = []
 			if (prevPlace?.frame !== undefined && prevPlace.frame !== frameIdx) notes.push(`moved from Frame ${pad(prevPlace.frame + 1)}`)
 			if (prevPlace?.inBurst) notes.push("kept in Burst")
+			if (prevPlace?.inClosing) notes.push("kept in Closing Stack")
 			const noteSuffix = notes.length ? ` (${notes.join(", ")})` : ""
 			toast(`Replaced clip #${slotIdx + 1} in Frame ${pad(frameIdx + 1)}${noteSuffix}`, {
 				action: { label: "Undo", onClick: undo }
@@ -1006,7 +1047,12 @@ export function App() {
 	const browsingList = useMemo(() => {
 		if (!plan) return []
 		if (viewerFrame !== null) {
-			const list = viewerFrame === BURST ? allBurstItems(plan.burst) : (plan.frames[viewerFrame]?.items ?? [])
+			const list =
+				viewerFrame === BURST
+					? normalizeBurst(plan.burst).frames.flatMap(c => c.items)
+					: viewerFrame === CLOSING
+						? normalizeBurst(plan.burst).closing.flatMap(c => c.items)
+						: (plan.frames[viewerFrame]?.items ?? [])
 			return list.map(x => x.id).filter(id => byId.has(id))
 		}
 		const excl = new Set(plan.excluded)
@@ -1141,7 +1187,7 @@ export function App() {
 			// Suspend Frame Editor navigation shortcuts when the modal Library overlay is open on narrow screens.
 			const overlayLibraryActive = libraryOpen && !isWideDesktop && activeFrame !== null
 
-			if (!inWidget && !overlayLibraryActive && activeFrame !== null && activeFrame !== BURST && planRef.current) {
+			if (!inWidget && !overlayLibraryActive && typeof activeFrame === "number" && planRef.current) {
 				if (e.key === "ArrowLeft" && activeFrame > 0) {
 					setActiveFrame(activeFrame - 1)
 					return
@@ -1188,12 +1234,13 @@ export function App() {
 	const viewerItem = viewerId ? byId.get(viewerId) ?? null : null
 	const viewerEntry = (() => {
 		if (!viewerId) return null
-		if (viewerFrame === BURST) return allBurstItems(plan.burst).find(x => x.id === viewerId) ?? null
+		if (viewerFrame === BURST) return normalizeBurst(plan.burst).frames.flatMap(c => c.items).find(x => x.id === viewerId) ?? null
+		if (viewerFrame === CLOSING) return normalizeBurst(plan.burst).closing.flatMap(c => c.items).find(x => x.id === viewerId) ?? null
 		if (typeof viewerFrame === "number") return plan.frames[viewerFrame]?.items.find(x => x.id === viewerId) ?? null
 		const at = placement.get(viewerId)
 		if (!at) return null
 		if (at.frame !== undefined) return plan.frames[at.frame]?.items.find(x => x.id === viewerId) ?? null
-		if (at.inBurst) return allBurstItems(plan.burst).find(x => x.id === viewerId) ?? null
+		if (at.inBurst || at.inClosing) return allBurstItems(plan.burst).find(x => x.id === viewerId) ?? null
 		return null
 	})()
 
@@ -1763,6 +1810,8 @@ export function App() {
 									onOpenIntro={() => setIntroOpen(true)}
 									onOpenFrame={(key, burstSel) => {
 										if (burstSel) setBurstSelection(burstSel)
+										else if (key === BURST) setBurstSelection({ group: "main", idx: 0 })
+										else if (key === CLOSING) setBurstSelection({ group: "closing", idx: 0 })
 										setActiveFrame(key)
 									}}
 									onPlace={placeItems}

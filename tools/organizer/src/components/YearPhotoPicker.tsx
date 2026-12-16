@@ -154,8 +154,19 @@ const PhotoTile = memo(function PhotoTile({
 					</span>
 				)}
 				{placedAt?.inBurst && (
-					<span className="rounded bg-sky-400 px-1 py-0.5 font-mono text-[9px] font-bold leading-none text-black tabular-nums">
+					<span
+						title="Burst"
+						className="rounded bg-sky-400 px-1 py-0.5 font-mono text-[9px] font-bold leading-none text-black tabular-nums"
+					>
 						B
+					</span>
+				)}
+				{placedAt?.inClosing && (
+					<span
+						title="Closing Stack"
+						className="rounded bg-pink-400 px-1 py-0.5 font-mono text-[9px] font-bold leading-none text-black tabular-nums"
+					>
+						C
 					</span>
 				)}
 				{isUnsyncedAdd && (
@@ -396,12 +407,11 @@ export function YearPhotoPicker({
 				const placedHit = ids.filter(id => placement.has(id))
 				if (placedHit.length > 0) {
 					const firstAt = placement.get(placedHit[0])!
-					const where =
-						firstAt.frame !== undefined && firstAt.inBurst
-							? `Frame ${pad(firstAt.frame + 1)} & Burst`
-							: firstAt.frame !== undefined
-								? `Frame ${pad(firstAt.frame + 1)}`
-								: "the Burst"
+					const whereParts: string[] = []
+					if (firstAt.frame !== undefined) whereParts.push(`Frame ${pad(firstAt.frame + 1)}`)
+					if (firstAt.inBurst) whereParts.push("Burst")
+					if (firstAt.inClosing) whereParts.push("Closing Stack")
+					const where = whereParts.join(" & ") || "the timeline"
 					toast.warning(
 						placedHit.length === 1
 							? `Removed from ${albumName} — currently placed in ${where}`
@@ -966,6 +976,11 @@ export function YearPhotoPicker({
 							{placement.get(previewItem.id)?.inBurst && (
 								<span className="rounded bg-sky-500/20 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-sky-300">
 									In Burst
+								</span>
+							)}
+							{placement.get(previewItem.id)?.inClosing && (
+								<span className="rounded bg-pink-500/20 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-pink-300">
+									Closing Stack
 								</span>
 							)}
 						</div>

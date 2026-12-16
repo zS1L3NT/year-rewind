@@ -194,11 +194,13 @@ export interface NearbyPhotosResponse {
 }
 
 export const BURST = "burst" as const
-export type FrameKey = number | typeof BURST
+export const CLOSING = "closing" as const
+export type FrameKey = number | typeof BURST | typeof CLOSING
 
 export interface ItemPlacement {
 	frame?: number
 	inBurst: boolean
+	inClosing: boolean
 }
 
-export type UnplaceScope = "all" | "main" | "burst"
+export type UnplaceScope = "all" | "main" | "burst" | "closing"
