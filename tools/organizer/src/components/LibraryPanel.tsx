@@ -1,11 +1,11 @@
-import { Check, ImagePlus, PanelLeftClose, Plus, RefreshCw, X } from "lucide-react"
+import { Check, ImagePlus, PanelLeftClose, Plus, RefreshCw, Sparkles, X } from "lucide-react"
 import { useMemo, useRef, useState } from "react"
 import { MediaBadge } from "@/components/MediaBadge"
 import { Button } from "@/components/ui/button"
 import { Slider } from "@/components/ui/slider"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { allBurstItems } from "@/lib/burst"
-import { BURST, type FrameKey, type LibraryItem, type MediaKind, type Plan } from "@/lib/types"
+import { BURST, type FrameKey, type ItemPlacement, type LibraryItem, type MediaKind, type Plan, type UnplaceScope } from "@/lib/types"
 import { clock, cn, mediaSrc, pad } from "@/lib/utils"
 
 export type FilterMode = "unplaced" | "all" | "placed" | "excluded"
@@ -14,7 +14,7 @@ export type KindFilter = "all" | MediaKind
 interface LibraryPanelProps {
 	items: LibraryItem[]
 	plan: Plan
-	placement: Map<string, FrameKey>
+	placement: Map<string, ItemPlacement>
 	filter: FilterMode
 	kind: KindFilter
 	tileSize: number
@@ -34,7 +34,7 @@ interface LibraryPanelProps {
 	onClearSelection: () => void
 	onPlace: (ids: string[], dest: FrameKey) => void
 	onExclude: (ids: string[]) => void
-	onUnplace: (ids: string[]) => void
+	onUnplace: (ids: string[], scope?: UnplaceScope) => void
 	onOpenViewer: (id: string) => void
 }
 
@@ -58,7 +58,7 @@ function LibraryTile({
 	selected: boolean
 	focused: boolean
 	excluded: boolean
-	placedAt?: FrameKey
+	placedAt?: ItemPlacement
 	trim?: { start: number; end: number }
 	still?: boolean
 	activeFrame: FrameKey | null
@@ -71,8 +71,29 @@ function LibraryTile({
 }) {
 	const [hovered, setHovered] = useState(false)
 	const showHoverVideo = hovered && Boolean(item.proxy) && !still
-	const whereLabel =
-		placedAt !== undefined ? `, in ${placedAt === BURST ? "Burst" : `Frame ${pad(placedAt + 1)}`}` : excluded ? ", excluded" : ", unplaced"
+	const whereLabel = placedAt
+		? placedAt.frame !== undefined && placedAt.inBurst
+			? `, in Frame ${pad(placedAt.frame + 1)} and Burst`
+			: placedAt.frame !== undefined
+				? `, in Frame ${pad(placedAt.frame + 1)}`
+				: ", in Burst"
+		: excluded
+			? ", excluded"
+			: ", unplaced"
+	const alreadyInActive =
+		activeFrame !== null && (activeFrame === BURST ? Boolean(placedAt?.inBurst) : placedAt?.frame === activeFrame)
+	const quickAddLabel =
+		activeFrame === BURST
+			? placedAt?.frame !== undefined
+				? `Also add to Burst (keeps Frame ${pad(placedAt.frame + 1)})`
+				: "Add to Burst"
+			: activeFrame !== null
+				? placedAt?.frame !== undefined && placedAt.frame !== activeFrame
+					? `Move from Frame ${pad(placedAt.frame + 1)} to Frame ${pad(activeFrame + 1)}`
+					: placedAt?.inBurst
+						? `Also add to Frame ${pad(activeFrame + 1)} (keeps Burst)`
+						: `Add to Frame ${pad(activeFrame + 1)}`
+				: ""
 
 	return (
 		<div
@@ -146,16 +167,16 @@ function LibraryTile({
 				</span>
 			)}
 
-			{/* Top-right: selection check + placed chip */}
+			{/* Top-right: selection check + placed chips */}
 			<div className="pointer-events-none absolute right-1 top-1 z-[3] flex items-center gap-1">
-				{placedAt !== undefined && (
-					<span
-						className={cn(
-							"rounded px-1.5 py-0.5 font-mono text-[10px] font-bold text-black tabular-nums",
-							placedAt === BURST ? "bg-sky-400" : "bg-primary"
-						)}
-					>
-						{placedAt === BURST ? "B" : pad(placedAt + 1)}
+				{placedAt?.frame !== undefined && (
+					<span className="rounded bg-primary px-1.5 py-0.5 font-mono text-[10px] font-bold text-black tabular-nums">
+						{pad(placedAt.frame + 1)}
+					</span>
+				)}
+				{placedAt?.inBurst && (
+					<span className="rounded bg-sky-400 px-1.5 py-0.5 font-mono text-[10px] font-bold text-black tabular-nums">
+						B
 					</span>
 				)}
 				{selected && (
@@ -166,7 +187,7 @@ function LibraryTile({
 			</div>
 
 			{/* Quick add/move button when browsing inside Frame Editor drawer */}
-			{activeFrame !== null && onQuickAdd && (
+			{activeFrame !== null && onQuickAdd && !alreadyInActive && (
 				<button
 					type="button"
 					tabIndex={-1}
@@ -174,20 +195,8 @@ function LibraryTile({
 						e.stopPropagation()
 						onQuickAdd()
 					}}
-					aria-label={
-						placedAt !== undefined && placedAt !== activeFrame
-							? `Move from ${placedAt === BURST ? "Burst" : `Frame ${pad(placedAt + 1)}`} to ${activeFrame === BURST ? "Burst" : `Frame ${pad(activeFrame + 1)}`}`
-							: activeFrame === BURST
-								? "Add to Burst"
-								: `Add to Frame ${pad(activeFrame + 1)}`
-					}
-					title={
-						placedAt !== undefined && placedAt !== activeFrame
-							? `Move from ${placedAt === BURST ? "Burst" : `Frame ${pad(placedAt + 1)}`} to ${activeFrame === BURST ? "Burst" : `Frame ${pad(activeFrame + 1)}`}`
-							: activeFrame === BURST
-								? "Add to Burst"
-								: `Add to Frame ${pad(activeFrame + 1)}`
-					}
+					aria-label={quickAddLabel}
+					title={quickAddLabel}
 					className="pressable absolute bottom-1 right-1 z-[4] flex h-6 w-6 items-center justify-center rounded-md bg-primary text-primary-foreground opacity-0 shadow-md transition-opacity group-hover:opacity-100 focus-visible:opacity-100 cursor-pointer"
 				>
 					<Plus className="h-3.5 w-3.5" />
@@ -231,10 +240,10 @@ export function LibraryPanel({
 
 	const entryMap = useMemo(() => {
 		const m = new Map<string, { trim?: { start: number; end: number }; still?: boolean }>()
+		for (const x of allBurstItems(plan.burst)) m.set(x.id, x)
 		for (const f of plan.frames) {
 			for (const x of f.items) m.set(x.id, x)
 		}
-		for (const x of allBurstItems(plan.burst)) m.set(x.id, x)
 		return m
 	}, [plan])
 
@@ -356,9 +365,12 @@ export function LibraryPanel({
 				setDropOver(false)
 				if (!e.dataTransfer.types.includes("application/x-rewind-slot")) return
 				e.preventDefault()
+				const fromBurst =
+					e.dataTransfer.types.includes("application/x-rewind-burst-card") ||
+					e.dataTransfer.types.includes("application/x-rewind-card-slot")
 				try {
 					const dropped: string[] = JSON.parse(e.dataTransfer.getData("text/plain") || "[]")
-					if (dropped.length) onUnplace(dropped)
+					if (dropped.length) onUnplace(dropped, fromBurst ? "burst" : "main")
 				} catch {}
 			}}
 			className={cn(
@@ -468,7 +480,10 @@ export function LibraryPanel({
 								Add to {activeFrame === BURST ? "Burst" : `Frame ${pad(activeFrame + 1)}`}
 							</Button>
 						) : (
-							<span className="text-[11px] text-muted-foreground">Drag onto or between frames</span>
+							<Button variant="secondary" size="xs" onClick={() => onPlace([...selected], BURST)}>
+								<Sparkles className="h-3 w-3 text-sky-400" />
+								Add to Burst
+							</Button>
 						)}
 						<div className="ml-auto flex items-center gap-1">
 							{hasSelectedPlaced && (

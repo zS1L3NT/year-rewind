@@ -82,6 +82,7 @@ export interface BurstCard {
 	layout?: FrameLayout
 	/** Custom position/rotation/scale override on the 9:16 stage (main burst cards only) */
 	placement?: BurstPlacement
+	done?: boolean
 }
 
 export interface BurstSection {
@@ -187,3 +188,10 @@ export interface NearbyPhotosResponse {
 
 export const BURST = "burst" as const
 export type FrameKey = number | typeof BURST
+
+export interface ItemPlacement {
+	frame?: number
+	inBurst: boolean
+}
+
+export type UnplaceScope = "all" | "main" | "burst"

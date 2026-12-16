@@ -84,6 +84,8 @@ export function FrameBoard({
 	)
 	const filledCount = plan.frames.filter(f => f.items.length > 0).length
 	const doneCount = plan.frames.filter(f => f.done).length
+	const burstDoneCount = burst.frames.filter(c => c.done).length
+	const closingDoneCount = burst.closing.filter(c => c.done).length
 
 	const introPreview = useMemo(() => {
 		const defaults = getIntroDefaults(year, items.length)
@@ -312,7 +314,12 @@ export function FrameBoard({
 					/>
 				)}
 
-				<div className="relative aspect-[580/760] w-full overflow-hidden rounded-lg bg-black ring-1 ring-white/10 transition-transform duration-150 group-hover:ring-white/25">
+				<div
+					className={cn(
+						"relative aspect-[580/760] w-full overflow-hidden rounded-lg bg-black ring-1 ring-white/10 transition-transform duration-150 group-hover:ring-white/25",
+						card.done && "ring-emerald-400/50"
+					)}
+				>
 					<FrameCanvas frame={burstCardAsFrame(card)} byId={byId} stillOnly aspectRatio={CARD_ASPECT} />
 
 					{isPair && (
@@ -337,6 +344,14 @@ export function FrameBoard({
 						{group === "main" && card.placement && (
 							<span className="flex h-4 w-4 items-center justify-center rounded bg-black/80 text-sky-300 shadow">
 								<MapPin className="h-2.5 w-2.5" />
+							</span>
+						)}
+						{card.done && (
+							<span
+								title="Marked done"
+								className="flex h-5 w-5 items-center justify-center rounded-full bg-emerald-500 text-black shadow-md"
+							>
+								<CheckCircle2 className="h-3.5 w-3.5" />
 							</span>
 						)}
 					</div>
@@ -629,6 +644,9 @@ export function FrameBoard({
 					<span className="rounded bg-sky-500/15 px-1.5 py-0.5 font-mono text-[11px] font-semibold text-sky-300 tabular-nums">
 						{burst.frames.length} / {BURST_MAIN_TARGET}
 					</span>
+					{burstDoneCount > 0 && (
+						<span className="text-xs text-muted-foreground tabular-nums">· {burstDoneCount} done</span>
+					)}
 					{burstDropGroup === "main" && (
 						<span className="rounded-md bg-sky-400/20 px-2 py-0.5 text-[11px] font-medium text-sky-300">
 							Drop anywhere to add (sorted by date)
@@ -680,6 +698,9 @@ export function FrameBoard({
 					<span className="rounded bg-pink-500/15 px-1.5 py-0.5 font-mono text-[11px] font-semibold text-pink-300 tabular-nums">
 						{burst.closing.length} / {BURST_CLOSING_TARGET}
 					</span>
+					{closingDoneCount > 0 && (
+						<span className="text-xs text-muted-foreground tabular-nums">· {closingDoneCount} done</span>
+					)}
 					<span className="text-xs text-muted-foreground">Overlays on top of {year || "2026"} &amp; burst</span>
 					<span className="ml-auto font-mono text-[11px] text-muted-foreground tabular-nums">
 						{OUTRO_BEATS[0].toFixed(1)}s – {REWIND_TOTAL_DURATION.toFixed(1)}s

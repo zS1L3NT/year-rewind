@@ -70,7 +70,7 @@ import {
 	trimToDuration
 } from "@/lib/rewindTiming"
 import { smoothSeek } from "@/lib/seek"
-import { BURST, type BubbleConfig, type Frame, type FrameItem, type FrameKey, type LibraryItem, type NormalizedBurst, type Plan } from "@/lib/types"
+import { BURST, type BubbleConfig, type Frame, type FrameItem, type FrameKey, type ItemPlacement, type LibraryItem, type NormalizedBurst, type Plan, type UnplaceScope } from "@/lib/types"
 import { useFlipSort } from "@/lib/useFlipSort"
 import { clamp, cn, mediaSrc, pad, round2 } from "@/lib/utils"
 import { BurstOrderView } from "./BurstOrderView"
@@ -90,7 +90,7 @@ interface FrameEditorProps {
 	burstSelection: BurstSelection | null
 	items: LibraryItem[]
 	byId: Map<string, LibraryItem>
-	placement: Map<string, FrameKey>
+	placement: Map<string, ItemPlacement>
 	saveStatus: string
 	canUndo: boolean
 	canRedo: boolean
@@ -124,7 +124,7 @@ interface FrameEditorProps {
 	onImportItem: (id: string) => Promise<LibraryItem | null>
 	onMutateBurst: (fn: (burst: NormalizedBurst) => void, skipHistory?: boolean) => void
 	onPlaceInBurst: (ids: string[], target: { group: "main" | "closing"; mode: "insert" | "pair"; idx?: number }) => void
-	onUnplace: (ids: string[]) => void
+	onUnplace: (ids: string[], scope?: UnplaceScope) => void
 	onSetTrim: (itemId: string, trim: { start: number; end: number } | undefined) => void
 	onSetStill: (itemId: string, still: boolean) => void
 	onSetInterpolate: (itemId: string, interpolate: boolean) => void
@@ -242,6 +242,20 @@ export function FrameEditor({
 		[plan.frames, byId]
 	)
 	const frameObj: Frame | null = !isBurst ? (plan.frames[frameIdx] ?? null) : null
+	const selectedBurstCard =
+		isBurst && burstSelection
+			? ((burstSelection.group === "main" ? normalizedBurst.frames[burstSelection.idx] : normalizedBurst.closing[burstSelection.idx]) ?? null)
+			: null
+	const toggleBurstCardDone = () => {
+		if (!burstSelection) return
+		const { group, idx } = burstSelection
+		onMutateBurst(draft => {
+			const card = (group === "main" ? draft.frames : draft.closing)[idx]
+			if (!card) return
+			if (card.done) delete card.done
+			else card.done = true
+		})
+	}
 	const sectionItems = isBurst ? allBurstItems(plan.burst) : (frameObj?.items ?? [])
 	const railFlip = useFlipSort(plan.frames)
 	const clipsFlip = useFlipSort(sectionItems)
@@ -320,21 +334,24 @@ export function FrameEditor({
 		setActiveStageVideo(prev => (prev === el ? prev : el))
 	}, [frameKey, selectedSlot, activeClipId, activeClipStill, sectionItems.length, stageInterp])
 
-	// D toggles frame "Done" checkmark when not typing in inputs.
+	// D toggles "Done" checkmark on the active main frame or burst card when not typing in inputs.
 	useEffect(() => {
-		if (effectiveModalOpen || isBurst || frameIdx < 0) return
+		if (effectiveModalOpen) return
+		if (!isBurst && frameIdx < 0) return
+		if (isBurst && !selectedBurstCard) return
 		const onKeyDown = (e: KeyboardEvent) => {
 			if (e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey) return
 			const target = e.target as HTMLElement | null
 			if (target?.closest("input, textarea, select, [contenteditable='true']")) return
 			if (e.key.toLowerCase() === "d") {
 				e.preventDefault()
-				onToggleDone(frameIdx)
+				if (isBurst) toggleBurstCardDone()
+				else onToggleDone(frameIdx)
 			}
 		}
 		window.addEventListener("keydown", onKeyDown)
 		return () => window.removeEventListener("keydown", onKeyDown)
-	}, [effectiveModalOpen, isBurst, frameIdx, onToggleDone])
+	}, [effectiveModalOpen, isBurst, frameIdx, selectedBurstCard, burstSelection, onToggleDone, onMutateBurst])
 
 	// F toggles interpolation on the selected clip while its trim has fewer images than the beat has video frames.
 	useEffect(() => {
@@ -691,6 +708,7 @@ export function FrameEditor({
 													>
 														<span className="w-6 font-mono text-[11px] tabular-nums opacity-75">{pad(i + 1)}</span>
 														<span className="flex-1 truncate">{c.items.length > 1 ? `${c.items.length} images` : lib?.filename ?? "Empty"}</span>
+														{c.done && <Check className="h-3 w-3 shrink-0 text-emerald-400" />}
 													</button>
 												)
 											})}
@@ -715,6 +733,7 @@ export function FrameEditor({
 													>
 														<span className="w-6 font-mono text-[11px] font-semibold text-primary">C{i + 1}</span>
 														<span className="flex-1 truncate">{c.items.length > 1 ? `${c.items.length} images` : lib?.filename ?? "Empty"}</span>
+														{c.done && <Check className="h-3 w-3 shrink-0 text-emerald-400" />}
 													</button>
 												)
 											})}
@@ -877,29 +896,33 @@ export function FrameEditor({
 					/>
 				)}
 
-				{/* Done Checkmark Toggle */}
-				{!isBurst && frameObj && (
-					<Tooltip>
-						<TooltipTrigger asChild>
-							<Button
-								variant="ghost"
-								size="sm"
-								aria-pressed={Boolean(frameObj.done)}
-								onClick={() => onToggleDone(frameIdx)}
-								className={cn(
-									"shrink-0 border",
-									frameObj.done
-										? "border-emerald-400/40 bg-emerald-500/15 text-emerald-300 hover:bg-emerald-500/25 hover:text-emerald-200"
-										: "border-border bg-secondary/60 text-muted-foreground hover:text-foreground"
-								)}
-							>
-								{frameObj.done ? <CheckCircle2 className="h-3.5 w-3.5" /> : <Circle className="h-3.5 w-3.5" />}
-								<span>{frameObj.done ? "Done" : "Mark Done"}</span>
-							</Button>
-						</TooltipTrigger>
-						<TooltipContent>{frameObj.done ? "Unmark frame as done (D)" : "Mark this frame as done (D)"}</TooltipContent>
-					</Tooltip>
-				)}
+				{/* Done Checkmark Toggle (Main Timeline & Burst Studio) */}
+				{((!isBurst && frameObj) || (isBurst && selectedBurstCard)) && (() => {
+					const isDone = Boolean(isBurst ? selectedBurstCard?.done : frameObj?.done)
+					const unit = isBurst ? "card" : "frame"
+					return (
+						<Tooltip>
+							<TooltipTrigger asChild>
+								<Button
+									variant="ghost"
+									size="sm"
+									aria-pressed={isDone}
+									onClick={() => (isBurst ? toggleBurstCardDone() : onToggleDone(frameIdx))}
+									className={cn(
+										"shrink-0 border",
+										isDone
+											? "border-emerald-400/40 bg-emerald-500/15 text-emerald-300 hover:bg-emerald-500/25 hover:text-emerald-200"
+											: "border-border bg-secondary/60 text-muted-foreground hover:text-foreground"
+									)}
+								>
+									{isDone ? <CheckCircle2 className="h-3.5 w-3.5" /> : <Circle className="h-3.5 w-3.5" />}
+									<span>{isDone ? "Done" : "Mark Done"}</span>
+								</Button>
+							</TooltipTrigger>
+							<TooltipContent>{isDone ? `Unmark ${unit} as done (D)` : `Mark this ${unit} as done (D)`}</TooltipContent>
+						</Tooltip>
+					)
+				})()}
 
 				<div className="flex-1" />
 
@@ -1178,6 +1201,7 @@ export function FrameEditor({
 						year={year}
 						mainFrameCount={plan.frames.length}
 						byId={byId}
+						placement={placement}
 						backdropFrame={plan.frames[MAIN_BEATS.length - 1] ?? plan.frames.at(-1)}
 						selection={burstSelection}
 						onSelect={onSelectBurst}
@@ -1190,7 +1214,7 @@ export function FrameEditor({
 						onJumpToMainTimeline={() => onSelectFrame(0)}
 						onMutateBurst={onMutateBurst}
 						onPlaceInBurst={onPlaceInBurst}
-						onUnplace={onUnplace}
+						onUnplace={ids => onUnplace(ids, "burst")}
 						onOpenViewer={itemId => onOpenViewer(itemId, BURST)}
 						onToggleLibrary={onToggleLibrary}
 					/>
@@ -1316,6 +1340,7 @@ export function FrameEditor({
 										const isHidden = idx >= capacity
 										const role = isBubble ? (idx === 0 ? "Main" : `B${idx}`) : String(idx + 1)
 										const clip = timing.clips.find(c => c.slotIdx === idx)
+										const inBurst = Boolean(placement.get(x.id)?.inBurst)
 										return (
 											<div
 												key={x.id}
@@ -1513,6 +1538,27 @@ export function FrameEditor({
 															<Button
 																variant="ghost"
 																size="icon-xs"
+																aria-pressed={inBurst}
+																onClick={e => {
+																	e.stopPropagation()
+																	if (inBurst) onUnplace([x.id], "burst")
+																	else onDropMediaIntoFrame([x.id], BURST)
+																}}
+																aria-label={inBurst ? "Remove from Burst" : "Also add to Burst"}
+																className={cn(inBurst && "bg-sky-500/15 text-sky-400 hover:bg-sky-500/25 hover:text-sky-300")}
+															>
+																<Sparkles className="h-3 w-3" />
+															</Button>
+														</TooltipTrigger>
+														<TooltipContent>
+															{inBurst ? "Also in Burst — click to remove from Burst" : "Also add to Burst"}
+														</TooltipContent>
+													</Tooltip>
+													<Tooltip>
+														<TooltipTrigger asChild>
+															<Button
+																variant="ghost"
+																size="icon-xs"
 																onClick={e => {
 																	e.stopPropagation()
 																	onOpenViewer(x.id, frameKey)
@@ -1531,7 +1577,7 @@ export function FrameEditor({
 																size="icon-xs"
 																onClick={e => {
 																	e.stopPropagation()
-																	onUnplace([x.id])
+																	onUnplace([x.id], "main")
 																}}
 																aria-label="Remove from frame"
 																className="hover:text-destructive"
@@ -1539,7 +1585,9 @@ export function FrameEditor({
 																<X className="h-3.5 w-3.5" />
 															</Button>
 														</TooltipTrigger>
-														<TooltipContent>Remove from frame (back to unplaced)</TooltipContent>
+														<TooltipContent>
+															{inBurst ? "Remove from frame (stays in Burst)" : "Remove from frame (back to unplaced)"}
+														</TooltipContent>
 													</Tooltip>
 												</div>
 											</div>

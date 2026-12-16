@@ -357,11 +357,13 @@ export const normalizeBurst = (burst?: BurstSection): NormalizedBurst => {
 			frames: (burst?.frames ?? []).map(c => ({
 				items: c.items ?? [],
 				...(c.layout ? { layout: c.layout } : {}),
-				...(c.placement ? { placement: c.placement } : {})
+				...(c.placement ? { placement: c.placement } : {}),
+				...(c.done ? { done: true } : {})
 			})),
 			closing: (burst?.closing ?? []).map(c => ({
 				items: c.items ?? [],
-				...(c.layout ? { layout: c.layout } : {})
+				...(c.layout ? { layout: c.layout } : {}),
+				...(c.done ? { done: true } : {})
 			}))
 		}
 	}

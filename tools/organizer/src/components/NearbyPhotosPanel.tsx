@@ -19,9 +19,8 @@ import { MediaBadge } from "@/components/MediaBadge"
 import { Button } from "@/components/ui/button"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import {
-	BURST,
 	type Frame,
-	type FrameKey,
+	type ItemPlacement,
 	type LibraryItem,
 	type NearbyPhotosResponse,
 	type YearPhotoItem
@@ -88,7 +87,7 @@ interface NearbyPhotosPanelProps {
 	isBubble: boolean
 	libraryItems: LibraryItem[]
 	byId: Map<string, LibraryItem>
-	placement: Map<string, FrameKey>
+	placement: Map<string, ItemPlacement>
 	excludedIds: Set<string>
 	onAddToFrame: (id: string) => void
 	onReplaceSlot: (slotIdx: number, id: string) => void
@@ -102,7 +101,7 @@ interface NearbyTileProps {
 	libItem?: LibraryItem
 	slotIdxInFrame: number
 	slotRoleLabel?: string
-	placedAt?: FrameKey
+	placedAt?: ItemPlacement
 	excluded: boolean
 	importing: boolean
 	canReplace: boolean
@@ -129,21 +128,26 @@ const NearbyTile = memo(function NearbyTile({
 	onReplace
 }: NearbyTileProps) {
 	const inThisFrame = slotIdxInFrame >= 0
-	const inOtherFrame = placedAt !== undefined && !inThisFrame
+	const inOtherMainFrame = placedAt?.frame !== undefined && !inThisFrame
+	const inBurst = Boolean(placedAt?.inBurst)
 	const imported = Boolean(libItem)
 	const thumbSrc = libItem ? mediaSrc(libItem.thumb) : pickerThumbUrl(item.id)
 
-	const otherLabel = inOtherFrame ? (placedAt === BURST ? "Burst" : `Frame ${pad((placedAt as number) + 1)}`) : ""
+	const otherLabel = inOtherMainFrame ? `Frame ${pad(placedAt!.frame! + 1)}` : ""
 	const addTitle = !imported
 		? `Import from Photos & add to Frame ${pad(frameNumber)}`
-		: inOtherFrame
+		: inOtherMainFrame
 			? `Move from ${otherLabel} to Frame ${pad(frameNumber)}`
-			: `Add to Frame ${pad(frameNumber)}`
+			: inBurst
+				? `Add to Frame ${pad(frameNumber)} (keeps Burst)`
+				: `Add to Frame ${pad(frameNumber)}`
 	const replaceTitle = !imported
 		? `Import from Photos & replace ${selectedSlotLabel}`
-		: inOtherFrame
+		: inOtherMainFrame
 			? `Move from ${otherLabel} to replace ${selectedSlotLabel}`
-			: `Replace ${selectedSlotLabel}`
+			: inBurst
+				? `Replace ${selectedSlotLabel} (keeps Burst)`
+				: `Replace ${selectedSlotLabel}`
 
 	return (
 		<div
@@ -207,25 +211,25 @@ const NearbyTile = memo(function NearbyTile({
 					<span className="rounded bg-primary px-1 py-0.5 font-mono text-[9px] font-bold leading-none text-primary-foreground shadow tabular-nums">
 						{slotRoleLabel}
 					</span>
-				) : inOtherFrame ? (
-					<span
-						className={cn(
-							"rounded px-1 py-0.5 font-mono text-[9px] font-bold leading-none text-black shadow tabular-nums",
-							placedAt === BURST ? "bg-sky-400" : "bg-primary/90"
-						)}
-					>
-						{placedAt === BURST ? "B" : `F${pad((placedAt as number) + 1)}`}
+				) : inOtherMainFrame ? (
+					<span className="rounded bg-primary/90 px-1 py-0.5 font-mono text-[9px] font-bold leading-none text-black shadow tabular-nums">
+						F{pad(placedAt!.frame! + 1)}
 					</span>
-				) : excluded ? (
+				) : !inBurst && excluded ? (
 					<span className="rounded bg-zinc-800/90 px-1 py-0.5 font-mono text-[8px] font-semibold leading-none text-zinc-300">
 						Excl
 					</span>
-				) : imported ? (
+				) : !inBurst && imported ? (
 					<span
 						title="Already in Rewind library (unplaced)"
 						className="h-2 w-2 rounded-full bg-emerald-400 shadow-[0_0_0_1.5px_rgba(0,0,0,0.75)]"
 					/>
 				) : null}
+				{inBurst && (
+					<span className="rounded bg-sky-400 px-1 py-0.5 font-mono text-[9px] font-bold leading-none text-black shadow tabular-nums">
+						B
+					</span>
+				)}
 			</div>
 
 			{/* Bottom-left: favorite heart */}
@@ -863,26 +867,24 @@ export function NearbyPhotosPanel({
 								<span className="rounded bg-primary/20 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-primary">
 									In Frame {pad(frameIdx + 1)} ({roleForSlot(previewInThisFrame)})
 								</span>
-							) : previewPlacedAt !== undefined ? (
-								<span
-									className={cn(
-										"rounded px-1.5 py-0.5 font-mono text-[10px] font-semibold",
-										previewPlacedAt === BURST
-											? "bg-sky-500/20 text-sky-300"
-											: "bg-primary/20 text-primary"
-									)}
-								>
-									{previewPlacedAt === BURST ? "In Burst" : `In Frame ${pad((previewPlacedAt as number) + 1)}`}
+							) : previewPlacedAt?.frame !== undefined ? (
+								<span className="rounded bg-primary/20 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-primary">
+									In Frame {pad(previewPlacedAt.frame + 1)}
 								</span>
-							) : excludedIds.has(previewItem.id) ? (
+							) : !previewPlacedAt?.inBurst && excludedIds.has(previewItem.id) ? (
 								<span className="rounded bg-zinc-800 px-1.5 py-0.5 text-[10px] text-zinc-300">Excluded</span>
-							) : previewLib ? (
+							) : !previewPlacedAt?.inBurst && previewLib ? (
 								<span className="rounded bg-emerald-500/20 px-1.5 py-0.5 text-[10px] font-medium text-emerald-300">
 									In library (unplaced)
 								</span>
-							) : (
+							) : !previewPlacedAt?.inBurst ? (
 								<span className="rounded bg-white/10 px-1.5 py-0.5 text-[10px] text-zinc-300">
 									Not in {albumName || "Rewind album"} yet
+								</span>
+							) : null}
+							{previewPlacedAt?.inBurst && (
+								<span className="rounded bg-sky-500/20 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-sky-300">
+									In Burst
 								</span>
 							)}
 						</div>
@@ -939,7 +941,7 @@ export function NearbyPhotosPanel({
 										)}
 										<span>
 											{previewLib
-												? previewPlacedAt !== undefined
+												? previewPlacedAt?.frame !== undefined
 													? `Move to Frame ${pad(frameIdx + 1)}`
 													: `Add to Frame ${pad(frameIdx + 1)}`
 												: `Import & Add`}

@@ -34,9 +34,11 @@ import {
 	type FrameItem,
 	type FrameKey,
 	type IntroConfig,
+	type ItemPlacement,
 	type LibraryItem,
 	type NormalizedBurst,
-	type Plan
+	type Plan,
+	type UnplaceScope
 } from "@/lib/types"
 import { cn, pad } from "@/lib/utils"
 
@@ -61,6 +63,10 @@ const DEFAULT_PANES: PaneWidths = {
 
 const isBlankFrame = (f: Frame) => !f.items.length && !f.title && !f.notes && !f.layout
 const namedSection = (k: FrameKey) => (k === BURST ? "the burst" : `Frame ${pad(k + 1)}`)
+const frameContentKey = (f: Frame) => {
+	const { done: _, ...rest } = f
+	return JSON.stringify(rest)
+}
 
 const readStoredView = () => {
 	try {
@@ -145,10 +151,20 @@ export function App() {
 	const importedIds = useMemo(() => new Set(items.map(i => i.id)), [items])
 
 	const placement = useMemo(() => {
-		const map = new Map<string, FrameKey>()
+		const map = new Map<string, ItemPlacement>()
 		if (!plan) return map
-		plan.frames.forEach((f, i) => f.items.forEach(x => map.set(x.id, i)))
-		allBurstItems(plan.burst).forEach(x => map.set(x.id, BURST))
+		plan.frames.forEach((f, i) => {
+			for (const x of f.items) {
+				const cur = map.get(x.id)
+				if (cur) cur.frame = i
+				else map.set(x.id, { frame: i, inBurst: false })
+			}
+		})
+		for (const x of allBurstItems(plan.burst)) {
+			const cur = map.get(x.id)
+			if (cur) cur.inBurst = true
+			else map.set(x.id, { inBurst: true })
+		}
 		return map
 	}, [plan])
 
@@ -280,12 +296,20 @@ export function App() {
 	}, [load, syncing])
 
 	const mutate = useCallback(
-		(fn: (draft: Plan) => void, opts?: { skipHistory?: boolean; nextFrame?: FrameKey | null }) => {
+		(fn: (draft: Plan) => void, opts?: { skipHistory?: boolean; nextFrame?: FrameKey | null; preserveFrameDone?: boolean }) => {
 			const cur = planRef.current
 			if (!cur) return
 			const beforeStr = JSON.stringify(cur)
 			const draft: Plan = JSON.parse(beforeStr)
 			fn(draft)
+			if (!opts?.preserveFrameDone) {
+				const sharedLen = Math.min(cur.frames.length, draft.frames.length)
+				for (let i = 0; i < sharedLen; i++) {
+					if (draft.frames[i].done && frameContentKey(cur.frames[i]) !== frameContentKey(draft.frames[i])) {
+						delete draft.frames[i].done
+					}
+				}
+			}
 			const afterStr = JSON.stringify(draft)
 			if (afterStr === beforeStr) return
 			if (!opts?.skipHistory) {
@@ -342,78 +366,121 @@ export function App() {
 		scheduleSave()
 	}, [scheduleSave])
 
-	const collectExistingItems = (draft: Plan) => {
+	const collectMainItems = (draft: Plan) => {
 		const existing = new Map<string, FrameItem>()
 		for (const f of draft.frames) {
 			for (const x of f.items) existing.set(x.id, x)
 		}
+		return existing
+	}
+
+	const collectBurstItems = (draft: Plan) => {
+		const existing = new Map<string, FrameItem>()
 		for (const x of allBurstItems(draft.burst)) existing.set(x.id, x)
 		return existing
 	}
 
-	const detachFromDraft = (draft: Plan, ids: string[]) => {
+	const detachFromMain = (draft: Plan, ids: string[]) => {
 		const set = new Set(ids)
-		for (const f of draft.frames) f.items = f.items.filter(x => !set.has(x.id))
+		for (const f of draft.frames) {
+			const before = f.items.length
+			f.items = f.items.filter(x => !set.has(x.id))
+			if (f.items.length !== before) delete f.done
+		}
+	}
+
+	const detachFromBurst = (draft: Plan, ids: string[]) => {
+		const set = new Set(ids)
 		const norm = normalizeBurst(draft.burst)
 		for (const list of [norm.frames, norm.closing]) {
 			for (const card of list) {
+				const before = card.items.length
 				card.items = card.items.filter(x => !set.has(x.id))
+				if (card.items.length !== before) delete card.done
 				if (card.items.length === 1) delete card.layout
 			}
 		}
 		norm.frames = norm.frames.filter(c => c.items.length > 0)
 		norm.closing = norm.closing.filter(c => c.items.length > 0)
 		draft.burst = norm
+	}
+
+	const detachFromExcluded = (draft: Plan, ids: string[]) => {
+		const set = new Set(ids)
 		draft.excluded = draft.excluded.filter(id => !set.has(id))
 	}
 
 	const placeItems = useCallback(
 		(ids: string[], dest: FrameKey, insertBeforeIdx?: number) => {
-			if (!ids.length) return
+			const uniqueIds = [...new Set(ids)]
+			if (!uniqueIds.length) return
 			setSelected(new Set())
-			mutate(draft => {
-				if (dest !== BURST) {
-					while (draft.frames.length <= dest) draft.frames.push({ title: "", notes: "", items: [] })
+			if (dest === BURST) {
+				const cur = planRef.current
+				const existingBurstIds = cur ? new Set(allBurstItems(cur.burst).map(x => x.id)) : new Set<string>()
+				const toAdd = insertBeforeIdx === undefined ? uniqueIds.filter(id => !existingBurstIds.has(id)) : uniqueIds
+				if (!toAdd.length) {
+					toast("Already in the burst")
+					return
 				}
-				const existing = collectExistingItems(draft)
-				detachFromDraft(draft, ids)
-				const mapped = ids.map(id => existing.get(id) ?? { id })
-				if (dest === BURST) {
+				mutate(draft => {
+					const existingBurst = collectBurstItems(draft)
+					if (insertBeforeIdx !== undefined) detachFromBurst(draft, toAdd)
+					detachFromExcluded(draft, toAdd)
 					const norm = normalizeBurst(draft.burst)
-					const newCards = mapped.map(item => ({ items: [item] }))
+					const newCards = toAdd.map(id => ({ items: [existingBurst.get(id) ?? { id }] }))
 					if (insertBeforeIdx !== undefined) {
 						norm.frames.splice(insertBeforeIdx, 0, ...newCards)
 					} else {
 						norm.frames = sortBurstCardsByDate([...norm.frames, ...newCards], byId)
 					}
 					draft.burst = norm
-				} else {
-					const list = draft.frames[dest].items
-					if (insertBeforeIdx !== undefined) list.splice(insertBeforeIdx, 0, ...mapped)
-					else list.push(...mapped)
-				}
+				})
+				const keptFrame = toAdd.length === 1 ? placement.get(toAdd[0])?.frame : undefined
+				const keptNote = keptFrame !== undefined ? ` (kept in Frame ${pad(keptFrame + 1)})` : ""
+				toast(`${toAdd.length > 1 ? `${toAdd.length} items placed` : "Placed"} in ${namedSection(dest)}${keptNote}`, {
+					action: { label: "Undo", onClick: undo }
+				})
+				return
+			}
+			const keptInBurst = uniqueIds.length === 1 && Boolean(placement.get(uniqueIds[0])?.inBurst)
+			mutate(draft => {
+				while (draft.frames.length <= dest) draft.frames.push({ title: "", notes: "", items: [] })
+				const existingMain = collectMainItems(draft)
+				detachFromMain(draft, uniqueIds)
+				detachFromExcluded(draft, uniqueIds)
+				const mapped = uniqueIds.map(id => existingMain.get(id) ?? { id })
+				const list = draft.frames[dest].items
+				if (insertBeforeIdx !== undefined) list.splice(insertBeforeIdx, 0, ...mapped)
+				else list.push(...mapped)
 			})
-			toast(`${ids.length > 1 ? `${ids.length} items placed` : "Placed"} in ${namedSection(dest)}`, {
+			const keptNote = keptInBurst ? " (kept in Burst)" : ""
+			toast(`${uniqueIds.length > 1 ? `${uniqueIds.length} items placed` : "Placed"} in ${namedSection(dest)}${keptNote}`, {
 				action: { label: "Undo", onClick: undo }
 			})
 		},
-		[mutate, undo, byId]
+		[mutate, undo, byId, placement]
 	)
 
 	const insertFrameWithItems = useCallback(
 		(ids: string[], insertAt: number) => {
-			if (!ids.length) return
+			const uniqueIds = [...new Set(ids)]
+			if (!uniqueIds.length) return
 			setSelected(new Set())
 			let createdIdx = insertAt
-			mutate(draft => {
-				const existing = collectExistingItems(draft)
-				detachFromDraft(draft, ids)
-				const mapped = ids.map(id => existing.get(id) ?? { id })
-				const at = Math.max(0, Math.min(draft.frames.length, insertAt))
-				draft.frames.splice(at, 0, { title: "", notes: "", items: mapped })
-				createdIdx = at
-			})
-			toast(`Created Frame ${pad(createdIdx + 1)} (${ids.length} ${ids.length === 1 ? "item" : "items"})`, {
+			mutate(
+				draft => {
+					const existingMain = collectMainItems(draft)
+					detachFromMain(draft, uniqueIds)
+					detachFromExcluded(draft, uniqueIds)
+					const mapped = uniqueIds.map(id => existingMain.get(id) ?? { id })
+					const at = Math.max(0, Math.min(draft.frames.length, insertAt))
+					draft.frames.splice(at, 0, { title: "", notes: "", items: mapped })
+					createdIdx = at
+				},
+				{ preserveFrameDone: true }
+			)
+			toast(`Created Frame ${pad(createdIdx + 1)} (${uniqueIds.length} ${uniqueIds.length === 1 ? "item" : "items"})`, {
 				action: { label: "Undo", onClick: undo }
 			})
 		},
@@ -436,19 +503,25 @@ export function App() {
 
 	const handlePlaceInBurst = useCallback(
 		(ids: string[], target: { group: "main" | "closing"; mode: "insert" | "pair"; idx?: number }) => {
-			if (!ids.length) return
+			const uniqueIds = [...new Set(ids)]
+			if (!uniqueIds.length) return
+			const idSet = new Set(uniqueIds)
 			setSelected(new Set())
 			mutate(draft => {
-				const existing = collectExistingItems(draft)
+				const existingBurst = collectBurstItems(draft)
 				// Remember target card reference before detaching (in case one of the moved items was in another burst card)
 				const preNorm = normalizeBurst(draft.burst)
 				const preList = target.group === "main" ? preNorm.frames : preNorm.closing
-				const targetCardMarker = target.mode === "pair" && target.idx !== undefined ? preList[target.idx]?.items[0]?.id : undefined
+				const targetCardMarker =
+					target.mode === "pair" && target.idx !== undefined
+						? preList[target.idx]?.items.find(x => !idSet.has(x.id))?.id
+						: undefined
 
-				detachFromDraft(draft, ids)
+				detachFromBurst(draft, uniqueIds)
+				detachFromExcluded(draft, uniqueIds)
 				const norm = normalizeBurst(draft.burst)
 				const dstList = target.group === "main" ? norm.frames : norm.closing
-				const mapped = ids.map(id => existing.get(id) ?? { id })
+				const mapped = uniqueIds.map(id => existingBurst.get(id) ?? { id })
 
 				if (target.mode === "pair") {
 					const foundIdx = targetCardMarker
@@ -456,6 +529,7 @@ export function App() {
 						: (target.idx ?? -1)
 					if (foundIdx >= 0 && foundIdx < dstList.length) {
 						dstList[foundIdx].items.push(...mapped)
+						delete dstList[foundIdx].done
 					} else {
 						dstList.push({ items: mapped })
 					}
@@ -471,34 +545,50 @@ export function App() {
 				draft.burst = norm
 			})
 			const destLabel = target.group === "closing" ? "Closing Stack" : "Main Burst"
-			toast(target.mode === "pair" ? `Paired into ${destLabel} card` : `Added to ${destLabel}`, {
+			const keptFrame = uniqueIds.length === 1 ? placement.get(uniqueIds[0])?.frame : undefined
+			const keptNote = keptFrame !== undefined ? ` (kept in Frame ${pad(keptFrame + 1)})` : ""
+			toast(`${target.mode === "pair" ? `Paired into ${destLabel} card` : `Added to ${destLabel}`}${keptNote}`, {
 				action: { label: "Undo", onClick: undo }
 			})
 		},
-		[mutate, undo, byId]
+		[mutate, undo, byId, placement]
 	)
 
 	const unplaceItems = useCallback(
-		(ids: string[]) => {
+		(ids: string[], scope: UnplaceScope = "all") => {
 			if (!ids.length) return
+			const keptInBurst = scope === "main" && ids.length === 1 && Boolean(placement.get(ids[0])?.inBurst)
+			const keptInFrame = scope === "burst" && ids.length === 1 ? placement.get(ids[0])?.frame : undefined
 			setSelected(new Set())
-			mutate(draft => detachFromDraft(draft, ids))
-			toast(`Removed ${ids.length > 1 ? `${ids.length} items` : "item"} from frame`, {
+			mutate(draft => {
+				if (scope === "main" || scope === "all") detachFromMain(draft, ids)
+				if (scope === "burst" || scope === "all") detachFromBurst(draft, ids)
+			})
+			const where = scope === "burst" ? "burst" : scope === "main" ? "frame" : "timeline"
+			const keptNote = keptInBurst
+				? " (kept in Burst)"
+				: keptInFrame !== undefined
+					? ` (kept in Frame ${pad(keptInFrame + 1)})`
+					: ""
+			toast(`Removed ${ids.length > 1 ? `${ids.length} items` : "item"} from ${where}${keptNote}`, {
 				action: { label: "Undo", onClick: undo }
 			})
 		},
-		[mutate, undo]
+		[mutate, undo, placement]
 	)
 
 	const excludeItems = useCallback(
 		(ids: string[]) => {
-			if (!ids.length) return
+			const uniqueIds = [...new Set(ids)]
+			if (!uniqueIds.length) return
 			setSelected(new Set())
 			mutate(draft => {
-				detachFromDraft(draft, ids)
-				draft.excluded.push(...ids)
+				detachFromMain(draft, uniqueIds)
+				detachFromBurst(draft, uniqueIds)
+				detachFromExcluded(draft, uniqueIds)
+				draft.excluded.push(...uniqueIds)
 			})
-			toast(`Excluded ${ids.length > 1 ? `${ids.length} items` : "item"}`, {
+			toast(`Excluded ${uniqueIds.length > 1 ? `${uniqueIds.length} items` : "item"}`, {
 				action: { label: "Undo", onClick: undo }
 			})
 		},
@@ -509,17 +599,20 @@ export function App() {
 		(from: number, at: number, where: "over" | "gap-before" | "gap-after") => {
 			const to = at + (where === "gap-after" ? 1 : 0)
 			if (where === "over" ? from === at : to === from || to === from + 1) return
-			mutate(draft => {
-				const frames = draft.frames
-				if (from < 0 || from >= frames.length || at < 0 || at >= frames.length) return
-				if (where === "over") {
-					;[frames[from], frames[at]] = [frames[at], frames[from]]
-					return
-				}
-				const [moving] = frames.splice(from, 1)
-				const targetIdx = from < to ? to - 1 : to
-				frames.splice(targetIdx, 0, moving)
-			})
+			mutate(
+				draft => {
+					const frames = draft.frames
+					if (from < 0 || from >= frames.length || at < 0 || at >= frames.length) return
+					if (where === "over") {
+						;[frames[from], frames[at]] = [frames[at], frames[from]]
+						return
+					}
+					const [moving] = frames.splice(from, 1)
+					const targetIdx = from < to ? to - 1 : to
+					frames.splice(targetIdx, 0, moving)
+				},
+				{ preserveFrameDone: true }
+			)
 		},
 		[mutate]
 	)
@@ -527,11 +620,14 @@ export function App() {
 	const handleReorderFrame = useCallback(
 		(fromIdx: number, toIdx: number) => {
 			if (fromIdx === toIdx) return
-			mutate(draft => {
-				if (fromIdx < 0 || fromIdx >= draft.frames.length || toIdx < 0 || toIdx >= draft.frames.length) return
-				const [moved] = draft.frames.splice(fromIdx, 1)
-				draft.frames.splice(toIdx, 0, moved)
-			})
+			mutate(
+				draft => {
+					if (fromIdx < 0 || fromIdx >= draft.frames.length || toIdx < 0 || toIdx >= draft.frames.length) return
+					const [moved] = draft.frames.splice(fromIdx, 1)
+					draft.frames.splice(toIdx, 0, moved)
+				},
+				{ preserveFrameDone: true }
+			)
 			setActiveFrame(cur => {
 				if (typeof cur !== "number") return cur
 				if (cur === fromIdx) return toIdx
@@ -547,22 +643,25 @@ export function App() {
 		(op: "earlier" | "later" | "insert" | "delete", idx: number) => {
 			if (!planRef.current) return
 			let nextFrame: FrameKey | null = idx
-			mutate(draft => {
-				const frames = draft.frames
-				if (op === "earlier" && idx > 0) {
-					;[frames[idx - 1], frames[idx]] = [frames[idx], frames[idx - 1]]
-					nextFrame = idx - 1
-				} else if (op === "later" && idx < frames.length - 1) {
-					;[frames[idx + 1], frames[idx]] = [frames[idx], frames[idx + 1]]
-					nextFrame = idx + 1
-				} else if (op === "insert") {
-					frames.splice(idx + 1, 0, { title: "", notes: "", items: [] })
-					nextFrame = idx + 1
-				} else if (op === "delete") {
-					frames.splice(idx, 1)
-					nextFrame = frames.length ? Math.min(idx, frames.length - 1) : null
-				}
-			})
+			mutate(
+				draft => {
+					const frames = draft.frames
+					if (op === "earlier" && idx > 0) {
+						;[frames[idx - 1], frames[idx]] = [frames[idx], frames[idx - 1]]
+						nextFrame = idx - 1
+					} else if (op === "later" && idx < frames.length - 1) {
+						;[frames[idx + 1], frames[idx]] = [frames[idx], frames[idx + 1]]
+						nextFrame = idx + 1
+					} else if (op === "insert") {
+						frames.splice(idx + 1, 0, { title: "", notes: "", items: [] })
+						nextFrame = idx + 1
+					} else if (op === "delete") {
+						frames.splice(idx, 1)
+						nextFrame = frames.length ? Math.min(idx, frames.length - 1) : null
+					}
+				},
+				{ preserveFrameDone: true }
+			)
 			setActiveFrame(nextFrame)
 		},
 		[mutate]
@@ -716,25 +815,26 @@ export function App() {
 
 	const handleReplaceSlot = useCallback(
 		(frameIdx: number, slotIdx: number, newItemId: string) => {
-			const prevAt = placement.get(newItemId)
+			const prevPlace = placement.get(newItemId)
 			mutate(draft => {
 				const f = draft.frames[frameIdx]
 				if (!f) return
 				const shown = f.items.filter(x => byId.has(x.id))
 				const target = shown[slotIdx]
 				if (!target || target.id === newItemId) return
-				const existing = collectExistingItems(draft)
+				const existingMain = collectMainItems(draft)
 				const targetId = target.id
-				detachFromDraft(draft, [newItemId])
+				detachFromMain(draft, [newItemId])
+				detachFromExcluded(draft, [newItemId])
 				const realIdx = f.items.findIndex(x => x.id === targetId)
 				if (realIdx === -1) return
-				f.items[realIdx] = existing.get(newItemId) ?? { id: newItemId }
+				f.items[realIdx] = existingMain.get(newItemId) ?? { id: newItemId }
 			})
-			const fromNote =
-				prevAt !== undefined && prevAt !== frameIdx
-					? ` (moved from ${prevAt === BURST ? "Burst" : `Frame ${pad(prevAt + 1)}`})`
-					: ""
-			toast(`Replaced clip #${slotIdx + 1} in Frame ${pad(frameIdx + 1)}${fromNote}`, {
+			const notes: string[] = []
+			if (prevPlace?.frame !== undefined && prevPlace.frame !== frameIdx) notes.push(`moved from Frame ${pad(prevPlace.frame + 1)}`)
+			if (prevPlace?.inBurst) notes.push("kept in Burst")
+			const noteSuffix = notes.length ? ` (${notes.join(", ")})` : ""
+			toast(`Replaced clip #${slotIdx + 1} in Frame ${pad(frameIdx + 1)}${noteSuffix}`, {
 				action: { label: "Undo", onClick: undo }
 			})
 		},
@@ -843,12 +943,15 @@ export function App() {
 
 	const handleToggleDone = useCallback(
 		(idx: number) => {
-			mutate(draft => {
-				const f = draft.frames[idx]
-				if (!f) return
-				if (f.done) delete f.done
-				else f.done = true
-			})
+			mutate(
+				draft => {
+					const f = draft.frames[idx]
+					if (!f) return
+					if (f.done) delete f.done
+					else f.done = true
+				},
+				{ preserveFrameDone: true }
+			)
 		},
 		[mutate]
 	)
@@ -1085,10 +1188,13 @@ export function App() {
 	const viewerItem = viewerId ? byId.get(viewerId) ?? null : null
 	const viewerEntry = (() => {
 		if (!viewerId) return null
+		if (viewerFrame === BURST) return allBurstItems(plan.burst).find(x => x.id === viewerId) ?? null
+		if (typeof viewerFrame === "number") return plan.frames[viewerFrame]?.items.find(x => x.id === viewerId) ?? null
 		const at = placement.get(viewerId)
-		if (at === undefined) return null
-		const list = at === BURST ? allBurstItems(plan.burst) : (plan.frames[at]?.items ?? [])
-		return list.find(x => x.id === viewerId) ?? null
+		if (!at) return null
+		if (at.frame !== undefined) return plan.frames[at.frame]?.items.find(x => x.id === viewerId) ?? null
+		if (at.inBurst) return allBurstItems(plan.burst).find(x => x.id === viewerId) ?? null
+		return null
 	})()
 
 	const libraryDrawerEl = (
@@ -1433,9 +1539,12 @@ export function App() {
 																toast("The last frame has content. Delete it from its frame editor instead.")
 																return
 															}
-															mutate(d => {
-																d.frames.pop()
-															})
+															mutate(
+																d => {
+																	d.frames.pop()
+																},
+																{ preserveFrameDone: true }
+															)
 														}}
 														aria-label="Remove last empty frame"
 													>
@@ -1455,10 +1564,13 @@ export function App() {
 													if (n === plan.frames.length) return
 													const keep = Math.max(n, plan.frames.findLastIndex(f => !isBlankFrame(f)) + 1)
 													if (keep > n) toast(`Frame ${keep} has content, so the board stops at ${keep}.`)
-													mutate(d => {
-														while (d.frames.length < n) d.frames.push({ title: "", notes: "", items: [] })
-														d.frames.length = Math.max(keep, Math.min(d.frames.length, n))
-													})
+													mutate(
+														d => {
+															while (d.frames.length < n) d.frames.push({ title: "", notes: "", items: [] })
+															d.frames.length = Math.max(keep, Math.min(d.frames.length, n))
+														},
+														{ preserveFrameDone: true }
+													)
 												}}
 												aria-label="Board frame count"
 												className="w-11 bg-transparent text-center font-mono text-xs text-foreground outline-none tabular-nums"
@@ -1469,7 +1581,7 @@ export function App() {
 													<Button
 														variant="ghost"
 														size="icon-xs"
-														onClick={() => mutate(d => d.frames.push({ title: "", notes: "", items: [] }))}
+														onClick={() => mutate(d => d.frames.push({ title: "", notes: "", items: [] }), { preserveFrameDone: true })}
 														aria-label="Add frame at end"
 													>
 														<Plus className="h-3 w-3" />
@@ -1676,6 +1788,7 @@ export function App() {
 						onClose={closeViewer}
 						onNavigate={setViewerId}
 						onPlace={placeItems}
+						onUnplace={unplaceItems}
 						onSetTrim={handleSetTrim}
 						onSetStill={handleSetStill}
 					/>
@@ -1699,9 +1812,12 @@ export function App() {
 									size="sm"
 									onClick={() => {
 										setPruneConfirmOpen(false)
-										mutate(d => {
-											d.frames = d.frames.filter(f => !isBlankFrame(f))
-										})
+										mutate(
+											d => {
+												d.frames = d.frames.filter(f => !isBlankFrame(f))
+											},
+											{ preserveFrameDone: true }
+										)
 									}}
 								>
 									Remove empty

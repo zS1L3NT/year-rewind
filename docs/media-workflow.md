@@ -100,7 +100,7 @@ Organizing items:
 | Insert a frame between others | Drag its card to the left or right edge of a card, where an orange bar marks the gap. The frames after the gap shift right until the next empty frame absorbs the shift. |
 | Add to the burst | B, the **Burst** button, or drag onto the Burst strip at the top of the board. Shots join the end of the burst. Click the strip to open it and drag shots to reorder. In the viewer, B adds the item and moves to the next one. |
 | Reorder inside a frame | Open the frame and drag its items. The order is kept in `frames.json`. |
-| Move to another frame | Double-click it in the frame view, type the new frame number and press Enter. Or find it in the library under All or Placed and place it again. An item lives in one frame only. |
+| Move to another frame | Double-click it in the frame view, type the new frame number and press Enter. Or find it in the library under All or Placed and place it again. An item lives in one main frame at a time, and can also live in the burst simultaneously. |
 | Unplace | ⌫, the ✕ on an item in a frame or burst view, or drag it back onto the library. |
 | Exclude from the rewind | X. Excluded items leave the Unplaced list but stay recoverable under Excluded. |
 | Open a frame | Click its card. ← and → step to the neighbouring frames, and Esc goes back to the board. |
@@ -148,7 +148,7 @@ Every change saves to `src/<year>/frames.json` within half a second, and the hea
 - `target` is the number of frames the final rewind should have. `frames` may be longer while sorting. Steps 3 and 4 assume the board has been cut down to `target`.
 - `items` are in display order. Each `id` refers to a `library.json` item.
 - `burst` is the fast timeline: a run of shots shown in quick succession, one at a time, in `items` order, apart from the 80 frames (the rapid-fire drafts in `src/<year>/drafts/` show the idea). It is not a frame and does not count toward `target`. Older plans without it get an empty one when the organizer loads them.
-- An id appears at most once across all frames, `burst` and `excluded`.
+- An id appears at most once across all main frames and at most once in `burst` (an item can be placed in both a main frame and the burst at the same time). Items in `excluded` appear in neither.
 - Items are objects, not bare ids, so steps 3 and 4 can add per-placement fields. The organizer keeps fields it does not know about.
 
 ## Step 3: Trim and Crop

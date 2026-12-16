@@ -1,16 +1,16 @@
 import * as DialogPrimitive from "@radix-ui/react-dialog"
-import { ChevronLeft, ChevronRight, ImageOff, X } from "lucide-react"
+import { ChevronLeft, ChevronRight, ImageOff, Sparkles, X } from "lucide-react"
 import { useEffect, useRef, useState } from "react"
 import { MediaBadge } from "@/components/MediaBadge"
 import { Button } from "@/components/ui/button"
-import { BURST, type FrameItem, type FrameKey, type LibraryItem, type Plan } from "@/lib/types"
+import { BURST, type FrameItem, type FrameKey, type ItemPlacement, type LibraryItem, type Plan, type UnplaceScope } from "@/lib/types"
 import { clock, cn, mediaSrc, pad } from "@/lib/utils"
 import { InlineTrimBar } from "./InlineTrimBar"
 
 interface LightboxViewerProps {
 	item: LibraryItem
 	entry: FrameItem | null
-	placement: Map<string, FrameKey>
+	placement: Map<string, ItemPlacement>
 	plan: Plan
 	browsingList: string[]
 	viewerFrame: FrameKey | null
@@ -18,6 +18,7 @@ interface LightboxViewerProps {
 	onClose: () => void
 	onNavigate: (id: string) => void
 	onPlace: (ids: string[], dest: FrameKey) => void
+	onUnplace: (ids: string[], scope?: UnplaceScope) => void
 	onSetTrim: (itemId: string, trim: { start: number; end: number } | undefined) => void
 	onSetStill: (itemId: string, still: boolean) => void
 }
@@ -33,6 +34,7 @@ export function LightboxViewer({
 	onClose,
 	onNavigate,
 	onPlace,
+	onUnplace,
 	onSetTrim,
 	onSetStill
 }: LightboxViewerProps) {
@@ -58,6 +60,15 @@ export function LightboxViewer({
 	const at = placement.get(item.id)
 	const isExcluded = plan.excluded.includes(item.id)
 	const moving = item.kind === "video" || Boolean(entry && !entry.still)
+	const whereText = at
+		? at.frame !== undefined && at.inBurst
+			? `In Frame ${pad(at.frame + 1)} · Burst`
+			: at.frame !== undefined
+				? `In Frame ${pad(at.frame + 1)}`
+				: "In Burst"
+		: isExcluded
+			? "Excluded"
+			: "Unplaced"
 
 	// Start playback at trim start when opened
 	useEffect(() => {
@@ -207,10 +218,25 @@ export function LightboxViewer({
 						{viewerFrame !== null ? ` in ${viewerFrame === BURST ? "Burst" : `Frame ${pad(viewerFrame + 1)}`}` : ""}
 					</span>
 				)}
-				<span className={cn("font-medium", at !== undefined && "text-primary")}>
-					{at !== undefined ? `In ${at === BURST ? "Burst" : `Frame ${pad(at + 1)}`}` : isExcluded ? "Excluded" : "Unplaced"}
+				<span className={cn("font-medium", at && "text-primary")}>
+					{whereText}
 				</span>
 				<div className="flex-1" />
+				<Button
+					variant={at?.inBurst ? "secondary" : "ghost"}
+					size="xs"
+					onClick={() => (at?.inBurst ? onUnplace([item.id], "burst") : onPlace([item.id], BURST))}
+					title={at?.inBurst ? "Remove from Burst" : "Also add to Burst (B)"}
+					className={cn(
+						"h-6 border px-2 text-[11px]",
+						at?.inBurst
+							? "border-sky-400/45 bg-sky-500/15 text-sky-300 hover:bg-sky-500/25"
+							: "border-border text-muted-foreground hover:text-foreground"
+					)}
+				>
+					<Sparkles className="h-3 w-3" />
+					<span>{at?.inBurst ? "In Burst" : "+ Burst"}</span>
+				</Button>
 				<label className="inline-flex items-center gap-1.5">
 					<span>Frame</span>
 					<input

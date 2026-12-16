@@ -14,7 +14,7 @@ import { toast } from "sonner"
 import { MediaBadge } from "@/components/MediaBadge"
 import { Button } from "@/components/ui/button"
 import { Slider } from "@/components/ui/slider"
-import { BURST, type FrameKey, type MediaKind, type YearPhotoItem, type YearPhotosResponse } from "@/lib/types"
+import { type ItemPlacement, type MediaKind, type YearPhotoItem, type YearPhotosResponse } from "@/lib/types"
 import { clock, cn, pad } from "@/lib/utils"
 
 type AlbumFilter = "all" | "not-in-album" | "in-album"
@@ -34,7 +34,7 @@ export interface YearPickerSummary {
 interface YearPhotoPickerProps {
 	year: string
 	importedIds: Set<string>
-	placement: Map<string, FrameKey>
+	placement: Map<string, ItemPlacement>
 	reloadToken: number
 	onSummaryChange: (summary: YearPickerSummary) => void
 }
@@ -46,7 +46,7 @@ interface PhotoTileProps {
 	dimUnselected: boolean
 	pending: boolean
 	imported: boolean
-	placedAt?: FrameKey
+	placedAt?: ItemPlacement
 	onToggle: (item: YearPhotoItem, e: React.MouseEvent) => void
 	onPreview: (id: string) => void
 	onFocus: (id: string) => void
@@ -148,14 +148,14 @@ const PhotoTile = memo(function PhotoTile({
 						♥
 					</span>
 				)}
-				{placedAt !== undefined && (
-					<span
-						className={cn(
-							"rounded px-1 py-0.5 font-mono text-[9px] font-bold leading-none text-black tabular-nums",
-							placedAt === BURST ? "bg-sky-400" : "bg-primary"
-						)}
-					>
-						{placedAt === BURST ? "B" : `F${pad(placedAt + 1)}`}
+				{placedAt?.frame !== undefined && (
+					<span className="rounded bg-primary px-1 py-0.5 font-mono text-[9px] font-bold leading-none text-black tabular-nums">
+						F{pad(placedAt.frame + 1)}
+					</span>
+				)}
+				{placedAt?.inBurst && (
+					<span className="rounded bg-sky-400 px-1 py-0.5 font-mono text-[9px] font-bold leading-none text-black tabular-nums">
+						B
 					</span>
 				)}
 				{isUnsyncedAdd && (
@@ -396,7 +396,12 @@ export function YearPhotoPicker({
 				const placedHit = ids.filter(id => placement.has(id))
 				if (placedHit.length > 0) {
 					const firstAt = placement.get(placedHit[0])!
-					const where = firstAt === BURST ? "the Burst" : `Frame ${pad(firstAt + 1)}`
+					const where =
+						firstAt.frame !== undefined && firstAt.inBurst
+							? `Frame ${pad(firstAt.frame + 1)} & Burst`
+							: firstAt.frame !== undefined
+								? `Frame ${pad(firstAt.frame + 1)}`
+								: "the Burst"
 					toast.warning(
 						placedHit.length === 1
 							? `Removed from ${albumName} — currently placed in ${where}`
@@ -953,11 +958,14 @@ export function YearPhotoPicker({
 							<span className="truncate font-medium text-foreground">{previewItem.filename}</span>
 							<span className="hidden text-muted-foreground sm:inline">{formatDateTime(previewItem.date)}</span>
 							{previewItem.favorite && <span className="text-rose-400">♥</span>}
-							{placement.has(previewItem.id) && (
+							{placement.get(previewItem.id)?.frame !== undefined && (
 								<span className="rounded bg-primary/20 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-primary">
-									{placement.get(previewItem.id) === BURST
-										? "In Burst"
-										: `Frame ${pad((placement.get(previewItem.id) as number) + 1)}`}
+									Frame {pad(placement.get(previewItem.id)!.frame! + 1)}
+								</span>
+							)}
+							{placement.get(previewItem.id)?.inBurst && (
+								<span className="rounded bg-sky-500/20 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-sky-300">
+									In Burst
 								</span>
 							)}
 						</div>

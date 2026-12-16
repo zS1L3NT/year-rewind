@@ -4,6 +4,7 @@ import {
 	ArrowLeftRight,
 	ArrowUp,
 	ArrowUpToLine,
+	CheckCircle2,
 	ChevronDown,
 	CircleDot,
 	Combine,
@@ -40,7 +41,7 @@ import {
 } from "@/lib/burst"
 import { defaultBubbles, isBubbleLayout, resolveLayout } from "@/lib/layouts"
 import { OUTRO_BEATS, RAPID_BEATS } from "@/lib/rewindTiming"
-import type { BurstCard, BurstPatternId, BurstPlacement, Frame, LibraryItem, NormalizedBurst } from "@/lib/types"
+import type { BurstCard, BurstPatternId, BurstPlacement, Frame, ItemPlacement, LibraryItem, NormalizedBurst } from "@/lib/types"
 import { useFlipSort } from "@/lib/useFlipSort"
 import { cn, pad, round2 } from "@/lib/utils"
 import { BurstPatternPanel, type BurstSelection, BurstStageCanvas } from "./BurstStagePreview"
@@ -55,6 +56,7 @@ interface BurstOrderViewProps {
 	year: string
 	mainFrameCount: number
 	byId: Map<string, LibraryItem>
+	placement: Map<string, ItemPlacement>
 	backdropFrame?: Frame
 	selection: BurstSelection | null
 	onSelect: (sel: BurstSelection | null) => void
@@ -83,6 +85,7 @@ export function BurstOrderView({
 	year,
 	mainFrameCount,
 	byId,
+	placement,
 	backdropFrame,
 	selection,
 	onSelect,
@@ -270,6 +273,7 @@ export function BurstOrderView({
 			const next = arr[idx + 1]
 			if (!current || !next) return
 			current.items.push(...next.items)
+			delete current.done
 			arr.splice(idx + 1, 1)
 		})
 		onSelect({ group, idx })
@@ -281,6 +285,7 @@ export function BurstOrderView({
 			const card = arr[cardIdx]
 			if (!card || card.items.length <= 1 || slotIdx < 0 || slotIdx >= card.items.length) return
 			const [removed] = card.items.splice(slotIdx, 1)
+			delete card.done
 			if (card.items.length === 1) delete card.layout
 			arr.splice(cardIdx + 1, 0, { items: [removed] })
 		})
@@ -293,7 +298,14 @@ export function BurstOrderView({
 		onMutateBurst(draft => {
 			const arr = group === "main" ? draft.frames : draft.closing
 			const card = arr[idx]
-			if (card) fn(card)
+			if (!card) return
+			const { done: _b, ...beforeRest } = card
+			const before = JSON.stringify(beforeRest)
+			fn(card)
+			if (card.done) {
+				const { done: _a, ...afterRest } = card
+				if (JSON.stringify(afterRest) !== before) delete card.done
+			}
 		}, skipHistory)
 	}
 
@@ -506,6 +518,7 @@ export function BurstOrderView({
 							>
 								{group === "closing" ? `C${idx + 1}` : pad(idx + 1)}
 							</span>
+							{card.done && <CheckCircle2 className="h-3 w-3 shrink-0 text-emerald-400" />}
 							{hasStillTime && <Film className="h-2.5 w-2.5 shrink-0 text-sky-300" />}
 							{group === "main" && card.placement && <MapPin className="h-2.5 w-2.5 shrink-0 text-primary" />}
 						</span>
@@ -534,7 +547,10 @@ export function BurstOrderView({
 						<div className="flex items-center justify-between border-b border-border/60 px-2.5 py-2 text-[11px] font-medium text-muted-foreground">
 							<span>Burst</span>
 							<span className="tabular-nums">
-								<span className="text-sky-300">{burst.frames.length}</span>+{burst.closing.length}
+								<span className="text-emerald-400">
+									{burst.frames.filter(c => c.done).length + burst.closing.filter(c => c.done).length}
+								</span>
+								/{burst.frames.length + burst.closing.length} done
 							</span>
 						</div>
 
@@ -765,6 +781,7 @@ export function BurstOrderView({
 											if (!m) return null
 											const isSlotSelected = selectedSlot === idx
 											const role = cardIsBubble ? (idx === 0 ? "Main" : `B${idx}`) : String(idx + 1)
+											const mainFrameIdx = placement.get(x.id)?.frame
 											const showBefore = imageDropTarget?.idx === idx && imageDropTarget.side === "before"
 											const showAfter = imageDropTarget?.idx === idx && imageDropTarget.side === "after"
 											return (
@@ -883,6 +900,14 @@ export function BurstOrderView({
 																		{Math.round(x.zoom * 100)}%
 																	</span>
 																)}
+																{mainFrameIdx !== undefined && (
+																	<span
+																		title={`Also in Frame ${pad(mainFrameIdx + 1)}`}
+																		className="inline-flex items-center rounded border border-primary/40 bg-primary/15 px-1 py-0.5 font-mono text-[9px] font-semibold leading-none text-primary tabular-nums"
+																	>
+																		F{pad(mainFrameIdx + 1)}
+																	</span>
+																)}
 															</div>
 														</div>
 													</button>
@@ -960,7 +985,11 @@ export function BurstOrderView({
 																	<X className="h-3.5 w-3.5" />
 																</Button>
 															</TooltipTrigger>
-															<TooltipContent>Remove from burst (back to unplaced)</TooltipContent>
+															<TooltipContent>
+																{mainFrameIdx !== undefined
+																	? `Remove from burst (stays in Frame ${pad(mainFrameIdx + 1)})`
+																	: "Remove from burst (back to unplaced)"}
+															</TooltipContent>
 														</Tooltip>
 													</div>
 												</div>
