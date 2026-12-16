@@ -46,6 +46,8 @@ interface InlineTrimBarProps {
 	item: LibraryItem
 	entry: FrameItem | null
 	videoEl: HTMLVideoElement | null
+	/** When videoEl is an AI-interpolated preview (0..duration for the saved trim window), map seeks and playhead accordingly */
+	interpDuration?: number
 	title?: string
 	compact?: boolean
 	enableShortcuts?: boolean
@@ -65,6 +67,7 @@ export function InlineTrimBar({
 	item,
 	entry,
 	videoEl,
+	interpDuration,
 	title,
 	compact = false,
 	enableShortcuts = true,
@@ -88,6 +91,30 @@ export function InlineTrimBar({
 
 	const savedStart = entry?.trim?.start ?? 0
 	const savedEnd = entry?.trim?.end ?? duration
+	const savedSpan = Math.max(0.05, savedEnd - savedStart)
+
+	const videoElRef = useRef<HTMLVideoElement | null>(videoEl)
+	videoElRef.current = videoEl
+	const interpDurationRef = useRef<number | undefined>(interpDuration)
+	interpDurationRef.current = interpDuration
+
+	const toVideoTime = useCallback(
+		(clipT: number) => {
+			const idur = interpDurationRef.current
+			if (!idur) return clipT
+			const maxT = idur > 0.02 ? idur - 0.01 : idur
+			return clamp(((clipT - savedStart) / savedSpan) * idur, 0, maxT)
+		},
+		[savedStart, savedSpan]
+	)
+	const fromVideoTime = useCallback(
+		(vidT: number) => {
+			const idur = interpDurationRef.current
+			if (!idur) return vidT
+			return clamp(savedStart + (vidT / idur) * savedSpan, savedStart, savedEnd)
+		},
+		[savedStart, savedEnd, savedSpan]
+	)
 
 	const [dragRange, setDragRange] = useState<{ start: number; end: number } | null>(null)
 	useEffect(() => {
@@ -95,6 +122,9 @@ export function InlineTrimBar({
 	}, [dragRange, onDragRange])
 	useEffect(() => () => onDragRange?.(null), [onDragRange])
 	const [playhead, setPlayhead] = useState(savedStart)
+	const playheadRef = useRef(playhead)
+	playheadRef.current = playhead
+	const scrubbingRef = useRef(false)
 	const [paused, setPaused] = useState(true)
 
 	// Fine-grain timeline zoom & viewport state [viewStart, viewStart + viewSpan].
@@ -128,6 +158,7 @@ export function InlineTrimBar({
 		setZoom(next.zoom)
 		setViewStart(next.viewStart)
 		setDragRange(null)
+		setPlayhead(s)
 		setFilmRange({ start: next.viewStart, end: next.viewStart + nextSpan })
 		setRenderedRange({ start: next.viewStart, end: next.viewStart + nextSpan })
 	}, [item.id, duration])
@@ -217,19 +248,19 @@ export function InlineTrimBar({
 				togglePlay()
 			} else if (key === "i" && !locked) {
 				e.preventDefault()
-				const t = videoEl.currentTime
+				const t = fromVideoTime(videoEl.currentTime)
 				if (t > end - MIN_CLIP) toast("Clip must be at least 0.2s long")
 				else commitTrim(t, end)
 			} else if (key === "o" && !locked) {
 				e.preventDefault()
-				const t = videoEl.currentTime
+				const t = fromVideoTime(videoEl.currentTime)
 				if (t < start + MIN_CLIP) toast("Clip must be at least 0.2s long")
 				else commitTrim(start, t)
 			}
 		}
 		window.addEventListener("keydown", onKeyDown)
 		return () => window.removeEventListener("keydown", onKeyDown)
-	}, [enableShortcuts, isLive, locked, moving, videoEl, start, end, togglePlay, commitTrim, onSetStill])
+	}, [enableShortcuts, isLive, locked, moving, videoEl, start, end, togglePlay, commitTrim, onSetStill, fromVideoTime])
 
 	// Native wheel listener on track for pinch/Cmd-scroll zoom & horizontal pan when zoomed.
 	const pinchRawRef = useRef(zoom)
@@ -327,23 +358,37 @@ export function InlineTrimBar({
 		}
 	}, [item.id, item.proxy, moving, compact, duration, filmRange.start, filmRange.end])
 
-	// Sync playhead and loop inside [start, end] (skipping auto-loop when the master beat clock owns looping)
+	// Preserve playhead position when toggling between AI interpolated preview and Original proxy while paused.
+	useEffect(() => {
+		if (!videoEl || !duration || !videoEl.paused) return
+		const target = toVideoTime(playheadRef.current)
+		const seekNow = () => {
+			if (Math.abs(videoEl.currentTime - target) > 0.005) videoEl.currentTime = target
+		}
+		if (videoEl.readyState >= 1) seekNow()
+		else videoEl.addEventListener("loadedmetadata", seekNow, { once: true })
+		return () => videoEl.removeEventListener("loadedmetadata", seekNow)
+	}, [videoEl, interpDuration, duration, toVideoTime])
+
+	// Sync playhead and loop inside [start, end] (skipping auto-loop when the master beat clock or interpolated preview owns looping)
 	useEffect(() => {
 		if (!videoEl || !duration) return
 		let raf = 0
 		const tick = () => {
-			if (moving && !dragRange && !disableAutoLoop && !videoEl.paused) {
+			if (moving && !dragRange && !disableAutoLoop && !interpDuration && !videoEl.paused) {
 				if (videoEl.currentTime >= end - 0.02 || videoEl.currentTime < start - 0.25) {
 					videoEl.currentTime = start
 				}
 			}
-			setPlayhead(videoEl.currentTime)
+			if (!dragRange && !scrubbingRef.current && videoEl.readyState >= 1 && !videoEl.seeking) {
+				setPlayhead(fromVideoTime(videoEl.currentTime))
+			}
 			setPaused(videoEl.paused)
 			raf = requestAnimationFrame(tick)
 		}
 		raf = requestAnimationFrame(tick)
 		return () => cancelAnimationFrame(raf)
-	}, [videoEl, duration, moving, dragRange, disableAutoLoop, start, end])
+	}, [videoEl, duration, moving, dragRange, disableAutoLoop, interpDuration, start, end, fromVideoTime])
 
 	const handleTrackPointerDown = (e: React.PointerEvent) => {
 		if (e.button !== 0 || !trackRef.current || !duration) return
@@ -355,14 +400,19 @@ export function InlineTrimBar({
 		const handle = target.closest<HTMLElement>("[data-handle]")?.dataset.handle as "in" | "out" | "move" | undefined
 		const mode = !locked && handle ? handle : "seek"
 		const wasPlaying = playing ?? (videoEl ? !videoEl.paused : false)
+		scrubbingRef.current = true
 		if (mode !== "seek") {
 			onPause?.()
+			videoEl?.pause()
+		} else {
+			// Pause the underlying video while scrubbing so playback looping never fights the playhead at the end edge.
 			videoEl?.pause()
 		}
 
 		let curStart = start
 		let curEnd = end
 		let curViewStart = clampedViewStart
+		let lastT = start
 		const origLen = curEnd - curStart
 		const downTime = clamp(curViewStart + ((e.clientX - rect.left) / rect.width) * viewSpan, 0, duration)
 		const moveOffset = downTime - curStart
@@ -382,29 +432,28 @@ export function InlineTrimBar({
 				}
 			}
 			const t = toTime(clientX)
+			lastT = t
+			const liveVideo = videoElRef.current
 			if (mode === "in") {
 				curStart = Math.min(t, curEnd - MIN_CLIP)
 				setDragRange({ start: curStart, end: curEnd })
-				if (videoEl) smoothSeek(videoEl, curStart)
+				if (liveVideo && !interpDurationRef.current) smoothSeek(liveVideo, curStart)
 				setPlayhead(curStart)
 			} else if (mode === "out") {
 				curEnd = Math.max(t, curStart + MIN_CLIP)
 				setDragRange({ start: curStart, end: curEnd })
-				if (videoEl) smoothSeek(videoEl, curEnd)
+				if (liveVideo && !interpDurationRef.current) smoothSeek(liveVideo, curEnd)
 				setPlayhead(curEnd)
 			} else if (mode === "move") {
 				curStart = clamp(t - moveOffset, 0, Math.max(0, duration - origLen))
 				curEnd = curStart + origLen
 				setDragRange({ start: curStart, end: curEnd })
-				if (videoEl) smoothSeek(videoEl, curStart)
+				if (liveVideo && !interpDurationRef.current) smoothSeek(liveVideo, curStart)
 				setPlayhead(curStart)
 			} else {
 				// Scrub freely across the clip to preview any frame; pause if scrubbing outside the active trim range.
-				if (t < curStart || t > curEnd) {
-					onPause?.()
-					videoEl?.pause()
-				}
-				if (videoEl) smoothSeek(videoEl, t)
+				if (t < curStart || t > curEnd) onPause?.()
+				if (liveVideo) smoothSeek(liveVideo, toVideoTime(t))
 				setPlayhead(t)
 			}
 		}
@@ -412,16 +461,20 @@ export function InlineTrimBar({
 		const onMove = (ev: PointerEvent) => updateAt(ev.clientX)
 		const onUp = () => {
 			track.removeEventListener("pointermove", onMove)
+			scrubbingRef.current = false
 			setDragRange(null)
+			const liveVideo = videoElRef.current
 			if (mode !== "seek") {
 				commitTrim(curStart, curEnd)
-				if (videoEl) {
-					videoEl.currentTime = curStart
+				if (liveVideo) {
+					liveVideo.currentTime = interpDurationRef.current ? 0 : curStart
 					if (wasPlaying) {
 						if (onTogglePlay && !playing) onTogglePlay()
-						else videoEl.play().catch(() => {})
+						else liveVideo.play().catch(() => {})
 					}
 				}
+			} else if (wasPlaying && lastT >= curStart && lastT <= curEnd) {
+				liveVideo?.play().catch(() => {})
 			}
 		}
 

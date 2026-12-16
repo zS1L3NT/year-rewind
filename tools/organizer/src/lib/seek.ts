@@ -4,9 +4,11 @@ const pendingSeeks = new WeakMap<HTMLVideoElement, number>()
 
 export const smoothSeek = (video: HTMLVideoElement, targetTime: number) => {
 	if (!Number.isFinite(targetTime) || video.readyState < 1) return
-	const clamped = Math.max(0, Math.min(video.duration || targetTime, targetTime))
+	// Stay slightly before exact duration so `<video loop>` lands on the last frame instead of wrapping to 0.
+	const maxTime = video.duration > 0.02 ? video.duration - 0.01 : video.duration || targetTime
+	const clamped = Math.max(0, Math.min(maxTime, targetTime))
 	if (!video.seeking) {
-		video.currentTime = clamped
+		if (Math.abs(video.currentTime - clamped) > 0.004) video.currentTime = clamped
 		return
 	}
 	// Decoder is already mid-seek: store only the latest target and flush once it finishes.
@@ -18,7 +20,7 @@ export const smoothSeek = (video: HTMLVideoElement, targetTime: number) => {
 			() => {
 				const next = pendingSeeks.get(video)
 				pendingSeeks.delete(video)
-				if (next !== undefined && Math.abs(video.currentTime - next) > 0.015) {
+				if (next !== undefined && Math.abs(video.currentTime - next) > 0.004) {
 					video.currentTime = next
 				}
 			},

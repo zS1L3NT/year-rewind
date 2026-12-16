@@ -318,19 +318,19 @@ export function FrameEditor({
 		}
 	}, [interpClips])
 	const stageInterp = useMemo(() => {
-		if (showOriginal) return undefined
+		if (showOriginal || liveTrim) return undefined
 		const ready = interpClips.flatMap(c => {
 			const src = interpPreviews[c.key]?.src
 			return src ? [[c.id, { src, duration: c.frames / 60 }] as const] : []
 		})
 		return ready.length ? new Map(ready) : undefined
-	}, [interpClips, interpPreviews, showOriginal])
+	}, [interpClips, interpPreviews, showOriginal, liveTrim])
 
-	// Bind the inline trim bar directly to the selected clip's <video> element on the 9:16 stage.
+	// Bind the inline trim bar directly to the selected clip's <video> element on the 9:16 stage (proxy or interpolated).
 	const activeClipId = sectionItems.filter(x => byId.has(x.id))[selectedSlot]?.id
 	const activeClipStill = sectionItems.filter(x => byId.has(x.id))[selectedSlot]?.still
 	useEffect(() => {
-		const el = stageWrapRef.current?.querySelector<HTMLVideoElement>(`video[data-slot="${selectedSlot}"]:not([data-interp])`) ?? null
+		const el = stageWrapRef.current?.querySelector<HTMLVideoElement>(`video[data-slot="${selectedSlot}"]`) ?? null
 		setActiveStageVideo(prev => (prev === el ? prev : el))
 	}, [frameKey, selectedSlot, activeClipId, activeClipStill, sectionItems.length, stageInterp])
 
@@ -434,7 +434,7 @@ export function FrameEditor({
 	const hasMotion = timing.clips.length > 0
 	const currentBeatWindow = timing.beat
 	const activeBeatMode = beatMode && currentBeatWindow.inTarget
-	const fullFrameDuration = Math.max(0, ...timing.clips.map(c => c.rawDur))
+	const fullFrameDuration = Math.max(0, ...timing.clips.map(c => stageInterp?.get(c.id)?.duration ?? c.rawDur))
 	// When Beat Timing toggle is ON, the Master Frame Scrubber shows the exact real beat duration (e.g. 0.37s)
 	// with every clip sped up on its own (data-speed) so its whole trim plays inside the beat.
 	const timelineDuration = activeBeatMode ? currentBeatWindow.duration : fullFrameDuration
@@ -517,6 +517,11 @@ export function FrameEditor({
 		e.preventDefault()
 		const track = masterTrackRef.current
 		const rect = track.getBoundingClientRect()
+		const wasPlaying = playing
+		if (wasPlaying) {
+			stageWrapRef.current?.querySelectorAll<HTMLVideoElement>("video").forEach(v => v.pause())
+			songAudioRef.current?.pause()
+		}
 		const updateAt = (clientX: number) => {
 			const t = clamp(((clientX - rect.left) / rect.width) * timelineDuration, 0, timelineDuration)
 			setMasterTime(t)
@@ -526,7 +531,13 @@ export function FrameEditor({
 			}
 		}
 		const onMove = (ev: PointerEvent) => updateAt(ev.clientX)
-		const onUp = () => track.removeEventListener("pointermove", onMove)
+		const onUp = () => {
+			track.removeEventListener("pointermove", onMove)
+			if (wasPlaying) {
+				stageWrapRef.current?.querySelectorAll<HTMLVideoElement>("video").forEach(v => v.play().catch(() => {}))
+				if (activeBeatMode) songAudioRef.current?.play().catch(() => {})
+			}
+		}
 		track.setPointerCapture(e.pointerId)
 		track.addEventListener("pointermove", onMove)
 		track.addEventListener("pointerup", onUp, { once: true })
@@ -1792,6 +1803,7 @@ export function FrameEditor({
 												item={selectedLib}
 												entry={selectedEntry}
 												videoEl={activeStageVideo}
+												interpDuration={stageInterp?.get(selectedLib.id)?.duration}
 												title={selectedLib.kind === "live" ? "Live Trim" : "Trim"}
 												compact
 												enableShortcuts={!effectiveModalOpen}

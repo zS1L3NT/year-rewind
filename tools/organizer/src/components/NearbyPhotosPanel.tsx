@@ -172,8 +172,8 @@ const NearbyTile = memo(function NearbyTile({
 				inThisFrame
 					? "ring-2 ring-primary ring-inset"
 					: imported
-						? "ring-1 ring-border/80 hover:ring-foreground/50"
-						: "ring-1 ring-border/40 hover:ring-foreground/50"
+						? "ring-1 ring-inset ring-border/80 hover:ring-foreground/50"
+						: "ring-1 ring-inset ring-border/40 hover:ring-foreground/50"
 			)}
 		>
 			<img
@@ -183,7 +183,7 @@ const NearbyTile = memo(function NearbyTile({
 				draggable={false}
 				alt={item.filename}
 				className={cn(
-					"pointer-events-none h-full w-full object-cover transition-opacity duration-150",
+					"pointer-events-none h-full w-full object-contain transition-opacity duration-150",
 					excluded && "opacity-45 grayscale",
 					importing && "opacity-40"
 				)}
@@ -808,7 +808,7 @@ export function NearbyPhotosPanel({
 													</div>
 												)}
 												<div
-													className="grid gap-1.5"
+													className="grid gap-1.5 p-0.5"
 													style={{ gridTemplateColumns: "repeat(auto-fill, minmax(74px, 1fr))" }}
 												>
 													{groupItems.map(item => {

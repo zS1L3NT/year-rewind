@@ -440,6 +440,7 @@ function FrameCanvasInner({
 				)}
 				{showVideo && m.proxy && !interp && (
 					<video
+						key={`proxy-${x.id}`}
 						data-slot={slotIdx}
 						src={mediaSrc(m.proxy)}
 						data-start={x.trim?.start ?? 0}
@@ -686,5 +687,6 @@ export const FrameCanvas = memo(
 				prev.bubblePanMode === next.bubblePanMode &&
 				prev.scrubbingSlot === next.scrubbingSlot &&
 				prev.scrubTime === next.scrubTime &&
-				prev.selectedSlot === next.selectedSlot))
+				prev.selectedSlot === next.selectedSlot &&
+				prev.interpolated === next.interpolated))
 )
