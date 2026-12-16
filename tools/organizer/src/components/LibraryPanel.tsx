@@ -1,8 +1,9 @@
-import { Plus, X } from "lucide-react"
+import { Check, ImagePlus, PanelLeftClose, Plus, RefreshCw, X } from "lucide-react"
 import { useMemo, useRef, useState } from "react"
 import { MediaBadge } from "@/components/MediaBadge"
 import { Button } from "@/components/ui/button"
 import { Slider } from "@/components/ui/slider"
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { allBurstItems } from "@/lib/burst"
 import { BURST, type FrameKey, type LibraryItem, type MediaKind, type Plan } from "@/lib/types"
 import { clock, cn, mediaSrc, pad } from "@/lib/utils"
@@ -21,7 +22,11 @@ interface LibraryPanelProps {
 	activeFrame: FrameKey | null
 	nextEmptyFrame: number
 	drawerMode?: boolean
+	syncing?: boolean
 	onCloseDrawer?: () => void
+	onCollapsePane?: () => void
+	onSync?: () => void
+	onOpenPicker?: () => void
 	onFilterChange: (f: FilterMode) => void
 	onKindChange: (k: KindFilter) => void
 	onTileSizeChange: (px: number) => void
@@ -118,7 +123,9 @@ function LibraryTile({
 				/>
 			)}
 
-			{selected && <div className="pointer-events-none absolute inset-0 z-[2] bg-primary/18" />}
+			{selected && (
+				<div className="pointer-events-none absolute inset-0 z-[2] rounded-md border-2 border-primary bg-primary/12" />
+			)}
 
 			{/* Consistent MediaBadge (Photo / Video / Live / Still) */}
 			<div className="pointer-events-none absolute left-1 top-1 z-[3]">
@@ -139,22 +146,30 @@ function LibraryTile({
 				</span>
 			)}
 
-			{/* Placed chip */}
-			{placedAt !== undefined && (
-				<span
-					className={cn(
-						"pointer-events-none absolute right-1 top-1 z-[3] rounded px-1.5 py-0.5 font-mono text-[10px] font-bold text-black tabular-nums",
-						placedAt === BURST ? "bg-sky-400" : "bg-primary"
-					)}
-				>
-					{placedAt === BURST ? "B" : pad(placedAt + 1)}
-				</span>
-			)}
+			{/* Top-right: selection check + placed chip */}
+			<div className="pointer-events-none absolute right-1 top-1 z-[3] flex items-center gap-1">
+				{placedAt !== undefined && (
+					<span
+						className={cn(
+							"rounded px-1.5 py-0.5 font-mono text-[10px] font-bold text-black tabular-nums",
+							placedAt === BURST ? "bg-sky-400" : "bg-primary"
+						)}
+					>
+						{placedAt === BURST ? "B" : pad(placedAt + 1)}
+					</span>
+				)}
+				{selected && (
+					<span className="flex h-4 w-4 items-center justify-center rounded-full bg-primary text-primary-foreground shadow">
+						<Check className="h-2.5 w-2.5 stroke-[3]" />
+					</span>
+				)}
+			</div>
 
 			{/* Quick add/move button when browsing inside Frame Editor drawer */}
 			{activeFrame !== null && onQuickAdd && (
 				<button
 					type="button"
+					tabIndex={-1}
 					onClick={e => {
 						e.stopPropagation()
 						onQuickAdd()
@@ -193,7 +208,11 @@ export function LibraryPanel({
 	activeFrame,
 	nextEmptyFrame,
 	drawerMode = false,
+	syncing = false,
 	onCloseDrawer,
+	onCollapsePane,
+	onSync,
+	onOpenPicker,
 	onFilterChange,
 	onKindChange,
 	onTileSizeChange,
@@ -204,10 +223,8 @@ export function LibraryPanel({
 	onUnplace,
 	onOpenViewer
 }: LibraryPanelProps) {
-	const [sendValue, setSendValue] = useState("")
 	const [dropOver, setDropOver] = useState(false)
 	const [focusedId, setFocusedId] = useState<string | null>(null)
-	const sendInputRef = useRef<HTMLInputElement>(null)
 	const gridRef = useRef<HTMLDivElement>(null)
 
 	const excludedSet = useMemo(() => new Set(plan.excluded), [plan.excluded])
@@ -314,25 +331,15 @@ export function LibraryPanel({
 			focusTile(visibleOrder[visibleOrder.length - 1])
 		} else if (e.key === " ") {
 			e.preventDefault()
-			onSelectClick(itemId, e as unknown as React.MouseEvent, visibleOrder)
+			onOpenViewer(itemId)
 		} else if (e.key === "Enter") {
 			e.preventDefault()
-			onOpenViewer(itemId)
+			// Toggle selection like a checkbox so arrows + Enter can check multiple items
+			onSelectClick(itemId, { ...e, metaKey: true, shiftKey: e.shiftKey } as unknown as React.MouseEvent, visibleOrder)
 		}
 	}
 
-	const handleSendKey = (e: React.KeyboardEvent<HTMLInputElement>) => {
-		if (e.key === "Escape") {
-			e.currentTarget.blur()
-			return
-		}
-		if (e.key === "Enter") {
-			const n = sendValue.trim() ? Number(sendValue.trim()) : nextEmptyFrame + 1
-			if (!Number.isInteger(n) || n < 1 || n > plan.frames.length + 1) return
-			onPlace([...selected], n - 1)
-			setSendValue("")
-		}
-	}
+	const hasSelectedPlaced = useMemo(() => [...selected].some(id => placement.has(id)), [selected, placement])
 
 	return (
 		<section
@@ -360,12 +367,45 @@ export function LibraryPanel({
 				dropOver && "bg-primary/10"
 			)}
 		>
-			{drawerMode && (
+			{drawerMode ? (
 				<div className="flex h-11 shrink-0 items-center justify-between border-b border-border px-3">
 					<span className="text-xs font-semibold text-foreground">Media Library</span>
 					<Button variant="ghost" size="icon-xs" onClick={onCloseDrawer} aria-label="Close library drawer">
 						<X className="h-3.5 w-3.5" />
 					</Button>
+				</div>
+			) : (
+				<div className="flex h-10 shrink-0 items-center justify-between gap-2 border-b border-border/70 bg-card/40 px-3">
+					<div className="flex items-center gap-2 min-w-0">
+						<span className="text-xs font-semibold text-foreground">Media Library</span>
+						{counts.unplaced > 0 && (
+							<span className="rounded-full bg-primary/15 px-1.5 py-px font-mono text-[10px] font-semibold text-primary tabular-nums">
+								{counts.unplaced} unplaced
+							</span>
+						)}
+					</div>
+					<div className="flex items-center gap-0.5">
+						{onSync && (
+							<Tooltip>
+								<TooltipTrigger asChild>
+									<Button variant="ghost" size="icon-xs" disabled={syncing} onClick={onSync} aria-label="Sync with Apple Photos">
+										<RefreshCw className={cn("h-3.5 w-3.5", syncing && "animate-spin")} />
+									</Button>
+								</TooltipTrigger>
+								<TooltipContent>Sync with Apple Photos</TooltipContent>
+							</Tooltip>
+						)}
+						{onCollapsePane && (
+							<Tooltip>
+								<TooltipTrigger asChild>
+									<Button variant="ghost" size="icon-xs" onClick={onCollapsePane} aria-label="Hide library panel">
+										<PanelLeftClose className="h-3.5 w-3.5" />
+									</Button>
+								</TooltipTrigger>
+								<TooltipContent>Hide library panel</TooltipContent>
+							</Tooltip>
+						)}
+					</div>
 				</div>
 			)}
 
@@ -428,42 +468,27 @@ export function LibraryPanel({
 								Add to {activeFrame === BURST ? "Burst" : `Frame ${pad(activeFrame + 1)}`}
 							</Button>
 						) : (
-							<>
-								<label className="inline-flex items-center gap-1 text-[11px] text-muted-foreground">
-									Frame
-									<input
-										ref={sendInputRef}
-										value={sendValue}
-										onChange={e => setSendValue(e.target.value)}
-										onKeyDown={handleSendKey}
-										inputMode="numeric"
-										placeholder="#"
-										className="send w-12 rounded border border-primary bg-card px-1.5 py-0.5 text-center text-xs text-foreground outline-none"
-									/>
-								</label>
-								<Button variant="secondary" size="xs" onClick={() => onPlace([...selected], nextEmptyFrame)}>
-									Next empty: {pad(nextEmptyFrame + 1)}
-								</Button>
-							</>
+							<span className="text-[11px] text-muted-foreground">Drag onto or between frames</span>
 						)}
-						<Button variant="secondary" size="xs" onClick={() => onPlace([...selected], BURST)}>
-							Burst
-						</Button>
-						<Button variant="secondary" size="xs" onClick={() => onExclude([...selected])}>
-							Exclude
-						</Button>
-						<Button variant="secondary" size="xs" onClick={() => onUnplace([...selected])}>
-							Unplace
-						</Button>
-						<Button variant="ghost" size="xs" onClick={onClearSelection}>
-							Clear
-						</Button>
+						<div className="ml-auto flex items-center gap-1">
+							{hasSelectedPlaced && (
+								<Button variant="secondary" size="xs" onClick={() => onUnplace([...selected])}>
+									Unplace
+								</Button>
+							)}
+							<Button variant="secondary" size="xs" onClick={() => onExclude([...selected])}>
+								Exclude
+							</Button>
+							<Button variant="ghost" size="xs" onClick={onClearSelection}>
+								Clear
+							</Button>
+						</div>
 					</>
 				) : (
 					<span className="text-[11px] leading-snug text-muted-foreground">
 						{activeFrame !== null
-							? "Click + or drag to frame · Enter or double-click to view"
-							: "Click, ⇧-click or ⌘-click to select · Drag to frame or type # + Enter"}
+							? "Click to select · Space preview · Drag or + to add"
+							: "Click to select · ⇧-click range · Drag onto or between frames"}
 					</span>
 				)}
 			</div>
@@ -475,10 +500,20 @@ export function LibraryPanel({
 						<p className="text-xs font-medium text-foreground">
 							{filter === "unplaced" ? "All items are placed!" : "No items match this filter."}
 						</p>
-						{filter === "unplaced" && counts.all > 0 && (
-							<Button variant="secondary" size="xs" onClick={() => onFilterChange("all")}>
-								Show all {counts.all} items
-							</Button>
+						{filter === "unplaced" && (
+							<div className="flex items-center gap-2">
+								{counts.all > 0 && (
+									<Button variant="secondary" size="xs" onClick={() => onFilterChange("all")}>
+										Show all {counts.all} items
+									</Button>
+								)}
+								{onOpenPicker && (
+									<Button variant="ghost" size="xs" onClick={onOpenPicker}>
+										<ImagePlus className="h-3 w-3 text-primary" />
+										Pick more photos
+									</Button>
+								)}
+							</div>
 						)}
 					</div>
 				) : (

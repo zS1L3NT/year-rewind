@@ -1,13 +1,12 @@
 import {
-	ArrowLeft,
 	Check,
 	ChevronLeft,
 	ChevronRight,
+	CircleDot,
 	Heart,
 	Loader2,
 	Maximize2,
 	Plus,
-	RefreshCw,
 	X
 } from "lucide-react"
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react"
@@ -15,36 +14,48 @@ import { toast } from "sonner"
 import { MediaBadge } from "@/components/MediaBadge"
 import { Button } from "@/components/ui/button"
 import { Slider } from "@/components/ui/slider"
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { BURST, type FrameKey, type MediaKind, type YearPhotoItem, type YearPhotosResponse } from "@/lib/types"
 import { clock, cn, pad } from "@/lib/utils"
 
 type AlbumFilter = "all" | "not-in-album" | "in-album"
 type KindFilter = "all" | MediaKind
 
+export interface YearPickerSummary {
+	albumName: string
+	albumTotalCount: number
+	inAlbumCount: number
+	notInAlbumCount: number
+	totalCount: number
+	unsyncedAdded: number
+	unsyncedRemoved: number
+	loading: boolean
+}
+
 interface YearPhotoPickerProps {
 	year: string
 	importedIds: Set<string>
 	placement: Map<string, FrameKey>
-	syncing: boolean
-	saveStatus: string
-	onBack: () => void
-	onSync: () => Promise<void>
+	reloadToken: number
+	onSummaryChange: (summary: YearPickerSummary) => void
 }
 
 interface PhotoTileProps {
 	item: YearPhotoItem
 	inAlbum: boolean
+	focused: boolean
 	dimUnselected: boolean
 	pending: boolean
 	imported: boolean
 	placedAt?: FrameKey
 	onToggle: (item: YearPhotoItem, e: React.MouseEvent) => void
 	onPreview: (id: string) => void
+	onFocus: (id: string) => void
+	onKeyDown: (item: YearPhotoItem, e: React.KeyboardEvent) => void
 }
 
 const thumbUrl = (id: string) => `/api/photos-picker/thumb/${encodeURIComponent(id)}`
 const viewUrl = (id: string) => `/api/photos-picker/view/${encodeURIComponent(id)}`
+const videoUrl = (id: string) => `/api/photos-picker/video/${encodeURIComponent(id)}`
 
 const formatDateTime = (iso: string) => {
 	const d = new Date(iso)
@@ -61,32 +72,32 @@ const formatDateTime = (iso: string) => {
 const PhotoTile = memo(function PhotoTile({
 	item,
 	inAlbum,
+	focused,
 	dimUnselected,
 	pending,
 	imported,
 	placedAt,
 	onToggle,
-	onPreview
+	onPreview,
+	onFocus,
+	onKeyDown
 }: PhotoTileProps) {
 	const isUnsyncedAdd = inAlbum && !imported
 	const isUnsyncedRemove = !inAlbum && imported
 
 	return (
 		<div
-			role="button"
-			tabIndex={0}
-			aria-pressed={inAlbum}
+			data-id={item.id}
+			role="option"
+			tabIndex={focused ? 0 : -1}
+			aria-selected={inAlbum}
 			aria-label={`${item.filename}, ${inAlbum ? "in album" : "not in album"}`}
-			onClick={e => onToggle(item, e)}
-			onKeyDown={e => {
-				if (e.key === "Enter") {
-					e.preventDefault()
-					onToggle(item, e as unknown as React.MouseEvent)
-				} else if (e.key === " ") {
-					e.preventDefault()
-					onPreview(item.id)
-				}
+			onClick={e => {
+				onFocus(item.id)
+				onToggle(item, e)
 			}}
+			onFocus={() => onFocus(item.id)}
+			onKeyDown={e => onKeyDown(item, e)}
 			className={cn(
 				"group relative aspect-square overflow-hidden rounded-lg bg-card cursor-pointer select-none outline-none transition-transform duration-150 focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-1 focus-visible:ring-offset-background",
 				inAlbum ? "shadow-[0_0_0_1px_rgba(255,159,10,0.45)]" : "ring-1 ring-border/50 hover:ring-foreground/40"
@@ -111,16 +122,16 @@ const PhotoTile = memo(function PhotoTile({
 
 			{/* Top-left: media kind badge */}
 			<div className="pointer-events-none absolute left-1 top-1 z-[2]">
-				<MediaBadge kind={item.kind} compact className="rounded bg-black/65 px-1 py-0.5 backdrop-blur-sm" />
+				<MediaBadge kind={item.kind} compact className="rounded bg-black/75 px-1 py-0.5" />
 			</div>
 
 			{/* Top-right: album membership check toggle */}
 			<div
 				className={cn(
-					"pointer-events-none absolute right-1.5 top-1.5 z-[3] flex h-5 w-5 items-center justify-center rounded-full border transition-all duration-150",
+					"pointer-events-none absolute right-1.5 top-1.5 z-[3] flex h-5 w-5 items-center justify-center rounded-full border",
 					inAlbum
-						? "border-primary bg-primary text-primary-foreground shadow-md"
-						: "border-white/75 bg-black/45 text-transparent opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100"
+						? "border-primary bg-primary text-primary-foreground shadow-sm"
+						: "border-white/75 bg-black/55 text-transparent opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100"
 				)}
 			>
 				{pending ? (
@@ -133,7 +144,7 @@ const PhotoTile = memo(function PhotoTile({
 			{/* Bottom-left: favorite + frame placement / unsynced status */}
 			<div className="pointer-events-none absolute bottom-1 left-1 z-[2] flex items-center gap-1">
 				{item.favorite && (
-					<span className="rounded bg-black/65 px-1 py-0.5 text-[10px] leading-none text-rose-400 backdrop-blur-sm">
+					<span className="rounded bg-black/75 px-1 py-0.5 text-[10px] leading-none text-rose-400">
 						♥
 					</span>
 				)}
@@ -161,7 +172,7 @@ const PhotoTile = memo(function PhotoTile({
 
 			{/* Video duration (shifts left when hover preview button appears) */}
 			{item.kind === "video" && item.duration ? (
-				<span className="pointer-events-none absolute bottom-1 right-1 z-[2] rounded bg-black/70 px-1 py-0.5 font-mono text-[9px] font-semibold leading-none text-white backdrop-blur-sm tabular-nums group-hover:opacity-0">
+				<span className="pointer-events-none absolute bottom-1 right-1 z-[2] rounded bg-black/75 px-1 py-0.5 font-mono text-[9px] font-semibold leading-none text-white tabular-nums group-hover:opacity-0">
 					{clock(item.duration)}
 				</span>
 			) : null}
@@ -169,13 +180,15 @@ const PhotoTile = memo(function PhotoTile({
 			{/* Hover quick-preview button */}
 			<button
 				type="button"
+				tabIndex={-1}
 				onClick={e => {
 					e.stopPropagation()
+					onFocus(item.id)
 					onPreview(item.id)
 				}}
 				aria-label={`Preview ${item.filename}`}
 				title="Preview photo (Space)"
-				className="pressable absolute bottom-1 right-1 z-[4] flex h-6 w-6 items-center justify-center rounded-md bg-black/75 text-white opacity-0 backdrop-blur-sm transition-opacity hover:bg-black group-hover:opacity-100 focus-visible:opacity-100 cursor-pointer"
+				className="pressable absolute bottom-1 right-1 z-[4] flex h-6 w-6 items-center justify-center rounded-md bg-black/80 text-white opacity-0 hover:bg-black group-hover:opacity-100 focus-visible:opacity-100 cursor-pointer"
 			>
 				<Maximize2 className="h-3 w-3" />
 			</button>
@@ -187,10 +200,8 @@ export function YearPhotoPicker({
 	year,
 	importedIds,
 	placement,
-	syncing,
-	saveStatus,
-	onBack,
-	onSync
+	reloadToken,
+	onSummaryChange
 }: YearPhotoPickerProps) {
 	const [loading, setLoading] = useState(true)
 	const [error, setError] = useState<string | null>(null)
@@ -204,11 +215,21 @@ export function YearPhotoPicker({
 	const [favoritesOnly, setFavoritesOnly] = useState(false)
 	const [tileSize, setTileSize] = useState(144)
 	const [pendingIds, setPendingIds] = useState<Set<string>>(new Set())
+	const [focusedId, setFocusedId] = useState<string | null>(null)
 	const [previewId, setPreviewId] = useState<string | null>(null)
+	const [mediaLoading, setMediaLoading] = useState(false)
+	const [livePlaying, setLivePlaying] = useState(false)
+	const [videoFailed, setVideoFailed] = useState(false)
+	const liveVideoRef = useRef<HTMLVideoElement | null>(null)
+	const lightboxRef = useRef<HTMLDivElement | null>(null)
 
 	const lastToggledRef = useRef<string | null>(null)
 	const scrollRef = useRef<HTMLDivElement | null>(null)
-	const monthRefs = useRef<Map<string, HTMLElement>>(new Map())
+	const visibleRef = useRef<YearPhotoItem[]>([])
+	const visibleOrderRef = useRef<string[]>([])
+	const pendingFocusIdRef = useRef<string | null>(null)
+	const [viewport, setViewport] = useState({ width: 1200, height: 800 })
+	const [scrollTop, setScrollTop] = useState(0)
 
 	const loadYearPhotos = useCallback(async () => {
 		setLoading(true)
@@ -240,7 +261,7 @@ export function YearPhotoPicker({
 
 	useEffect(() => {
 		loadYearPhotos()
-	}, [loadYearPhotos])
+	}, [loadYearPhotos, reloadToken])
 
 	const kindAndFavItems = useMemo(
 		() =>
@@ -284,6 +305,29 @@ export function YearPhotoPicker({
 		return { added, removed, total: added + removed }
 	}, [items, importedIds])
 
+	useEffect(() => {
+		onSummaryChange({
+			albumName,
+			albumTotalCount,
+			inAlbumCount: counts.inAlbum,
+			notInAlbumCount: counts.notInAlbum,
+			totalCount: counts.total,
+			unsyncedAdded: unsynced.added,
+			unsyncedRemoved: unsynced.removed,
+			loading
+		})
+	}, [
+		onSummaryChange,
+		albumName,
+		albumTotalCount,
+		counts.inAlbum,
+		counts.notInAlbum,
+		counts.total,
+		unsynced.added,
+		unsynced.removed,
+		loading
+	])
+
 	const visible = useMemo(
 		() =>
 			kindAndFavItems.filter(i => {
@@ -295,6 +339,31 @@ export function YearPhotoPicker({
 	)
 
 	const visibleOrder = useMemo(() => visible.map(i => i.id), [visible])
+	visibleRef.current = visible
+	visibleOrderRef.current = visibleOrder
+
+	// Track scroll viewport size for virtualized row layout
+	useEffect(() => {
+		const el = scrollRef.current
+		if (!el) return
+		const update = () => {
+			setViewport(prev =>
+				prev.width === el.clientWidth && prev.height === el.clientHeight
+					? prev
+					: { width: el.clientWidth, height: el.clientHeight }
+			)
+		}
+		update()
+		const ro = new ResizeObserver(update)
+		ro.observe(el)
+		return () => ro.disconnect()
+	}, [])
+
+	// Reset scroll to top when active filter changes
+	useEffect(() => {
+		if (scrollRef.current) scrollRef.current.scrollTop = 0
+		setScrollTop(0)
+	}, [albumFilter, kindFilter, favoritesOnly])
 
 	const months = useMemo(() => {
 		const groups = new Map<string, { label: string; short: string; items: YearPhotoItem[]; inCount: number }>()
@@ -388,11 +457,12 @@ export function YearPhotoPicker({
 			let targetIds = [item.id]
 
 			if (e.shiftKey && lastToggledRef.current) {
-				const a = visibleOrder.indexOf(lastToggledRef.current)
-				const b = visibleOrder.indexOf(item.id)
+				const order = visibleOrderRef.current
+				const a = order.indexOf(lastToggledRef.current)
+				const b = order.indexOf(item.id)
 				if (a !== -1 && b !== -1) {
 					const [lo, hi] = a < b ? [a, b] : [b, a]
-					const slice = visible.slice(lo, hi + 1)
+					const slice = visibleRef.current.slice(lo, hi + 1)
 					targetIds = slice.filter(x => x.inAlbum !== nextInAlbum).map(x => x.id)
 				}
 			}
@@ -400,121 +470,290 @@ export function YearPhotoPicker({
 			lastToggledRef.current = item.id
 			void applyAlbumChange(targetIds, nextInAlbum)
 		},
-		[visibleOrder, visible, applyAlbumChange]
+		[applyAlbumChange]
 	)
 
 	const previewItem = useMemo(() => (previewId ? items.find(i => i.id === previewId) ?? null : null), [previewId, items])
 
-	// Keyboard navigation for lightbox and Escape-to-board
+	// Reset video/live playback state whenever the lightbox switches items
 	useEffect(() => {
+		if (!previewItem) return
+		setVideoFailed(false)
+		setMediaLoading(previewItem.kind === "video" || previewItem.kind === "live")
+		setLivePlaying(previewItem.kind === "live")
+	}, [previewItem?.id, previewItem?.kind])
+
+	const replayLive = useCallback(() => {
+		const v = liveVideoRef.current
+		if (!v) return
+		setVideoFailed(false)
+		setLivePlaying(true)
+		v.currentTime = 0
+		void v.play().catch(() => {})
+	}, [])
+
+	const closePreview = useCallback(() => {
+		const returnId = previewId
+		setPreviewId(null)
+		if (returnId) {
+			pendingFocusIdRef.current = returnId
+			setFocusedId(returnId)
+		}
+	}, [previewId])
+
+	// Keyboard navigation for lightbox (capture phase so underlying focused grid tile never intercepts Space/Enter/Arrows)
+	useEffect(() => {
+		if (!previewId) return
+		lightboxRef.current?.focus({ preventScroll: true })
 		const onKeyDown = (e: KeyboardEvent) => {
-			if (e.defaultPrevented) return
-			if (previewId) {
-				const idx = visibleOrder.indexOf(previewId)
-				if (e.key === "Escape") {
-					e.preventDefault()
-					setPreviewId(null)
-				} else if (e.key === "ArrowRight" && idx >= 0 && idx < visibleOrder.length - 1) {
-					e.preventDefault()
-					setPreviewId(visibleOrder[idx + 1])
-				} else if (e.key === "ArrowLeft" && idx > 0) {
-					e.preventDefault()
-					setPreviewId(visibleOrder[idx - 1])
-				} else if (e.key === " " || e.key === "Enter" || e.key.toLowerCase() === "a") {
-					e.preventDefault()
-					const cur = items.find(i => i.id === previewId)
-					if (cur) void applyAlbumChange([cur.id], !cur.inAlbum)
-				}
-				return
-			}
-			if (e.key === "Escape") {
+			if (e.metaKey || e.ctrlKey || e.altKey) return
+			const idx = visibleOrder.indexOf(previewId)
+			if (e.key === "Escape" || e.key === " ") {
 				e.preventDefault()
-				onBack()
+				e.stopPropagation()
+				closePreview()
+			} else if (e.key === "ArrowRight" && idx >= 0 && idx < visibleOrder.length - 1) {
+				e.preventDefault()
+				e.stopPropagation()
+				setPreviewId(visibleOrder[idx + 1])
+			} else if (e.key === "ArrowLeft" && idx > 0) {
+				e.preventDefault()
+				e.stopPropagation()
+				setPreviewId(visibleOrder[idx - 1])
+			} else if (e.key.toLowerCase() === "l") {
+				e.preventDefault()
+				e.stopPropagation()
+				replayLive()
+			} else if (e.key === "Enter" || e.key.toLowerCase() === "a") {
+				e.preventDefault()
+				e.stopPropagation()
+				const cur = items.find(i => i.id === previewId)
+				if (cur) void applyAlbumChange([cur.id], !cur.inAlbum)
 			}
 		}
-		window.addEventListener("keydown", onKeyDown)
-		return () => window.removeEventListener("keydown", onKeyDown)
-	}, [previewId, visibleOrder, items, applyAlbumChange, onBack])
+		window.addEventListener("keydown", onKeyDown, true)
+		return () => window.removeEventListener("keydown", onKeyDown, true)
+	}, [previewId, visibleOrder, items, applyAlbumChange, replayLive, closePreview])
+
+	const GRID_PAD_X = 16
+	const GRID_GAP = 8
+	const HEADER_HEIGHT = 34
+	const MONTH_GAP = 14
+
+	// Precompute virtual rows and exact Y offsets for every month header and tile row
+	const virtualLayout = useMemo(() => {
+		const innerWidth = Math.max(200, viewport.width - GRID_PAD_X * 2)
+		const cols = Math.max(1, Math.floor((innerWidth + GRID_GAP) / (tileSize + GRID_GAP)))
+		const cellSize = (innerWidth - GRID_GAP * (cols - 1)) / cols
+		const rowStep = cellSize + GRID_GAP
+
+		type VirtualRow =
+			| { kind: "header"; key: string; monthKey: string; label: string; inCount: number; total: number; y: number; height: number }
+			| { kind: "tiles"; key: string; monthKey: string; items: YearPhotoItem[]; y: number; height: number }
+
+		const rows: VirtualRow[] = []
+		const monthTops = new Map<string, number>()
+		const itemPos = new Map<string, { rowIdx: number; colIdx: number; y: number; height: number }>()
+		let y = 8
+
+		for (let mIdx = 0; mIdx < months.length; mIdx++) {
+			const [monthKey, g] = months[mIdx]
+			if (mIdx > 0) y += MONTH_GAP
+			monthTops.set(monthKey, y)
+			rows.push({
+				kind: "header",
+				key: `h:${monthKey}`,
+				monthKey,
+				label: g.label,
+				inCount: g.inCount,
+				total: g.items.length,
+				y,
+				height: HEADER_HEIGHT
+			})
+			y += HEADER_HEIGHT
+
+			for (let i = 0; i < g.items.length; i += cols) {
+				const slice = g.items.slice(i, i + cols)
+				const rowIdx = rows.length
+				rows.push({
+					kind: "tiles",
+					key: `r:${monthKey}:${i}`,
+					monthKey,
+					items: slice,
+					y,
+					height: cellSize
+				})
+				for (let c = 0; c < slice.length; c++) {
+					itemPos.set(slice[c].id, { rowIdx, colIdx: c, y, height: cellSize })
+				}
+				y += rowStep
+			}
+		}
+
+		return { rows, monthTops, itemPos, totalHeight: y + 32, cols, cellSize }
+	}, [months, viewport.width, tileSize])
+
+	const virtualLayoutRef = useRef(virtualLayout)
+	virtualLayoutRef.current = virtualLayout
+
+	const activeFocusId = focusedId && visibleOrder.includes(focusedId) ? focusedId : (visibleOrder[0] ?? null)
+
+	const focusTileById = useCallback((id: string) => {
+		setFocusedId(id)
+		const pos = virtualLayoutRef.current.itemPos.get(id)
+		const scroller = scrollRef.current
+		if (pos && scroller) {
+			const top = scroller.scrollTop
+			const bottom = top + scroller.clientHeight
+			if (pos.y < top + 12) {
+				const nextTop = Math.max(0, pos.y - 16)
+				scroller.scrollTop = nextTop
+				setScrollTop(nextTop)
+			} else if (pos.y + pos.height > bottom - 12) {
+				const nextTop = pos.y + pos.height - scroller.clientHeight + 16
+				scroller.scrollTop = nextTop
+				setScrollTop(nextTop)
+			}
+		}
+		const el = scroller?.querySelector<HTMLElement>(`[data-id="${id}"]`)
+		if (el) {
+			el.focus({ preventScroll: true })
+			pendingFocusIdRef.current = null
+		} else {
+			pendingFocusIdRef.current = id
+		}
+	}, [])
+
+	// Complete focus transfer after closing preview or once a newly scrolled virtual row mounts
+	useEffect(() => {
+		if (previewId) return
+		const targetId = pendingFocusIdRef.current
+		if (!targetId) return
+		const scroller = scrollRef.current
+		const pos = virtualLayoutRef.current.itemPos.get(targetId)
+		if (pos && scroller) {
+			const top = scroller.scrollTop
+			const bottom = top + scroller.clientHeight
+			if (pos.y < top + 12) {
+				const nextTop = Math.max(0, pos.y - 16)
+				scroller.scrollTop = nextTop
+				setScrollTop(nextTop)
+			} else if (pos.y + pos.height > bottom - 12) {
+				const nextTop = pos.y + pos.height - scroller.clientHeight + 16
+				scroller.scrollTop = nextTop
+				setScrollTop(nextTop)
+			}
+		}
+		const el = scroller?.querySelector<HTMLElement>(`[data-id="${targetId}"]`)
+		if (el) {
+			el.focus({ preventScroll: true })
+			pendingFocusIdRef.current = null
+		}
+	}, [previewId, focusedId, scrollTop, visibleOrder])
+
+	const handleTileKeyDown = useCallback(
+		(item: YearPhotoItem, e: React.KeyboardEvent) => {
+			if (e.target !== e.currentTarget) return
+			const order = visibleOrderRef.current
+			const idx = order.indexOf(item.id)
+			if (e.key === " ") {
+				e.preventDefault()
+				setPreviewId(item.id)
+			} else if (e.key === "Enter") {
+				e.preventDefault()
+				handleToggle(item, e as unknown as React.MouseEvent)
+			} else if (e.key === "ArrowRight" && idx >= 0 && idx < order.length - 1) {
+				e.preventDefault()
+				focusTileById(order[idx + 1])
+			} else if (e.key === "ArrowLeft" && idx > 0) {
+				e.preventDefault()
+				focusTileById(order[idx - 1])
+			} else if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+				e.preventDefault()
+				const dir = e.key === "ArrowDown" ? 1 : -1
+				const { rows, itemPos } = virtualLayoutRef.current
+				const cur = itemPos.get(item.id)
+				if (!cur) return
+				for (let r = cur.rowIdx + dir; r >= 0 && r < rows.length; r += dir) {
+					const row = rows[r]
+					if (row.kind === "tiles" && row.items.length > 0) {
+						const nextItem = row.items[Math.min(cur.colIdx, row.items.length - 1)]
+						focusTileById(nextItem.id)
+						break
+					}
+				}
+			} else if (e.key === "Home" && order.length > 0) {
+				e.preventDefault()
+				focusTileById(order[0])
+			} else if (e.key === "End" && order.length > 0) {
+				e.preventDefault()
+				focusTileById(order[order.length - 1])
+			}
+		},
+		[handleToggle, focusTileById]
+	)
+
+	// Binary search the visible slice of virtual rows (+ overscan above & below)
+	const { visibleRows, activeMonthKey } = useMemo(() => {
+		const { rows } = virtualLayout
+		if (!rows.length) return { visibleRows: rows, activeMonthKey: null as string | null }
+		const overscan = Math.max(360, virtualLayout.cellSize * 2)
+		const minY = Math.max(0, scrollTop - overscan)
+		const maxY = scrollTop + viewport.height + overscan
+
+		let lo = 0
+		let hi = rows.length - 1
+		while (lo < hi) {
+			const mid = (lo + hi) >>> 1
+			if (rows[mid].y + rows[mid].height < minY) lo = mid + 1
+			else hi = mid
+		}
+		const startIdx = lo
+
+		let endIdx = startIdx
+		while (endIdx < rows.length && rows[endIdx].y <= maxY) endIdx++
+
+		// Find active month for the top of the viewport
+		let mLo = 0
+		let mHi = rows.length - 1
+		while (mLo < mHi) {
+			const mid = (mLo + mHi + 1) >>> 1
+			if (rows[mid].y <= scrollTop + 24) mLo = mid
+			else mHi = mid - 1
+		}
+
+		return {
+			visibleRows: rows.slice(startIdx, endIdx),
+			activeMonthKey: rows[mLo]?.monthKey ?? null
+		}
+	}, [virtualLayout, scrollTop, viewport.height])
 
 	const scrollToMonth = (key: string) => {
-		const el = monthRefs.current.get(key)
-		if (el) el.scrollIntoView({ behavior: "smooth", block: "start" })
+		const top = virtualLayout.monthTops.get(key)
+		if (top !== undefined && scrollRef.current) {
+			scrollRef.current.scrollTo({ top: Math.max(0, top - 8), behavior: "instant" })
+		}
 	}
 
-	const syncBadge =
-		unsynced.total > 0
-			? [unsynced.added > 0 ? `+${unsynced.added}` : "", unsynced.removed > 0 ? `-${unsynced.removed}` : ""]
-					.filter(Boolean)
-					.join(" / ")
-			: null
+	const rafScrollRef = useRef<number | null>(null)
+	const handleScroll = useCallback((e: React.UIEvent<HTMLDivElement>) => {
+		const nextTop = e.currentTarget.scrollTop
+		if (rafScrollRef.current !== null) return
+		rafScrollRef.current = requestAnimationFrame(() => {
+			rafScrollRef.current = null
+			setScrollTop(scrollRef.current?.scrollTop ?? nextTop)
+		})
+	}, [])
+
+	useEffect(
+		() => () => {
+			if (rafScrollRef.current !== null) cancelAnimationFrame(rafScrollRef.current)
+		},
+		[]
+	)
 
 	return (
-		<div className="flex h-full flex-col overflow-hidden bg-background text-foreground">
-			{/* Top Header */}
-			<header className="flex h-12 shrink-0 items-center gap-2.5 border-b border-border bg-card/90 px-4">
-				<Button variant="ghost" size="sm" onClick={onBack}>
-					<ArrowLeft className="h-3.5 w-3.5" />
-					<span>Board</span>
-				</Button>
-
-				<div className="h-4 w-px bg-border" />
-
-				<div className="flex items-center gap-2 min-w-0">
-					<h1 className="text-sm font-semibold tracking-tight whitespace-nowrap">
-						{year} <span className="text-primary">Photos</span>
-					</h1>
-					<span className="hidden rounded-md border border-border bg-background px-2 py-0.5 text-[11px] text-muted-foreground sm:inline whitespace-nowrap">
-						Album: <b className="font-medium text-foreground">{albumName}</b>
-					</span>
-				</div>
-
-				<div className="hidden min-w-0 flex-1 items-center gap-3 overflow-hidden text-xs text-muted-foreground md:flex">
-					<span className="whitespace-nowrap tabular-nums">
-						<b className="font-semibold text-primary">{counts.inAlbum}</b> in album
-						{albumTotalCount > counts.inAlbum && (
-							<span className="ml-1 text-[11px] opacity-75">({albumTotalCount} total)</span>
-						)}
-					</span>
-					<span className="whitespace-nowrap tabular-nums">
-						<b className="font-semibold text-foreground">{counts.notInAlbum}</b> not in album
-					</span>
-					<span className="hidden whitespace-nowrap tabular-nums xl:inline">
-						<b className="font-semibold text-foreground">{counts.total}</b> in {year}
-					</span>
-				</div>
-
-				<div className="flex-1 md:hidden" />
-
-				<Tooltip>
-					<TooltipTrigger asChild>
-						<Button variant="ghost" size="icon-sm" disabled={loading} onClick={loadYearPhotos} aria-label="Reload from Apple Photos">
-							<RefreshCw className={cn("h-3.5 w-3.5", loading && "animate-spin")} />
-						</Button>
-					</TooltipTrigger>
-					<TooltipContent>Reload from Apple Photos</TooltipContent>
-				</Tooltip>
-
-				<Button
-					variant={unsynced.total > 0 ? "default" : "secondary"}
-					size="sm"
-					disabled={syncing}
-					onClick={async () => {
-						await onSync()
-						await loadYearPhotos()
-					}}
-				>
-					<RefreshCw className={cn("h-3.5 w-3.5", syncing && "animate-spin")} />
-					<span>{syncing ? "Syncing…" : "Sync to Organizer"}</span>
-					{syncBadge && !syncing && (
-						<span className="ml-0.5 rounded-full bg-black/20 px-1.5 py-px font-mono text-[10px] font-bold tabular-nums">
-							{syncBadge}
-						</span>
-					)}
-				</Button>
-
-				{syncing && <span className="hidden text-[11px] text-muted-foreground lg:inline whitespace-nowrap">{saveStatus}</span>}
-			</header>
-
+		<div className="flex min-h-0 flex-1 flex-col overflow-hidden bg-background text-foreground">
 			{/* Filter Toolbar */}
 			<div className="flex flex-wrap items-center gap-2 border-b border-border/60 bg-card/40 px-4 py-2">
 				<div className="inline-flex rounded-lg border border-border bg-card p-0.5">
@@ -578,7 +817,7 @@ export function YearPhotoPicker({
 				</button>
 
 				<span className="hidden text-[11px] text-muted-foreground xl:inline">
-					Click to toggle · ⇧-click range · Space to preview
+					Arrows move · Enter check · Space preview · ⇧-click range
 				</span>
 
 				<div className="ml-auto flex w-28 items-center gap-2">
@@ -594,7 +833,12 @@ export function YearPhotoPicker({
 							key={key}
 							type="button"
 							onClick={() => scrollToMonth(key)}
-							className="pressable inline-flex shrink-0 items-center gap-1 rounded-md border border-border/60 bg-card/70 px-2 py-0.5 text-[11px] text-muted-foreground hover:border-border hover:text-foreground cursor-pointer"
+							className={cn(
+								"pressable inline-flex shrink-0 items-center gap-1 rounded-md border px-2 py-0.5 text-[11px] cursor-pointer",
+								activeMonthKey === key
+									? "border-primary/60 bg-primary/15 text-foreground"
+									: "border-border/60 bg-card/70 text-muted-foreground hover:border-border hover:text-foreground"
+							)}
 						>
 							<span className="font-medium text-foreground">{g.short}</span>
 							<span className="font-mono text-[10px] tabular-nums">
@@ -611,9 +855,9 @@ export function YearPhotoPicker({
 				</div>
 			)}
 
-			{/* Main Photo Grid */}
-			<div ref={scrollRef} className="flex-1 overflow-y-auto px-4 pb-10 pt-2">
-				{loading ? (
+			{/* Virtualized Main Photo Grid */}
+			<div ref={scrollRef} onScroll={handleScroll} role="listbox" aria-label={`${year} Photos`} aria-multiselectable="true" className="flex-1 overflow-y-auto px-4">
+				{loading && items.length === 0 ? (
 					<div className="flex h-64 flex-col items-center justify-center gap-2 text-xs text-muted-foreground">
 						<Loader2 className="h-5 w-5 animate-spin text-primary" />
 						<span>Loading {year} photos from Apple Photos…</span>
@@ -641,55 +885,64 @@ export function YearPhotoPicker({
 						</Button>
 					</div>
 				) : (
-					months.map(([key, g]) => (
-						<section
-							key={key}
-							ref={el => {
-								if (el) monthRefs.current.set(key, el)
-								else monthRefs.current.delete(key)
-							}}
-							style={{ contentVisibility: "auto", containIntrinsicSize: "auto 420px" }}
-							className="mt-5 first:mt-2"
-						>
-							<div className="mb-2 flex items-baseline justify-between gap-2">
-								<h2 className="text-xs font-semibold text-foreground">
-									{g.label}
-									<span className="ml-2 font-normal text-muted-foreground tabular-nums">
-										<span className={g.inCount > 0 ? "font-medium text-primary" : ""}>{g.inCount}</span> of {g.items.length} in album
-									</span>
-								</h2>
-							</div>
-							<div
-								className="grid gap-2"
-								style={{ gridTemplateColumns: `repeat(auto-fill, minmax(${tileSize}px, 1fr))` }}
-							>
-								{g.items.map(item => (
-									<PhotoTile
-										key={item.id}
-										item={item}
-										inAlbum={item.inAlbum}
-										dimUnselected={albumFilter === "all"}
-										pending={pendingIds.has(item.id)}
-										imported={importedIds.has(item.id)}
-										placedAt={placement.get(item.id)}
-										onToggle={handleToggle}
-										onPreview={setPreviewId}
-									/>
-								))}
-							</div>
-						</section>
-					))
+					<div className="relative w-full" style={{ height: virtualLayout.totalHeight }}>
+						{visibleRows.map(row =>
+							row.kind === "header" ? (
+								<div
+									key={row.key}
+									style={{ transform: `translate3d(0, ${row.y}px, 0)`, height: row.height }}
+									className="absolute inset-x-0 top-0 flex items-center"
+								>
+									<h2 className="text-xs font-semibold text-foreground">
+										{row.label}
+										<span className="ml-2 font-normal text-muted-foreground tabular-nums">
+											<span className={row.inCount > 0 ? "font-medium text-primary" : ""}>{row.inCount}</span> of {row.total} in album
+										</span>
+									</h2>
+								</div>
+							) : (
+								<div
+									key={row.key}
+									style={{
+										transform: `translate3d(0, ${row.y}px, 0)`,
+										height: row.height,
+										gridTemplateColumns: `repeat(${virtualLayout.cols}, minmax(0, 1fr))`
+									}}
+									className="absolute inset-x-0 top-0 grid gap-2"
+								>
+									{row.items.map(item => (
+										<PhotoTile
+											key={item.id}
+											item={item}
+											inAlbum={item.inAlbum}
+											focused={activeFocusId === item.id}
+											dimUnselected={albumFilter === "all"}
+											pending={pendingIds.has(item.id)}
+											imported={importedIds.has(item.id)}
+											placedAt={placement.get(item.id)}
+											onToggle={handleToggle}
+											onPreview={setPreviewId}
+											onFocus={setFocusedId}
+											onKeyDown={handleTileKeyDown}
+										/>
+									))}
+								</div>
+							)
+						)}
+					</div>
 				)}
 			</div>
 
 			{/* Lightbox Preview */}
 			{previewItem && (
 				<div
+					ref={lightboxRef}
+					tabIndex={-1}
 					role="dialog"
 					aria-modal="true"
 					aria-label={previewItem.filename}
-					onClick={() => setPreviewId(null)}
-					className="fixed inset-0 z-50 flex flex-col bg-black/90 backdrop-blur-sm"
+					onClick={closePreview}
+					className="fixed inset-0 z-50 flex flex-col bg-black/90 backdrop-blur-sm outline-none"
 				>
 					<div
 						onClick={e => e.stopPropagation()}
@@ -710,6 +963,13 @@ export function YearPhotoPicker({
 						</div>
 
 						<div className="flex items-center gap-2">
+							{previewItem.kind === "live" && !videoFailed && (
+								<Button variant="secondary" size="sm" onClick={replayLive}>
+									<CircleDot className={cn("h-3.5 w-3.5 text-emerald-400", livePlaying && "animate-pulse")} />
+									<span>{livePlaying ? "Playing Live" : "Replay Live"}</span>
+								</Button>
+							)}
+
 							<Button
 								variant={previewItem.inAlbum ? "default" : "secondary"}
 								size="sm"
@@ -726,7 +986,7 @@ export function YearPhotoPicker({
 								<span>{previewItem.inAlbum ? `In ${albumName}` : `Add to ${albumName}`}</span>
 							</Button>
 
-							<Button variant="ghost" size="icon-sm" onClick={() => setPreviewId(null)} aria-label="Close preview">
+							<Button variant="ghost" size="icon-sm" onClick={closePreview} aria-label="Close preview">
 								<X className="h-4 w-4" />
 							</Button>
 						</div>
@@ -748,15 +1008,69 @@ export function YearPhotoPicker({
 							</button>
 						)}
 
-						<img
-							src={viewUrl(previewItem.id)}
-							alt={previewItem.filename}
+						<div
 							onClick={e => e.stopPropagation()}
 							className={cn(
-								"max-h-full max-w-full rounded-lg object-contain shadow-2xl",
+								"relative flex max-h-full max-w-full items-center justify-center overflow-hidden rounded-lg shadow-2xl",
 								previewItem.inAlbum && "ring-2 ring-primary"
 							)}
-						/>
+						>
+							{previewItem.kind === "video" && !videoFailed ? (
+								<video
+									key={previewItem.id}
+									src={videoUrl(previewItem.id)}
+									poster={viewUrl(previewItem.id)}
+									controls
+									autoPlay
+									loop
+									playsInline
+									onCanPlay={() => setMediaLoading(false)}
+									onError={() => {
+										setMediaLoading(false)
+										setVideoFailed(true)
+									}}
+									className="max-h-[calc(100vh-8rem)] max-w-[calc(100vw-8rem)] rounded-lg bg-black object-contain"
+								/>
+							) : (
+								<>
+									<img
+										key={`img:${previewItem.id}`}
+										src={viewUrl(previewItem.id)}
+										alt={previewItem.filename}
+										className="max-h-[calc(100vh-8rem)] max-w-[calc(100vw-8rem)] rounded-lg object-contain"
+									/>
+									{previewItem.kind === "live" && !videoFailed && (
+										<video
+											key={`live:${previewItem.id}`}
+											ref={liveVideoRef}
+											src={videoUrl(previewItem.id)}
+											autoPlay
+											playsInline
+											muted
+											onCanPlay={() => setMediaLoading(false)}
+											onPlay={() => setLivePlaying(true)}
+											onEnded={() => setLivePlaying(false)}
+											onError={() => {
+												setMediaLoading(false)
+												setLivePlaying(false)
+												setVideoFailed(true)
+											}}
+											className={cn(
+												"pointer-events-none absolute inset-0 h-full w-full rounded-lg object-contain transition-opacity duration-200",
+												livePlaying ? "opacity-100" : "opacity-0"
+											)}
+										/>
+									)}
+								</>
+							)}
+
+							{mediaLoading && (
+								<div className="pointer-events-none absolute bottom-3 left-1/2 -translate-x-1/2 inline-flex items-center gap-1.5 rounded-full bg-black/75 px-3 py-1 text-[11px] text-white">
+									<Loader2 className="h-3 w-3 animate-spin text-primary" />
+									<span>{previewItem.kind === "video" ? "Loading video…" : "Loading Live Photo…"}</span>
+								</div>
+							)}
+						</div>
 
 						{visibleOrder.indexOf(previewItem.id) < visibleOrder.length - 1 && (
 							<button
@@ -778,7 +1092,9 @@ export function YearPhotoPicker({
 						<span className="tabular-nums">
 							{visibleOrder.indexOf(previewItem.id) + 1} / {visibleOrder.length}
 						</span>
-						<span>← / → browse · Space / Enter toggle album · Esc close</span>
+						<span>
+							← / → browse · Enter check{previewItem.kind === "live" ? " · L replay live" : ""} · Space / Esc close
+						</span>
 					</div>
 				</div>
 			)}

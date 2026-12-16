@@ -1,5 +1,5 @@
 import * as DialogPrimitive from "@radix-ui/react-dialog"
-import { Download, Film, ImagePlus, Images, Minus, Plus, Redo2, RefreshCw, Trash2, Undo2 } from "lucide-react"
+import { Download, Film, ImagePlus, LayoutGrid, Minus, PanelLeftOpen, Plus, Redo2, RefreshCw, Trash2, Undo2 } from "lucide-react"
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { toast } from "sonner"
 import { type BurstSelection } from "@/components/BurstStagePreview"
@@ -11,7 +11,7 @@ import { type FilterMode, type KindFilter, LibraryPanel } from "@/components/Lib
 import { LightboxViewer } from "@/components/LightboxViewer"
 import { ResizeHandle } from "@/components/ResizeHandle"
 import { RewindPreviewModal } from "@/components/RewindPreviewModal"
-import { YearPhotoPicker } from "@/components/YearPhotoPicker"
+import { YearPhotoPicker, type YearPickerSummary } from "@/components/YearPhotoPicker"
 import {
 	AlertDialog,
 	AlertDialogAction,
@@ -23,7 +23,7 @@ import {
 import { Button } from "@/components/ui/button"
 import { Toaster } from "@/components/ui/sonner"
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip"
-import { allBurstItems, normalizeBurst } from "@/lib/burst"
+import { allBurstItems, normalizeBurst, sortBurstCardsByDate } from "@/lib/burst"
 import { defaultBubbles, isBubbleLayout, resolveLayout } from "@/lib/layouts"
 import { analyzeFrameTiming, evenTrims, MAIN_BEATS } from "@/lib/rewindTiming"
 import {
@@ -104,7 +104,9 @@ export function App() {
 	const [panes, setPanes] = useState<PaneWidths>(readStoredPanes)
 	const [activeFrame, setActiveFrame] = useState<FrameKey | null>(stored.frame ?? null)
 	const [introOpen, setIntroOpen] = useState(false)
-	const [photoPickerOpen, setPhotoPickerOpen] = useState(false)
+	const [workspaceTab, setWorkspaceTab] = useState<"board" | "photos">("board")
+	const [pickerReloadToken, setPickerReloadToken] = useState(0)
+	const [pickerSummary, setPickerSummary] = useState<YearPickerSummary | null>(null)
 	const [hasCustomAvatar, setHasCustomAvatar] = useState(false)
 	const [avatarVersion, setAvatarVersion] = useState<string | null>(null)
 	const [burstSelection, setBurstSelection] = useState<BurstSelection | null>(null)
@@ -379,8 +381,11 @@ export function App() {
 				if (dest === BURST) {
 					const norm = normalizeBurst(draft.burst)
 					const newCards = mapped.map(item => ({ items: [item] }))
-					if (insertBeforeIdx !== undefined) norm.frames.splice(insertBeforeIdx, 0, ...newCards)
-					else norm.frames.push(...newCards)
+					if (insertBeforeIdx !== undefined) {
+						norm.frames.splice(insertBeforeIdx, 0, ...newCards)
+					} else {
+						norm.frames = sortBurstCardsByDate([...norm.frames, ...newCards], byId)
+					}
 					draft.burst = norm
 				} else {
 					const list = draft.frames[dest].items
@@ -389,6 +394,26 @@ export function App() {
 				}
 			})
 			toast(`${ids.length > 1 ? `${ids.length} items placed` : "Placed"} in ${namedSection(dest)}`, {
+				action: { label: "Undo", onClick: undo }
+			})
+		},
+		[mutate, undo, byId]
+	)
+
+	const insertFrameWithItems = useCallback(
+		(ids: string[], insertAt: number) => {
+			if (!ids.length) return
+			setSelected(new Set())
+			let createdIdx = insertAt
+			mutate(draft => {
+				const existing = collectExistingItems(draft)
+				detachFromDraft(draft, ids)
+				const mapped = ids.map(id => existing.get(id) ?? { id })
+				const at = Math.max(0, Math.min(draft.frames.length, insertAt))
+				draft.frames.splice(at, 0, { title: "", notes: "", items: mapped })
+				createdIdx = at
+			})
+			toast(`Created Frame ${pad(createdIdx + 1)} (${ids.length} ${ids.length === 1 ? "item" : "items"})`, {
 				action: { label: "Undo", onClick: undo }
 			})
 		},
@@ -436,8 +461,12 @@ export function App() {
 					}
 				} else {
 					const newCards = mapped.map(item => ({ items: [item] }))
-					const insertAt = Math.max(0, Math.min(dstList.length, target.idx ?? dstList.length))
-					dstList.splice(insertAt, 0, ...newCards)
+					if (target.group === "main" && target.idx === undefined) {
+						norm.frames = sortBurstCardsByDate([...norm.frames, ...newCards], byId)
+					} else {
+						const insertAt = Math.max(0, Math.min(dstList.length, target.idx ?? dstList.length))
+						dstList.splice(insertAt, 0, ...newCards)
+					}
 				}
 				draft.burst = norm
 			})
@@ -446,7 +475,7 @@ export function App() {
 				action: { label: "Undo", onClick: undo }
 			})
 		},
-		[mutate, undo]
+		[mutate, undo, byId]
 	)
 
 	const unplaceItems = useCallback(
@@ -806,12 +835,9 @@ export function App() {
 					if (a !== -1 && b !== -1) visibleOrder.slice(a, b + 1).forEach(x => next.add(x))
 					return next
 				}
-				if (e.metaKey || e.ctrlKey) {
-					if (next.has(id)) next.delete(id)
-					else next.add(id)
-					return next
-				}
-				return next.size === 1 && next.has(id) ? new Set() : new Set([id])
+				if (next.has(id)) next.delete(id)
+				else next.add(id)
+				return next
 			})
 			setAnchor(id)
 		},
@@ -836,6 +862,65 @@ export function App() {
 			.map(i => i.id)
 	}, [plan, viewerFrame, byId, items, kind, filter, placement])
 
+	const closeViewer = useCallback(() => {
+		const returnId = viewerId
+		setViewerId(null)
+		setViewerFrame(null)
+		if (returnId) {
+			requestAnimationFrame(() => {
+				const el = document.querySelector<HTMLElement>(`[role="listbox"] [data-id="${returnId}"]`)
+				if (el) {
+					el.focus()
+					el.scrollIntoView({ block: "nearest" })
+				}
+			})
+		}
+	}, [viewerId])
+
+	// Capture-phase shortcuts while LightboxViewer is open so an underlying focused Library tile never swallows Space/Arrows.
+	useEffect(() => {
+		if (!viewerId) return
+		const onViewerKeyDown = (e: KeyboardEvent) => {
+			if (e.metaKey || e.ctrlKey || e.altKey) return
+			const targetEl = e.target as HTMLElement | null
+			if (targetEl?.matches("input, textarea, select")) return
+			const inDialogControl = Boolean(targetEl?.closest('[role="dialog"] button, [role="dialog"] [role="slider"]'))
+			const idx = browsingList.indexOf(viewerId)
+
+			if (e.key === "Escape") {
+				e.preventDefault()
+				e.stopPropagation()
+				closeViewer()
+			} else if (e.key === " " && !inDialogControl) {
+				e.preventDefault()
+				e.stopPropagation()
+				closeViewer()
+			} else if (!inDialogControl && e.key === "ArrowRight" && idx < browsingList.length - 1) {
+				e.preventDefault()
+				e.stopPropagation()
+				setViewerId(browsingList[idx + 1])
+			} else if (!inDialogControl && e.key === "ArrowLeft" && idx > 0) {
+				e.preventDefault()
+				e.stopPropagation()
+				setViewerId(browsingList[idx - 1])
+			} else if (e.key === "Enter" && !inDialogControl) {
+				e.preventDefault()
+				e.stopPropagation()
+				placeItems([viewerId], nextEmptyFrame)
+			} else if (e.key.toLowerCase() === "b" && !inDialogControl) {
+				e.preventDefault()
+				e.stopPropagation()
+				placeItems([viewerId], BURST)
+			} else if (e.key.toLowerCase() === "x" && !inDialogControl) {
+				e.preventDefault()
+				e.stopPropagation()
+				excludeItems([viewerId])
+			}
+		}
+		window.addEventListener("keydown", onViewerKeyDown, true)
+		return () => window.removeEventListener("keydown", onViewerKeyDown, true)
+	}, [viewerId, browsingList, nextEmptyFrame, placeItems, excludeItems, closeViewer])
+
 	// Global keyboard shortcuts (respecting defaultPrevented and interactive widgets like sliders/separators).
 	useEffect(() => {
 		const onKeyDown = (e: KeyboardEvent) => {
@@ -857,7 +942,7 @@ export function App() {
 			}
 			if (targetEl?.matches(".send")) return
 			if (e.metaKey || e.ctrlKey || e.altKey) return
-			if (introOpen || photoPickerOpen) return
+			if (introOpen || workspaceTab === "photos") return
 
 			const inWidget = Boolean(targetEl?.closest('[role="slider"], [role="separator"], [role="menu"], [role="listbox"], [role="combobox"]'))
 			const inButton = Boolean(targetEl?.closest("button, a, [role='button']"))
@@ -928,7 +1013,7 @@ export function App() {
 
 		window.addEventListener("keydown", onKeyDown)
 		return () => window.removeEventListener("keydown", onKeyDown)
-	}, [introOpen, photoPickerOpen, viewerId, browsingList, libraryOpen, isWideDesktop, selected, activeFrame, nextEmptyFrame, undo, redo, placeItems, excludeItems, unplaceItems])
+	}, [introOpen, workspaceTab, viewerId, browsingList, libraryOpen, isWideDesktop, selected, activeFrame, nextEmptyFrame, undo, redo, placeItems, excludeItems, unplaceItems])
 
 	if (!plan) {
 		return <div className="flex h-full items-center justify-center text-xs text-muted-foreground">Loading Rewind Organizer…</div>
@@ -981,20 +1066,21 @@ export function App() {
 		/>
 	)
 
+	const pickerUnsyncedTotal = pickerSummary ? pickerSummary.unsyncedAdded + pickerSummary.unsyncedRemoved : 0
+	const pickerSyncBadge =
+		pickerSummary && pickerUnsyncedTotal > 0
+			? [
+					pickerSummary.unsyncedAdded > 0 ? `+${pickerSummary.unsyncedAdded}` : "",
+					pickerSummary.unsyncedRemoved > 0 ? `-${pickerSummary.unsyncedRemoved}` : ""
+				]
+					.filter(Boolean)
+					.join(" / ")
+			: null
+
 	return (
 		<TooltipProvider>
 			<div className="flex h-full flex-col overflow-hidden bg-background text-foreground">
-				{photoPickerOpen ? (
-					<YearPhotoPicker
-						year={year}
-						importedIds={importedIds}
-						placement={placement}
-						syncing={syncing}
-						saveStatus={saveStatus}
-						onBack={() => setPhotoPickerOpen(false)}
-						onSync={handleSync}
-					/>
-				) : introOpen ? (
+				{introOpen ? (
 					<IntroEditor
 						plan={plan}
 						year={year}
@@ -1127,7 +1213,7 @@ export function App() {
 						</div>
 					</div>
 				) : (
-					/* BOARD OVERVIEW (+ collapsible, resizable Library panel) */
+					/* PERSISTENT TOP-LEVEL WORKSPACE (2026 Photos | Board) */
 					<>
 						<header className="flex h-12 shrink-0 items-center gap-2.5 border-b border-border bg-card/90 px-4">
 							<h1 className="text-sm font-semibold tracking-tight whitespace-nowrap">
@@ -1136,246 +1222,385 @@ export function App() {
 
 							<div className="h-4 w-px bg-border" />
 
-							<Button variant={boardLibraryOpen ? "secondary" : "ghost"} size="sm" onClick={() => setBoardLibraryOpen(v => !v)}>
-								<Images className="h-3.5 w-3.5" />
-								<span>Library</span>
-								{unplacedCount > 0 && (
-									<span className="ml-0.5 rounded-full bg-primary px-1.5 py-px text-[10px] font-bold text-primary-foreground tabular-nums">
-										{unplacedCount}
-									</span>
-								)}
-							</Button>
-
-							<Button variant="secondary" size="sm" onClick={() => setPhotoPickerOpen(true)}>
-								<ImagePlus className="h-3.5 w-3.5 text-primary" />
-								<span className="hidden sm:inline">Pick {year} Photos</span>
-							</Button>
-
-							<div className="hidden min-w-0 flex-1 items-center gap-4 overflow-hidden text-xs text-muted-foreground md:flex">
-								<span className="whitespace-nowrap tabular-nums">
-									<b className="font-semibold text-foreground">{filledCount}</b>/{plan.frames.length} frames
-								</span>
-								<span className="whitespace-nowrap tabular-nums text-emerald-400">
-									<b className="font-semibold">{doneCount}</b>/{plan.frames.length} done
-								</span>
-								<span className="hidden whitespace-nowrap tabular-nums xl:inline">
-									<b className="font-semibold text-foreground">{placement.size}</b>/{items.length} placed
-								</span>
-								<span className="hidden whitespace-nowrap tabular-nums 2xl:inline">
-									<b className="font-semibold text-foreground">{allBurstItems(plan.burst).length}</b> burst
-								</span>
+							{/* Primary Workspace Tabs */}
+							<div
+								role="tablist"
+								aria-label="Workspace"
+								onKeyDown={e => {
+									if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
+										e.preventDefault()
+										const next = workspaceTab === "photos" ? "board" : "photos"
+										setWorkspaceTab(next)
+										const target = e.currentTarget.querySelector<HTMLButtonElement>(`[data-tab="${next}"]`)
+										target?.focus()
+									}
+								}}
+								className="inline-flex rounded-lg border border-border bg-background p-0.5"
+							>
+								<button
+									type="button"
+									role="tab"
+									data-tab="photos"
+									tabIndex={workspaceTab === "photos" ? 0 : -1}
+									aria-selected={workspaceTab === "photos"}
+									onClick={() => setWorkspaceTab("photos")}
+									className={cn(
+										"pressable inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-medium cursor-pointer whitespace-nowrap outline-none focus-visible:ring-2 focus-visible:ring-primary",
+										workspaceTab === "photos"
+											? "bg-secondary text-foreground shadow-sm"
+											: "text-muted-foreground hover:text-foreground"
+									)}
+								>
+									<ImagePlus className={cn("h-3.5 w-3.5", workspaceTab === "photos" && "text-primary")} />
+									<span>{year} Photos</span>
+									{pickerUnsyncedTotal > 0 && (
+										<span className="rounded-full bg-primary px-1.5 py-px font-mono text-[10px] font-bold text-primary-foreground tabular-nums">
+											{pickerSyncBadge}
+										</span>
+									)}
+								</button>
+								<button
+									type="button"
+									role="tab"
+									data-tab="board"
+									tabIndex={workspaceTab === "board" ? 0 : -1}
+									aria-selected={workspaceTab === "board"}
+									onClick={() => setWorkspaceTab("board")}
+									className={cn(
+										"pressable inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-medium cursor-pointer whitespace-nowrap outline-none focus-visible:ring-2 focus-visible:ring-primary",
+										workspaceTab === "board"
+											? "bg-secondary text-foreground shadow-sm"
+											: "text-muted-foreground hover:text-foreground"
+									)}
+								>
+									<LayoutGrid className={cn("h-3.5 w-3.5", workspaceTab === "board" && "text-primary")} />
+									<span>Board</span>
+								</button>
 							</div>
 
-							<div className="flex-1 md:hidden" />
+							{workspaceTab === "photos" ? (
+								<>
+									<div className="hidden min-w-0 flex-1 items-center gap-3 overflow-hidden text-xs text-muted-foreground md:flex">
+										{pickerSummary && (
+											<>
+												<span className="rounded-md border border-border bg-background px-2 py-0.5 text-[11px] whitespace-nowrap">
+													Album: <b className="font-medium text-foreground">{pickerSummary.albumName}</b>
+												</span>
+												<span className="whitespace-nowrap tabular-nums">
+													<b className="font-semibold text-primary">{pickerSummary.inAlbumCount}</b> in album
+													{pickerSummary.albumTotalCount > pickerSummary.inAlbumCount && (
+														<span className="ml-1 text-[11px] opacity-75">({pickerSummary.albumTotalCount} total)</span>
+													)}
+												</span>
+												<span className="whitespace-nowrap tabular-nums">
+													<b className="font-semibold text-foreground">{pickerSummary.notInAlbumCount}</b> not in album
+												</span>
+												<span className="hidden whitespace-nowrap tabular-nums xl:inline">
+													<b className="font-semibold text-foreground">{pickerSummary.totalCount}</b> in {year}
+												</span>
+											</>
+										)}
+									</div>
 
-							{/* Board Frames & Target Controls */}
-							<div className="flex items-center gap-1.5">
-								<span className="hidden text-[11px] text-muted-foreground xl:inline">Board</span>
-								<div className="inline-flex items-center rounded-md border border-border bg-background p-0.5" title="Total frames currently on the board">
+									<div className="flex-1 md:hidden" />
+
 									<Tooltip>
 										<TooltipTrigger asChild>
 											<Button
 												variant="ghost"
-												size="icon-xs"
-												onClick={() => {
-													const last = plan.frames.at(-1)
-													if (!last || !isBlankFrame(last)) {
-														toast("The last frame has content. Delete it from its frame editor instead.")
-														return
-													}
+												size="icon-sm"
+												disabled={Boolean(pickerSummary?.loading)}
+												onClick={() => setPickerReloadToken(t => t + 1)}
+												aria-label="Reload from Apple Photos"
+											>
+												<RefreshCw className={cn("h-3.5 w-3.5", pickerSummary?.loading && "animate-spin")} />
+											</Button>
+										</TooltipTrigger>
+										<TooltipContent>Reload from Apple Photos</TooltipContent>
+									</Tooltip>
+
+									<Button
+										variant={pickerUnsyncedTotal > 0 ? "default" : "secondary"}
+										size="sm"
+										disabled={syncing}
+										onClick={async () => {
+											await handleSync()
+											setPickerReloadToken(t => t + 1)
+										}}
+									>
+										<RefreshCw className={cn("h-3.5 w-3.5", syncing && "animate-spin")} />
+										<span>{syncing ? "Syncing…" : "Sync to Organizer"}</span>
+										{pickerSyncBadge && !syncing && (
+											<span className="ml-0.5 rounded-full bg-black/20 px-1.5 py-px font-mono text-[10px] font-bold tabular-nums">
+												{pickerSyncBadge}
+											</span>
+										)}
+									</Button>
+
+									{syncing && <span className="hidden text-[11px] text-muted-foreground lg:inline whitespace-nowrap">{saveStatus}</span>}
+								</>
+							) : (
+								<>
+									<div className="hidden min-w-0 flex-1 items-center gap-4 overflow-hidden text-xs text-muted-foreground md:flex">
+										<span className="whitespace-nowrap tabular-nums">
+											<b className="font-semibold text-foreground">{filledCount}</b>/{plan.frames.length} frames
+										</span>
+										<span className="whitespace-nowrap tabular-nums text-emerald-400">
+											<b className="font-semibold">{doneCount}</b>/{plan.frames.length} done
+										</span>
+										<span className="hidden whitespace-nowrap tabular-nums xl:inline">
+											<b className="font-semibold text-foreground">{placement.size}</b>/{items.length} placed
+										</span>
+										<span className="hidden whitespace-nowrap tabular-nums 2xl:inline">
+											<b className="font-semibold text-foreground">{allBurstItems(plan.burst).length}</b> burst
+										</span>
+									</div>
+
+									<div className="flex-1 md:hidden" />
+
+									{/* Board Frames & Target Controls */}
+									<div className="flex items-center gap-1.5">
+										<span className="hidden text-[11px] text-muted-foreground xl:inline">Board</span>
+										<div className="inline-flex items-center rounded-md border border-border bg-background p-0.5" title="Total frames currently on the board">
+											<Tooltip>
+												<TooltipTrigger asChild>
+													<Button
+														variant="ghost"
+														size="icon-xs"
+														onClick={() => {
+															const last = plan.frames.at(-1)
+															if (!last || !isBlankFrame(last)) {
+																toast("The last frame has content. Delete it from its frame editor instead.")
+																return
+															}
+															mutate(d => {
+																d.frames.pop()
+															})
+														}}
+														aria-label="Remove last empty frame"
+													>
+														<Minus className="h-3 w-3" />
+													</Button>
+												</TooltipTrigger>
+												<TooltipContent>Remove last empty frame</TooltipContent>
+											</Tooltip>
+
+											<input
+												type="number"
+												min={1}
+												max={500}
+												value={plan.frames.length}
+												onChange={e => {
+													const n = Math.min(500, Math.max(1, Math.floor(Number(e.target.value)) || 1))
+													if (n === plan.frames.length) return
+													const keep = Math.max(n, plan.frames.findLastIndex(f => !isBlankFrame(f)) + 1)
+													if (keep > n) toast(`Frame ${keep} has content, so the board stops at ${keep}.`)
 													mutate(d => {
-														d.frames.pop()
+														while (d.frames.length < n) d.frames.push({ title: "", notes: "", items: [] })
+														d.frames.length = Math.max(keep, Math.min(d.frames.length, n))
 													})
 												}}
-												aria-label="Remove last empty frame"
-											>
-												<Minus className="h-3 w-3" />
+												aria-label="Board frame count"
+												className="w-11 bg-transparent text-center font-mono text-xs text-foreground outline-none tabular-nums"
+											/>
+
+											<Tooltip>
+												<TooltipTrigger asChild>
+													<Button
+														variant="ghost"
+														size="icon-xs"
+														onClick={() => mutate(d => d.frames.push({ title: "", notes: "", items: [] }))}
+														aria-label="Add frame at end"
+													>
+														<Plus className="h-3 w-3" />
+													</Button>
+												</TooltipTrigger>
+												<TooltipContent>Add empty frame at end</TooltipContent>
+											</Tooltip>
+										</div>
+
+										{emptyFrameCount > 0 && (
+											<Button variant="secondary" size="sm" onClick={() => setPruneConfirmOpen(true)}>
+												<Trash2 className="h-3.5 w-3.5" />
+												<span className="hidden sm:inline">Remove empty ({emptyFrameCount})</span>
 											</Button>
-										</TooltipTrigger>
-										<TooltipContent>Remove last empty frame</TooltipContent>
-									</Tooltip>
-
-									<input
-										type="number"
-										min={1}
-										max={500}
-										value={plan.frames.length}
-										onChange={e => {
-											const n = Math.min(500, Math.max(1, Math.floor(Number(e.target.value)) || 1))
-											if (n === plan.frames.length) return
-											const keep = Math.max(n, plan.frames.findLastIndex(f => !isBlankFrame(f)) + 1)
-											if (keep > n) toast(`Frame ${keep} has content, so the board stops at ${keep}.`)
-											mutate(d => {
-												while (d.frames.length < n) d.frames.push({ title: "", notes: "", items: [] })
-												d.frames.length = Math.max(keep, Math.min(d.frames.length, n))
-											})
-										}}
-										aria-label="Board frame count"
-										className="w-11 bg-transparent text-center font-mono text-xs text-foreground outline-none tabular-nums"
-									/>
-
-									<Tooltip>
-										<TooltipTrigger asChild>
-											<Button
-												variant="ghost"
-												size="icon-xs"
-												onClick={() => mutate(d => d.frames.push({ title: "", notes: "", items: [] }))}
-												aria-label="Add frame at end"
-											>
-												<Plus className="h-3 w-3" />
-											</Button>
-										</TooltipTrigger>
-										<TooltipContent>Add empty frame at end</TooltipContent>
-									</Tooltip>
-								</div>
-
-								{emptyFrameCount > 0 && (
-									<Button variant="secondary" size="sm" onClick={() => setPruneConfirmOpen(true)}>
-										<Trash2 className="h-3.5 w-3.5" />
-										<span className="hidden sm:inline">Remove empty ({emptyFrameCount})</span>
-									</Button>
-								)}
-
-								<div className="hidden items-center gap-1.5 text-xs text-muted-foreground lg:inline-flex">
-									<label
-										title="Final number of frames needed for the finished rewind"
-										className="inline-flex items-center gap-1.5"
-									>
-										<span>Target</span>
-										<input
-											type="number"
-											min={1}
-											value={targetCount}
-											onChange={e => {
-												const t = Math.max(1, Math.floor(Number(e.target.value)) || 1)
-												mutate(d => {
-													d.target = t
-												})
-											}}
-											className="w-12 rounded-md border border-border bg-background px-1.5 py-1 text-center font-mono text-xs text-foreground outline-none focus:border-primary tabular-nums"
-										/>
-									</label>
-									<span
-										className={cn(
-											"rounded-md px-1.5 py-0.5 text-[11px] font-medium whitespace-nowrap tabular-nums",
-											gap > 0
-												? "bg-primary/15 text-primary"
-												: gap < 0
-													? "bg-muted text-muted-foreground"
-													: "bg-emerald-500/15 text-emerald-400"
 										)}
-									>
-										{gap > 0 ? `${gap} to cut` : gap < 0 ? `${-gap} to fill` : "On target"}
-									</span>
-								</div>
-							</div>
 
-							<div className="flex items-center gap-0.5">
-								<Tooltip>
-									<TooltipTrigger asChild>
-										<Button variant="ghost" size="icon-sm" disabled={undoCount === 0} onClick={undo} aria-label="Undo">
-											<Undo2 className="h-3.5 w-3.5" />
-										</Button>
-									</TooltipTrigger>
-									<TooltipContent>Undo (⌘Z)</TooltipContent>
-								</Tooltip>
-								<Tooltip>
-									<TooltipTrigger asChild>
-										<Button variant="ghost" size="icon-sm" disabled={redoCount === 0} onClick={redo} aria-label="Redo">
-											<Redo2 className="h-3.5 w-3.5" />
-										</Button>
-									</TooltipTrigger>
-									<TooltipContent>Redo (⇧⌘Z)</TooltipContent>
-								</Tooltip>
-							</div>
-
-							<Button
-								variant="secondary"
-								size="sm"
-								onClick={() => {
-									setWatchStartIdx(0)
-									setWatchStartTime(undefined)
-									setWatchRewindOpen(true)
-								}}
-							>
-								<Film className="h-3.5 w-3.5 text-primary" />
-								<span className="hidden md:inline">Watch Rewind</span>
-							</Button>
-
-							<Button variant="default" size="sm" onClick={() => setExportOpen(true)}>
-								<Download className="h-3.5 w-3.5" />
-								<span className="hidden sm:inline">Export MP4</span>
-							</Button>
-
-							<Button variant="secondary" size="sm" disabled={syncing} onClick={handleSync}>
-								<RefreshCw className={cn("h-3.5 w-3.5", syncing && "animate-spin")} />
-								<span className="hidden sm:inline">Sync Photos</span>
-							</Button>
-
-							<span className="hidden min-w-[54px] text-right text-[11px] text-muted-foreground sm:inline">{saveStatus}</span>
-						</header>
-
-						<main className="flex min-h-0 flex-1 overflow-hidden">
-							{boardLibraryOpen && (
-								<>
-									<div style={{ width: panes.boardLibrary }} className="flex min-w-[300px] max-w-[60vw] shrink-0">
-										<LibraryPanel
-											items={items}
-											plan={plan}
-											placement={placement}
-											filter={filter}
-											kind={kind}
-											tileSize={tileSize}
-											selected={selected}
-											activeFrame={null}
-											nextEmptyFrame={nextEmptyFrame}
-											onFilterChange={f => {
-												setFilter(f)
-												setSelected(new Set())
-											}}
-											onKindChange={setKind}
-											onTileSizeChange={setTileSize}
-											onSelectClick={handleSelectClick}
-											onClearSelection={() => setSelected(new Set())}
-											onPlace={placeItems}
-											onExclude={excludeItems}
-											onUnplace={unplaceItems}
-											onOpenViewer={id => {
-												setViewerFrame(null)
-												setViewerId(id)
-											}}
-										/>
+										<div className="hidden items-center gap-1.5 text-xs text-muted-foreground lg:inline-flex">
+											<label
+												title="Final number of frames needed for the finished rewind"
+												className="inline-flex items-center gap-1.5"
+											>
+												<span>Target</span>
+												<input
+													type="number"
+													min={1}
+													value={targetCount}
+													onChange={e => {
+														const t = Math.max(1, Math.floor(Number(e.target.value)) || 1)
+														mutate(d => {
+															d.target = t
+														})
+													}}
+													className="w-12 rounded-md border border-border bg-background px-1.5 py-1 text-center font-mono text-xs text-foreground outline-none focus:border-primary tabular-nums"
+												/>
+											</label>
+											<span
+												className={cn(
+													"rounded-md px-1.5 py-0.5 text-[11px] font-medium whitespace-nowrap tabular-nums",
+													gap > 0
+														? "bg-primary/15 text-primary"
+														: gap < 0
+															? "bg-muted text-muted-foreground"
+															: "bg-emerald-500/15 text-emerald-400"
+												)}
+											>
+												{gap > 0 ? `${gap} to cut` : gap < 0 ? `${-gap} to fill` : "On target"}
+											</span>
+										</div>
 									</div>
-									<ResizeHandle
-										value={panes.boardLibrary}
-										min={300}
-										max={680}
-										defaultValue={DEFAULT_PANES.boardLibrary}
-										label="Resize library panel"
-										onChange={boardLibrary => setPanes(p => ({ ...p, boardLibrary }))}
-									/>
+
+									<div className="flex items-center gap-0.5">
+										<Tooltip>
+											<TooltipTrigger asChild>
+												<Button variant="ghost" size="icon-sm" disabled={undoCount === 0} onClick={undo} aria-label="Undo">
+													<Undo2 className="h-3.5 w-3.5" />
+												</Button>
+											</TooltipTrigger>
+											<TooltipContent>Undo (⌘Z)</TooltipContent>
+										</Tooltip>
+										<Tooltip>
+											<TooltipTrigger asChild>
+												<Button variant="ghost" size="icon-sm" disabled={redoCount === 0} onClick={redo} aria-label="Redo">
+													<Redo2 className="h-3.5 w-3.5" />
+												</Button>
+											</TooltipTrigger>
+											<TooltipContent>Redo (⇧⌘Z)</TooltipContent>
+										</Tooltip>
+									</div>
+
+									<Button
+										variant="secondary"
+										size="sm"
+										onClick={() => {
+											setWatchStartIdx(0)
+											setWatchStartTime(undefined)
+											setWatchRewindOpen(true)
+										}}
+									>
+										<Film className="h-3.5 w-3.5 text-primary" />
+										<span className="hidden md:inline">Watch Rewind</span>
+									</Button>
+
+									<Button variant="default" size="sm" onClick={() => setExportOpen(true)}>
+										<Download className="h-3.5 w-3.5" />
+										<span className="hidden sm:inline">Export MP4</span>
+									</Button>
+
+									<span className="hidden min-w-[54px] text-right text-[11px] text-muted-foreground sm:inline">{saveStatus}</span>
 								</>
 							)}
+						</header>
 
-							<FrameBoard
-								plan={plan}
+						{workspaceTab === "photos" ? (
+							<YearPhotoPicker
 								year={year}
-								items={items}
-								byId={byId}
-								hasCustomAvatar={hasCustomAvatar}
-								avatarVersion={avatarVersion}
-								nextEmptyFrame={nextEmptyFrame}
-								onOpenIntro={() => setIntroOpen(true)}
-								onOpenFrame={(key, burstSel) => {
-									if (burstSel) setBurstSelection(burstSel)
-									setActiveFrame(key)
-								}}
-								onPlace={placeItems}
-								onMoveFrame={moveFrame}
-								onMutateBurst={handleMutateBurst}
-								onPlaceInBurst={handlePlaceInBurst}
+								importedIds={importedIds}
+								placement={placement}
+								reloadToken={pickerReloadToken}
+								onSummaryChange={setPickerSummary}
 							/>
-						</main>
+						) : (
+							<main className="flex min-h-0 flex-1 overflow-hidden">
+								{boardLibraryOpen ? (
+									<>
+										<div style={{ width: panes.boardLibrary }} className="flex min-w-[300px] max-w-[60vw] shrink-0">
+											<LibraryPanel
+												items={items}
+												plan={plan}
+												placement={placement}
+												filter={filter}
+												kind={kind}
+												tileSize={tileSize}
+												selected={selected}
+												activeFrame={null}
+												nextEmptyFrame={nextEmptyFrame}
+												syncing={syncing}
+												onCollapsePane={() => setBoardLibraryOpen(false)}
+												onSync={handleSync}
+												onOpenPicker={() => setWorkspaceTab("photos")}
+												onFilterChange={f => {
+													setFilter(f)
+													setSelected(new Set())
+												}}
+												onKindChange={setKind}
+												onTileSizeChange={setTileSize}
+												onSelectClick={handleSelectClick}
+												onClearSelection={() => setSelected(new Set())}
+												onPlace={placeItems}
+												onExclude={excludeItems}
+												onUnplace={unplaceItems}
+												onOpenViewer={id => {
+													setViewerFrame(null)
+													setViewerId(id)
+												}}
+											/>
+										</div>
+										<ResizeHandle
+											value={panes.boardLibrary}
+											min={300}
+											max={680}
+											defaultValue={DEFAULT_PANES.boardLibrary}
+											label="Resize library panel"
+											onChange={boardLibrary => setPanes(p => ({ ...p, boardLibrary }))}
+										/>
+									</>
+								) : (
+									/* Collapsed Left Pane Rail */
+									<Tooltip>
+										<TooltipTrigger asChild>
+											<button
+												type="button"
+												onClick={() => setBoardLibraryOpen(true)}
+												aria-label="Show media library panel"
+												className="pressable group flex w-10 shrink-0 flex-col items-center gap-3 border-r border-border bg-card/45 py-3 text-muted-foreground transition-colors hover:bg-card hover:text-foreground cursor-pointer"
+											>
+												<PanelLeftOpen className="h-4 w-4 shrink-0" />
+												{unplacedCount > 0 && (
+													<span className="rounded-full bg-primary px-1.5 py-0.5 font-mono text-[10px] font-bold leading-none text-primary-foreground tabular-nums">
+														{unplacedCount}
+													</span>
+												)}
+												<span className="[writing-mode:vertical-rl] rotate-180 text-[11px] font-medium tracking-wider uppercase opacity-75 group-hover:opacity-100">
+													Library
+												</span>
+											</button>
+										</TooltipTrigger>
+										<TooltipContent side="right">Show Media Library</TooltipContent>
+									</Tooltip>
+								)}
+
+								<FrameBoard
+									plan={plan}
+									year={year}
+									items={items}
+									byId={byId}
+									hasCustomAvatar={hasCustomAvatar}
+									avatarVersion={avatarVersion}
+									nextEmptyFrame={nextEmptyFrame}
+									onOpenIntro={() => setIntroOpen(true)}
+									onOpenFrame={(key, burstSel) => {
+										if (burstSel) setBurstSelection(burstSel)
+										setActiveFrame(key)
+									}}
+									onPlace={placeItems}
+									onInsertFrameWithItems={insertFrameWithItems}
+									onMoveFrame={moveFrame}
+									onMutateBurst={handleMutateBurst}
+									onPlaceInBurst={handlePlaceInBurst}
+								/>
+							</main>
+						)}
 					</>
 				)}
 
@@ -1388,10 +1613,7 @@ export function App() {
 						browsingList={browsingList}
 						viewerFrame={viewerFrame}
 						nextEmptyFrame={nextEmptyFrame}
-						onClose={() => {
-							setViewerId(null)
-							setViewerFrame(null)
-						}}
+						onClose={closeViewer}
 						onNavigate={setViewerId}
 						onPlace={placeItems}
 						onSetTrim={handleSetTrim}

@@ -387,6 +387,28 @@ export const normalizeBurst = (burst?: BurstSection): NormalizedBurst => {
 	}
 }
 
+/** Sorts burst cards chronologically by the earliest item date in each card (preserving relative order on ties). */
+export const sortBurstCardsByDate = (cards: BurstCard[], byId: Map<string, LibraryItem>): BurstCard[] => {
+	const cardKey = (card: BurstCard) => {
+		let bestDate = ""
+		let bestFile = ""
+		for (const x of card.items) {
+			const m = byId.get(x.id)
+			if (!m) continue
+			if (!bestDate || m.date < bestDate) {
+				bestDate = m.date
+				bestFile = m.filename
+			}
+		}
+		return { date: bestDate || "9999-12-31T23:59:59.999Z", file: bestFile }
+	}
+	return [...cards].sort((a, b) => {
+		const ka = cardKey(a)
+		const kb = cardKey(b)
+		return ka.date.localeCompare(kb.date) || ka.file.localeCompare(kb.file)
+	})
+}
+
 /** Flat list of every FrameItem placed across both main burst and closing stack. */
 export const allBurstItems = (burst?: BurstSection): FrameItem[] => {
 	const norm = normalizeBurst(burst)

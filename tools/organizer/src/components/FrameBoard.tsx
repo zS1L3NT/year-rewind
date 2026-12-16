@@ -7,7 +7,8 @@ import {
 	BURST_MAIN_TARGET,
 	burstCardAsFrame,
 	CLOSING_POSES,
-	normalizeBurst
+	normalizeBurst,
+	sortBurstCardsByDate
 } from "@/lib/burst"
 import {
 	DEFAULT_AVATAR_FOCUS,
@@ -40,6 +41,7 @@ interface FrameBoardProps {
 	onOpenIntro: () => void
 	onOpenFrame: (key: FrameKey, burstSel?: BurstSelection) => void
 	onPlace: (ids: string[], dest: FrameKey) => void
+	onInsertFrameWithItems: (ids: string[], insertAt: number) => void
 	onMoveFrame: (from: number, at: number, where: "over" | "gap-before" | "gap-after") => void
 	onMutateBurst: (fn: (burst: NormalizedBurst) => void) => void
 	onPlaceInBurst: (ids: string[], target: { group: "main" | "closing"; mode: "insert" | "pair"; idx?: number }) => void
@@ -61,6 +63,7 @@ export function FrameBoard({
 	onOpenIntro,
 	onOpenFrame,
 	onPlace,
+	onInsertFrameWithItems,
 	onMoveFrame,
 	onMutateBurst,
 	onPlaceInBurst
@@ -133,7 +136,6 @@ export function FrameBoard({
 		card.items.length ? `b:${card.items.map(x => x.id).join("+")}` : `b-empty:${group}:${idx}`
 
 	const spotForFrame = (e: React.DragEvent, el: HTMLElement): "over" | "gap-before" | "gap-after" => {
-		if (dragFrame === null) return "over"
 		const r = el.getBoundingClientRect()
 		const x = (e.clientX - r.left) / Math.max(1, r.width)
 		return x < 0.25 ? "gap-before" : x > 0.75 ? "gap-after" : "over"
@@ -171,7 +173,11 @@ export function FrameBoard({
 			}
 			const [moved] = src.splice(from.idx, 1)
 			if (toGroup === "closing") delete moved.placement
-			dst.splice(Math.max(0, Math.min(dst.length, insertIdx)), 0, moved)
+			if (toGroup === "main") {
+				draft.frames = sortBurstCardsByDate([...draft.frames, moved], byId)
+			} else {
+				dst.splice(Math.max(0, Math.min(dst.length, insertIdx)), 0, moved)
+			}
 		})
 	}
 
@@ -179,13 +185,15 @@ export function FrameBoard({
 		if (dragFrame !== null) return
 		e.preventDefault()
 		const rawCard = e.dataTransfer.getData("application/x-rewind-burst-card")
-		const activeHint = burstDropHint?.group === group ? burstDropHint : null
+		const activeHint = group === "closing" && burstDropHint?.group === group ? burstDropHint : null
 		clearBurstDrag()
 		const dstLen = group === "main" ? burst.frames.length : burst.closing.length
-		const insertIdx = activeHint ? (activeHint.mode === "before" ? activeHint.idx : activeHint.idx + 1) : dstLen
+		const insertIdx = activeHint ? (activeHint.mode === "before" ? activeHint.idx : activeHint.idx + 1) : undefined
 		if (rawCard !== "") {
 			try {
-				moveBurstCard(JSON.parse(rawCard) as DragBurstPayload, group, insertIdx, e)
+				const payload = JSON.parse(rawCard) as DragBurstPayload
+				if (group === "main" && payload.group === "main") return
+				moveBurstCard(payload, group, insertIdx ?? dstLen, e)
 			} catch {}
 			return
 		}
@@ -193,7 +201,7 @@ export function FrameBoard({
 			const ids: string[] = JSON.parse(e.dataTransfer.getData("text/plain") || "[]")
 			if (!ids.length) return
 			if (activeHint?.mode === "pair") onPlaceInBurst(ids, { group, mode: "pair", idx: activeHint.idx })
-			else onPlaceInBurst(ids, { group, mode: "insert", idx: insertIdx })
+			else onPlaceInBurst(ids, { group, mode: "insert", idx: group === "main" ? undefined : insertIdx })
 		} catch {}
 	}
 
@@ -232,43 +240,51 @@ export function FrameBoard({
 					e.dataTransfer.effectAllowed = "move"
 				}}
 				onDragEnd={clearBurstDrag}
-				onDragOver={e => {
-					if (dragFrame !== null) return
-					e.preventDefault()
-					e.stopPropagation()
-					const isCardReorder = dragBurst !== null || e.dataTransfer.types.includes("application/x-rewind-burst-card")
-					const mode = burstDropMode(e, e.currentTarget, isCardReorder)
-					setBurstDropGroup(prev => (prev === null ? prev : null))
-					if (dragBurst && dragBurst.group === group) {
-						const insertIdx = mode === "before" ? idx : idx + 1
-						if (insertIdx === dragBurst.idx || insertIdx === dragBurst.idx + 1) {
-							setBurstDropHint(prev => (prev === null ? prev : null))
-							return
-						}
-					}
-					setBurstDropHint(prev => (prev?.group === group && prev.idx === idx && prev.mode === mode ? prev : { group, idx, mode }))
-				}}
-				onDrop={e => {
-					if (dragFrame !== null) return
-					e.preventDefault()
-					e.stopPropagation()
-					const rawCard = e.dataTransfer.getData("application/x-rewind-burst-card")
-					const isCardReorder = rawCard !== ""
-					const mode = burstDropMode(e, e.currentTarget, isCardReorder)
-					clearBurstDrag()
-					if (isCardReorder) {
-						try {
-							moveBurstCard(JSON.parse(rawCard) as DragBurstPayload, group, mode === "before" ? idx : idx + 1, e)
-						} catch {}
-						return
-					}
-					try {
-						const ids: string[] = JSON.parse(e.dataTransfer.getData("text/plain") || "[]")
-						if (!ids.length) return
-						if (mode === "pair") onPlaceInBurst(ids, { group, mode: "pair", idx })
-						else onPlaceInBurst(ids, { group, mode: "insert", idx: mode === "before" ? idx : idx + 1 })
-					} catch {}
-				}}
+				onDragOver={
+					group === "closing"
+						? e => {
+								if (dragFrame !== null) return
+								e.preventDefault()
+								e.stopPropagation()
+								const isCardReorder = dragBurst !== null || e.dataTransfer.types.includes("application/x-rewind-burst-card")
+								const mode = burstDropMode(e, e.currentTarget, isCardReorder)
+								setBurstDropGroup(prev => (prev === null ? prev : null))
+								if (dragBurst && dragBurst.group === group) {
+									const insertIdx = mode === "before" ? idx : idx + 1
+									if (insertIdx === dragBurst.idx || insertIdx === dragBurst.idx + 1) {
+										setBurstDropHint(prev => (prev === null ? prev : null))
+										return
+									}
+								}
+								setBurstDropHint(prev => (prev?.group === group && prev.idx === idx && prev.mode === mode ? prev : { group, idx, mode }))
+							}
+						: undefined
+				}
+				onDrop={
+					group === "closing"
+						? e => {
+								if (dragFrame !== null) return
+								e.preventDefault()
+								e.stopPropagation()
+								const rawCard = e.dataTransfer.getData("application/x-rewind-burst-card")
+								const isCardReorder = rawCard !== ""
+								const mode = burstDropMode(e, e.currentTarget, isCardReorder)
+								clearBurstDrag()
+								if (isCardReorder) {
+									try {
+										moveBurstCard(JSON.parse(rawCard) as DragBurstPayload, group, mode === "before" ? idx : idx + 1, e)
+									} catch {}
+									return
+								}
+								try {
+									const ids: string[] = JSON.parse(e.dataTransfer.getData("text/plain") || "[]")
+									if (!ids.length) return
+									if (mode === "pair") onPlaceInBurst(ids, { group, mode: "pair", idx })
+									else onPlaceInBurst(ids, { group, mode: "insert", idx: mode === "before" ? idx : idx + 1 })
+								} catch {}
+							}
+						: undefined
+				}
 				className={cn(
 					"group relative flex cursor-pointer flex-col rounded-xl border p-1.5 transition-colors hover:bg-accent/50",
 					isPair
@@ -407,20 +423,39 @@ export function FrameBoard({
 			{/* SECTION 1: Main Timeline (Act 2) */}
 			<section
 				onDragOver={e => {
-					if (dragFrame !== null) e.preventDefault()
+					if (dragBurst !== null) return
+					e.preventDefault()
 				}}
 				onDragLeave={e => {
 					if (!e.currentTarget.contains(e.relatedTarget as Node)) setFrameDropTarget(null)
 				}}
 				onDrop={e => {
-					if (dragFrame === null || !frameDropTarget) return
+					if (dragBurst !== null) return
 					e.preventDefault()
 					const targetSpot = frameDropTarget
-					const from = dragFrame
-					setDragFrame(null)
 					setFrameDropTarget(null)
-					captureFlip(frameFlipId(from), e)
-					onMoveFrame(from, targetSpot.idx, targetSpot.spot)
+					if (dragFrame !== null) {
+						const from = dragFrame
+						setDragFrame(null)
+						if (!targetSpot) return
+						captureFlip(frameFlipId(from), e)
+						onMoveFrame(from, targetSpot.idx, targetSpot.spot)
+						return
+					}
+					try {
+						const ids: string[] = JSON.parse(e.dataTransfer.getData("text/plain") || "[]")
+						if (!ids.length) return
+						if (!targetSpot) {
+							captureFlip()
+							onInsertFrameWithItems(ids, plan.frames.length)
+							return
+						}
+						if (targetSpot.spot === "over") onPlace(ids, targetSpot.idx)
+						else {
+							captureFlip()
+							onInsertFrameWithItems(ids, targetSpot.idx + (targetSpot.spot === "gap-after" ? 1 : 0))
+						}
+					} catch {}
 				}}
 				className="rounded-2xl border border-border/80 bg-card/70 p-3.5"
 			>
@@ -503,7 +538,13 @@ export function FrameBoard({
 										}
 										try {
 											const ids: string[] = JSON.parse(e.dataTransfer.getData("text/plain") || "[]")
-											if (ids.length) onPlace(ids, i)
+											if (!ids.length) return
+											if (spot === "over") {
+												onPlace(ids, i)
+											} else {
+												captureFlip()
+												onInsertFrameWithItems(ids, i + (spot === "gap-after" ? 1 : 0))
+											}
 										} catch {}
 									}}
 									className={cn(
@@ -514,10 +555,10 @@ export function FrameBoard({
 									)}
 								>
 									{isTarget && frameDropTarget?.spot === "gap-before" && (
-										<div className="pointer-events-none absolute -left-2 inset-y-1 z-20 w-1 rounded-full bg-primary" />
+										<div className="pointer-events-none absolute -left-2 inset-y-1 z-20 w-1.5 rounded-full bg-primary shadow-[0_0_8px_rgba(255,159,10,0.8)]" />
 									)}
 									{isTarget && frameDropTarget?.spot === "gap-after" && (
-										<div className="pointer-events-none absolute -right-2 inset-y-1 z-20 w-1 rounded-full bg-primary" />
+										<div className="pointer-events-none absolute -right-2 inset-y-1 z-20 w-1.5 rounded-full bg-primary shadow-[0_0_8px_rgba(255,159,10,0.8)]" />
 									)}
 
 									<div
@@ -561,15 +602,14 @@ export function FrameBoard({
 				</div>
 			</section>
 
-			{/* SECTION 2: Burst Sequence (Act 3 — comes after Main Timeline) */}
+			{/* SECTION 2: Burst Sequence (Act 3 — comes after Main Timeline; single drop zone sorted by date) */}
 			<section
 				data-frame={BURST}
 				onDragOver={e => {
-					if (dragFrame !== null) return
+					if (dragFrame !== null || dragBurst?.group === "main") return
 					e.preventDefault()
-					if (burst.frames.length === 0 || (dragBurst && dragBurst.group !== "main")) {
-						setBurstDropGroup(prev => (prev === "main" ? prev : "main"))
-					}
+					setBurstDropHint(prev => (prev?.group === "main" ? null : prev))
+					setBurstDropGroup(prev => (prev === "main" ? prev : "main"))
 				}}
 				onDragLeave={e => {
 					if (!e.currentTarget.contains(e.relatedTarget as Node)) {
@@ -580,7 +620,7 @@ export function FrameBoard({
 				onDrop={e => handleBurstSectionDrop(e, "main")}
 				className={cn(
 					"rounded-2xl border bg-card/70 p-3.5 transition-colors",
-					burstDropGroup === "main" ? "border-sky-400/70 bg-sky-500/[0.05]" : "border-border/80"
+					burstDropGroup === "main" ? "border-sky-400 bg-sky-500/10 ring-1 ring-sky-400/40" : "border-border/80"
 				)}
 			>
 				<div className="mb-3 flex flex-wrap items-center gap-2 px-1">
@@ -589,14 +629,14 @@ export function FrameBoard({
 					<span className="rounded bg-sky-500/15 px-1.5 py-0.5 font-mono text-[11px] font-semibold text-sky-300 tabular-nums">
 						{burst.frames.length} / {BURST_MAIN_TARGET}
 					</span>
-					<span className="text-xs text-muted-foreground tabular-nums">{RAPID_BEATS[0].toFixed(1)}s – {OUTRO_BEATS[0].toFixed(1)}s</span>
-					<button
-						type="button"
-						onClick={() => onOpenFrame(BURST)}
-						className="ml-auto rounded-md px-2 py-0.5 text-[11px] font-medium text-sky-300 transition-colors hover:bg-sky-500/15 cursor-pointer"
-					>
-						Open Burst Studio →
-					</button>
+					{burstDropGroup === "main" && (
+						<span className="rounded-md bg-sky-400/20 px-2 py-0.5 text-[11px] font-medium text-sky-300">
+							Drop anywhere to add (sorted by date)
+						</span>
+					)}
+					<span className="ml-auto font-mono text-[11px] text-muted-foreground tabular-nums">
+						{RAPID_BEATS[0].toFixed(1)}s – {OUTRO_BEATS[0].toFixed(1)}s
+					</span>
 				</div>
 
 				{burst.frames.length > 0 ? (
