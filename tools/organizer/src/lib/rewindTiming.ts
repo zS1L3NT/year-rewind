@@ -102,8 +102,8 @@ export interface Cadence {
 	interpolated?: boolean
 }
 
-/** Interpolation is offered while a trim has fewer images than its beat has video frames */
-export const canInterpolate = (c?: Cadence) => Boolean(c && c.images < c.beatFrames)
+/** Interpolation is offered while a trim has at least 2 images and fewer than its beat has video frames */
+export const canInterpolate = (c?: Cadence) => Boolean(c && c.images >= 2 && c.images < c.beatFrames)
 
 const isEven = (images: number, beatFrames: number) =>
 	images <= beatFrames ? beatFrames % images === 0 : images % beatFrames === 0
@@ -120,7 +120,7 @@ export const clipBeatTiming = (item: LibraryItem, trim: FrameItem["trim"], beat:
 	if (!beat.inTarget) return { rawDur, finalBeatSpeed: 1, cadence: undefined }
 	const images = frameTimesIn(item, start, end).length
 	const beatFrames = Math.round(beat.duration * RENDER_FPS)
-	const interpolated = Boolean(interpolate && images && images < beatFrames)
+	const interpolated = Boolean(interpolate && images >= 2 && images < beatFrames)
 	return {
 		rawDur,
 		finalBeatSpeed: Math.max(0.25, Math.min(16, rawDur / beat.duration)),
@@ -192,7 +192,7 @@ export const analyzeFrameTiming = (frame: Frame, byId: Map<string, LibraryItem>,
 		.filter(x => byId.has(x.id))
 		.map((x, slotIdx): ClipTimingInfo | null => {
 			const m = byId.get(x.id)
-			if (!m?.proxy || x.still) return null
+			if ((!m?.proxy && !m?.motion) || x.still) return null
 			return { slotIdx, id: x.id, ...clipBeatTiming(m, x.trim, beat, x.interpolate) }
 		})
 		.filter((c): c is ClipTimingInfo => Boolean(c))
@@ -211,9 +211,9 @@ export const frameDateMeta = (frame: Frame, byId: Map<string, LibraryItem>, fall
 	const dateLabel = Number.isNaN(d.getTime())
 		? "2026"
 		: d.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })
-	const start = Date.UTC(d.getUTCFullYear(), 0, 1)
-	const end = Date.UTC(d.getUTCFullYear() + 1, 0, 1)
-	const current = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate())
+	const start = Date.UTC(d.getFullYear(), 0, 1)
+	const end = Date.UTC(d.getFullYear() + 1, 0, 1)
+	const current = Date.UTC(d.getFullYear(), d.getMonth(), d.getDate())
 	const yearProgress = Number.isNaN(d.getTime()) ? 0 : Math.max(0, Math.min(1, (current - start) / (end - start - 86400000)))
 	return { dateLabel, yearProgress }
 }

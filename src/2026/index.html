@@ -1219,7 +1219,7 @@
       });
 
       // ===== 3. DOM CONSTRUCTION FROM MANIFEST =====
-      function renderMediaTag(item, beatStart, beatDuration, trackIndex) {
+      function renderMediaTag(item, beatStart, beatDuration, trackIndex, videoId) {
         const parts = [];
         if (item.position) {
           parts.push(`object-position:${item.position}`);
@@ -1229,10 +1229,11 @@
         const styleAttr = parts.length ? ` style="${parts.join(";")}"` : "";
         const isVideo = item.kind === "video" || /\.(mp4|mov)$/i.test(item.src);
         if (isVideo) {
-          const offsetAttr = item.trimStart ? ` data-src-start="${item.trimStart}"` : "";
-          const speedAttr = item.speed && item.speed !== 1 ? ` data-speed="${item.speed}"` : "";
+          const idAttr = videoId ? ` id="${videoId}"` : "";
+          const offsetAttr = item.trimStart ? ` data-src-start="${item.trimStart}" data-media-start="${item.trimStart}"` : "";
+          const speedAttr = item.speed && item.speed !== 1 ? ` data-speed="${item.speed}" data-playback-rate="${item.speed}"` : "";
           const posterImg = item.poster ? `<img class="clip-fallback" src="${item.poster}" alt=""${styleAttr} />` : "";
-          return `${posterImg}<video class="clip" src="${item.src}" preload="auto" playsinline muted data-start="${beatStart}" data-duration="${beatDuration.toFixed(3)}" data-track-index="${trackIndex}"${offsetAttr}${speedAttr}${styleAttr}></video>`;
+          return `${posterImg}<video${idAttr} class="clip" src="${item.src}" preload="auto" playsinline muted data-start="${beatStart}" data-duration="${beatDuration.toFixed(3)}" data-track-index="${trackIndex}"${offsetAttr}${speedAttr}${styleAttr}></video>`;
         }
         return `<img src="${item.src}" alt=""${styleAttr} />`;
       }
@@ -1306,9 +1307,10 @@
       });
 
       // 3c. Main timeline full-screen beat frames (Frame 1 renders directly inside #heroAlbumCard so it zooms seamlessly into Beat 1)
-      function buildSlotHtml(slot, beatStart, beatDur) {
+      function buildSlotHtml(slot, beatStart, beatDur, frameIndex) {
+        const videoIdFor = (idx) => (frameIndex !== undefined ? `v-${frameIndex + 1}-${idx + 1}` : "");
         const cell = (idx) =>
-          slot.items[idx] ? `<div class="collage-cell">${renderMediaTag(slot.items[idx], beatStart, beatDur, 10 + idx)}</div>` : "";
+          slot.items[idx] ? `<div class="collage-cell">${renderMediaTag(slot.items[idx], beatStart, beatDur, 10 + idx, videoIdFor(idx))}</div>` : "";
         const t = slot.type || "full";
 
         if (t === "collage3h") {
@@ -1321,7 +1323,7 @@
           const bubbles = (slot.bubbles || []).map((b, bi) => {
             const idx = bi + 1;
             if (!slot.items[idx]) return "";
-            return `<div class="bubble" style="left:${(b.x * 100).toFixed(2)}%;top:${(b.y * 100).toFixed(2)}%;width:${(b.size * 100).toFixed(2)}%">${renderMediaTag(slot.items[idx], beatStart, beatDur, 10 + idx)}</div>`;
+            return `<div class="bubble" style="left:${(b.x * 100).toFixed(2)}%;top:${(b.y * 100).toFixed(2)}%;width:${(b.size * 100).toFixed(2)}%">${renderMediaTag(slot.items[idx], beatStart, beatDur, 10 + idx, videoIdFor(idx))}</div>`;
           }).join("");
           return `<div class="comp comp-bubbles">${cell(0)}${bubbles}</div>`;
         }
@@ -1346,7 +1348,7 @@
         if (["stack-2", "cols-2", "rows-3", "sandwich", "grid-2x2", "grid-2x3", "grid-3x2"].includes(t)) {
           return `<div class="comp comp-${t}">${slot.items.map((_, idx) => cell(idx)).join("")}</div>`;
         }
-        return `<div class="collage-cell">${renderMediaTag(slot.items[0], beatStart, beatDur, 10)}</div>`;
+        return `<div class="collage-cell">${renderMediaTag(slot.items[0], beatStart, beatDur, 10, videoIdFor(0))}</div>`;
       }
 
       const photoStage = document.getElementById("photoStage");
@@ -1355,7 +1357,7 @@
         const beatStart = MAIN_BEATS[i];
         const beatEnd = i === MAIN_BEATS.length - 1 ? TOTAL : MAIN_BEATS[i + 1];
         const beatDur = beatEnd - beatStart;
-        const html = buildSlotHtml(slot, beatStart, beatDur);
+        const html = buildSlotHtml(slot, beatStart, beatDur, i);
         if (i === 0) {
           heroFrameContent.innerHTML = html;
           return heroFrameContent;

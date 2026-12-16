@@ -1,10 +1,16 @@
 // Generates src/<year>/manifest.js from frames.json + library.json and renders out/<year>/<year>_rewind_yyyymmdd_hhmmss.mp4 via HyperFrames.
 // Usage: bun tools/organizer/export-video.ts [year] [--quality preview|full] [--output path/to/out.mp4]
-import { existsSync, mkdirSync, renameSync } from "node:fs"
+import { closeSync, existsSync, mkdirSync, openSync, readFileSync, renameSync, rmSync, unlinkSync, writeFileSync } from "node:fs"
 import { availableParallelism, totalmem } from "node:os"
-import { basename, extname, join, resolve } from "node:path"
+import { basename, dirname, extname, join, resolve } from "node:path"
 import { parseArgs } from "node:util"
-import { computeEditorFingerprint, formatExportFilename, writeLastExport } from "./export-state"
+import {
+	computeEditorFingerprint,
+	formatExportFilename,
+	formatLocalDateMeta,
+	interpPreviewCacheRel,
+	writeLastExport
+} from "./export-state"
 import { ffmpegTransformFilter, sipsTransformArgs } from "./orientation"
 import {
 	BURST_CLOSING_TARGET,
@@ -27,7 +33,7 @@ import {
 	SECOND_ALBUM_GRID_INDEX
 } from "./src/lib/intro"
 import { layoutCapacity, resolveLayout } from "./src/lib/layouts"
-import { analyzeFrameTiming, frameTimesIn, MAIN_BEATS } from "./src/lib/rewindTiming"
+import { analyzeFrameTiming, frameTimesIn, MAIN_BEATS, RENDER_FPS, REWIND_TOTAL_DURATION } from "./src/lib/rewindTiming"
 import type { BurstCard, Frame, FrameItem, IntroCardConfig, LibraryItem, Plan } from "./src/lib/types"
 
 const { values, positionals } = parseArgs({
@@ -40,7 +46,11 @@ const { values, positionals } = parseArgs({
 })
 
 const year = positionals[0] ?? String(new Date().getFullYear())
-const quality = values.quality === "full" ? "full" : "preview"
+if (values.quality !== "preview" && values.quality !== "full") {
+	console.error(`EXPORT_ERROR: invalid --quality "${values.quality}" (expected "preview" or "full")`)
+	process.exit(1)
+}
+const quality: "preview" | "full" = values.quality
 const root = resolve(import.meta.dir, "../..")
 const project = join(root, "src", year)
 const mediaDir = join(project, "media")
@@ -54,29 +64,74 @@ const ramWorkerCap = Math.max(1, Math.floor((totalmem() * 0.75) / (768 * 1024 * 
 const renderWorkers = Math.max(1, Math.min(cpuCount, ramWorkerCap))
 const gpuConcurrency = Math.max(2, Math.min(cpuCount, 4))
 
+const HYPERFRAMES_PKG = "hyperframes@0.10.46"
+
 mkdirSync(outDir, { recursive: true })
+mkdirSync(dirname(outMp4), { recursive: true })
+
+// Project-wide lockfile prevents concurrent CLI/server exports from racing on assets/ and manifest.js.
+const lockPath = join(project, ".export.lock")
+const isPidAlive = (pid: number) => {
+	try {
+		process.kill(pid, 0)
+		return true
+	} catch {
+		return false
+	}
+}
+const acquireLock = () => {
+	for (let attempt = 0; attempt < 2; attempt++) {
+		try {
+			const fd = openSync(lockPath, "wx")
+			writeFileSync(fd, String(process.pid))
+			closeSync(fd)
+			return
+		} catch (e) {
+			if ((e as NodeJS.ErrnoException).code !== "EEXIST") throw e
+			const existingPid = Number(existsSync(lockPath) ? readFileSync(lockPath, "utf8").trim() : "")
+			if (Number.isFinite(existingPid) && existingPid > 0 && isPidAlive(existingPid)) {
+				console.error(`EXPORT_ERROR: another export is already running for ${year} (PID ${existingPid})`)
+				process.exit(1)
+			}
+			try {
+				unlinkSync(lockPath)
+			} catch {}
+		}
+	}
+	console.error(`EXPORT_ERROR: could not acquire export lock for ${year}`)
+	process.exit(1)
+}
+const releaseLock = () => {
+	try {
+		if (existsSync(lockPath) && readFileSync(lockPath, "utf8").trim() === String(process.pid)) {
+			unlinkSync(lockPath)
+		}
+	} catch {}
+}
+acquireLock()
+
+const stageDir = join(project, "assets", `.export-stage-${process.pid}`)
+const cleanupStage = () => {
+	try {
+		rmSync(stageDir, { recursive: true, force: true })
+	} catch {}
+}
 
 console.log(`Preparing ${year} Rewind export (${quality} quality, ${cpuCount} CPU threads, ${renderWorkers} render workers, GPU encode)…`)
 
-// Snapshot editor fingerprint before reading so any edits made mid-render invalidate the finished export.
-const editorFingerprint = computeEditorFingerprint(project)
+// Read plan & library bytes once and hash those exact bytes so mid-prep edits cannot race with the fingerprint.
+const libraryBytes = readFileSync(join(mediaDir, "library.json"))
+const framesBytes = readFileSync(join(project, "frames.json"))
+const editorFingerprint = computeEditorFingerprint(project, { framesBytes, libraryBytes })
 
-const library = (await Bun.file(join(mediaDir, "library.json")).json()) as { items: LibraryItem[] }
-const plan = (await Bun.file(join(project, "frames.json")).json()) as Plan
+const library = JSON.parse(libraryBytes.toString("utf8")) as { items: LibraryItem[] }
+const plan = JSON.parse(framesBytes.toString("utf8")) as Plan
 const byId = new Map(library.items.map(i => [i.id, i]))
 
 const targetCount = plan.target ?? MAIN_BEATS.length
 const activeFrames = plan.frames.slice(0, targetCount)
 
-const formatDate = (iso?: string) => {
-	if (!iso) return { date: year, capturedAt: `${year}-06-15` }
-	const d = new Date(iso)
-	if (Number.isNaN(d.getTime())) return { date: year, capturedAt: `${year}-06-15` }
-	return {
-		date: d.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }),
-		capturedAt: d.toISOString().slice(0, 10)
-	}
-}
+const formatDate = (iso?: string) => formatLocalDateMeta(iso, year)
 
 const createLimiter = (max: number) => {
 	let active = 0
@@ -100,16 +155,27 @@ const activeProcs = new Set<ReturnType<typeof Bun.spawn>>()
 const killChildren = () => {
 	for (const proc of activeProcs) {
 		try {
+			Bun.spawnSync(["pkill", "-TERM", "-P", String(proc.pid)], { stdout: "ignore", stderr: "ignore" })
+		} catch {}
+		try {
 			proc.kill()
 		} catch {}
 	}
 }
+process.on("exit", () => {
+	cleanupStage()
+	releaseLock()
+})
 process.on("SIGTERM", () => {
 	killChildren()
+	cleanupStage()
+	releaseLock()
 	process.exit(143)
 })
 process.on("SIGINT", () => {
 	killChildren()
+	cleanupStage()
+	releaseLock()
 	process.exit(130)
 })
 
@@ -118,36 +184,55 @@ const runCmd = async (cmd: string[], limiter = cpuLimit) =>
 		const proc = Bun.spawn(cmd, { stdout: "pipe", stderr: "pipe" })
 		activeProcs.add(proc)
 		try {
-			const code = await proc.exited
+			const [code, stdout, stderr] = await Promise.all([
+				proc.exited,
+				new Response(proc.stdout).text(),
+				new Response(proc.stderr).text()
+			])
 			if (code !== 0) {
-				const err = await new Response(proc.stderr).text()
-				throw new Error(`${cmd[0]} failed (${code}): ${err.slice(0, 240)}`)
+				throw new Error(`${cmd[0]} failed (${code}): ${stderr.slice(0, 240)}`)
 			}
+			return stdout
 		} finally {
 			activeProcs.delete(proc)
 		}
 	})
 
-// Convert/cut from originals/motion into src/<year>/assets/frames/<NN>/ when quality === "full"
+const probeFrameCount = async (videoPath: string) => {
+	const out = await runCmd([
+		"ffprobe", "-v", "error", "-select_streams", "v:0",
+		"-show_entries", "stream=nb_frames", "-of", "default=nokey=1:noprint_wrappers=1", videoPath
+	])
+	const n = Number(out.trim())
+	return Number.isFinite(n) && n > 0 ? n : 0
+}
+
+// Convert/cut from originals/motion into staged assets/frames/<NN>/ when quality === "full"
+const stagedFramesRoot = join(stageDir, "frames")
+const stagedBurstDir = join(stageDir, "burst")
+const stagedIntroDir = join(stageDir, "intro")
+
 const resolveExportSrc = async (
 	item: LibraryItem,
 	entry: { still?: boolean; trim?: { start: number; end: number } },
 	/** Seconds each of the trim's images stays on screen, to spread them evenly over the beat */
 	spread: number | undefined,
+	/** Expected 60fps output frame count for this beat */
+	beatFrames: number | undefined,
 	/** Video frames in the beat, when the clip's in-betweens are synthesized to fill every one of them */
 	interpolateFrames: number | undefined,
 	frameIdx: number,
 	slotIdx: number
 ): Promise<{ src: string; kind: "photo" | "video"; preBaked?: boolean }> => {
-	const useVideo = Boolean(item.proxy && !entry.still)
+	const useVideo = Boolean((quality === "full" ? item.motion : item.proxy) && !entry.still)
 	if (quality === "preview") {
 		if (useVideo && interpolateFrames) {
 			const start = entry.trim?.start ?? 0
 			const end = entry.trim?.end ?? item.duration ?? 0
-			const rel = `previews/${item.id}/interp-${start}-${end}-${interpolateFrames}.mp4`
+			const rel = interpPreviewCacheRel(item, mediaDir, start, end, interpolateFrames)
 			const outPath = join(mediaDir, rel)
 			if (!existsSync(outPath)) {
-				const tmp = `${outPath}.part.mp4`
+				const tmp = `${outPath}.${process.pid}.part.mp4`
 				const times = JSON.stringify(frameTimesIn(item, start, end))
 				await runCmd(
 					["uv", "run", "-q", "--script", join(import.meta.dir, "interpolate.py"), join(mediaDir, item.proxy!), String(start), String(end), String(interpolateFrames), times, tmp, "--max-width", "1280"],
@@ -163,11 +248,12 @@ const resolveExportSrc = async (
 		}
 	}
 
-	const frameDir = join(project, "assets", "frames", String(frameIdx + 1).padStart(2, "0"))
+	const frameDir = join(stagedFramesRoot, String(frameIdx + 1).padStart(2, "0"))
 	mkdirSync(frameDir, { recursive: true })
 
 	if (useVideo && item.motion) {
 		const inPath = join(mediaDir, item.motion)
+		if (!existsSync(inPath)) throw new Error(`Missing original motion file for ${item.filename}: ${item.motion}`)
 		const outName = `s${slotIdx + 1}.mp4`
 		const outPath = join(frameDir, outName)
 		// Cut by timestamp (frames in [start, end), as the organizer counts them), give every image the same screen time,
@@ -186,37 +272,31 @@ const resolveExportSrc = async (
 			await runCmd(interpCmd, gpuLimit)
 			return { src: `assets/frames/${String(frameIdx + 1).padStart(2, "0")}/${outName}`, kind: "video" }
 		}
-		const retime = spread ? `setpts=N*${spread}/TB` : "setpts=PTS-STARTPTS"
-		const vf = [`trim=end=${end}`, orient, "scale='min(1920,iw)':-2", retime, "fps=60"].filter(Boolean).join(",")
-		await runCmd([
-			"ffmpeg",
-			"-y",
-			"-v",
-			"error",
-			"-hwaccel",
-			"auto",
-			"-copyts",
-			"-ss",
-			String(start),
-			"-i",
-			inPath,
-			"-vf",
-			vf,
-			"-c:v",
-			"libx264",
-			"-preset",
-			"fast",
-			"-crf",
-			"18",
-			"-pix_fmt",
-			"yuv420p",
-			"-an",
-			outPath
-		])
+		const encodeTrim = async (stepSec?: number) => {
+			const retime = stepSec ? `setpts=N*${stepSec}/TB` : "setpts=PTS-STARTPTS"
+			const vf = [`trim=end=${end}`, orient, "scale='min(1920,iw)':-2", retime, "fps=60"].filter(Boolean).join(",")
+			await runCmd([
+				"ffmpeg", "-y", "-v", "error", "-hwaccel", "auto", "-copyts", "-ss", String(start),
+				"-i", inPath, "-vf", vf,
+				"-c:v", "libx264", "-preset", "fast", "-crf", "18", "-pix_fmt", "yuv420p", "-an", outPath
+			])
+		}
+		await encodeTrim(spread)
+		// Some Live Photos have a trailing metadata timestamp that ffmpeg does not decode as a frame, leaving the
+		// clip slightly short of the beat; recompute spread from the actual decoded image count so motion fills the beat.
+		if (spread && beatFrames) {
+			const actualFrames = await probeFrameCount(outPath)
+			if (actualFrames > 0 && actualFrames < beatFrames) {
+				const decodedImages = Math.max(1, Math.round(actualFrames / (spread * RENDER_FPS)))
+				const beatDur = beatFrames / RENDER_FPS
+				await encodeTrim(beatDur / decodedImages)
+			}
+		}
 		return { src: `assets/frames/${String(frameIdx + 1).padStart(2, "0")}/${outName}`, kind: "video" }
 	}
 
 	const inPath = join(mediaDir, item.original)
+	if (!existsSync(inPath)) throw new Error(`Missing original file for ${item.filename}: ${item.original}`)
 	const outName = `s${slotIdx + 1}.jpg`
 	const outPath = join(frameDir, outName)
 	const ext = extname(inPath).toLowerCase()
@@ -262,7 +342,15 @@ const buildFrame = async (i: number) => {
 			const clipTiming = timing.clips.find(c => c.slotIdx === s)
 			const finalSpeed = clipTiming ? Math.round(clipTiming.finalBeatSpeed * 100) / 100 : 1
 			const spread = clipTiming?.cadence ? timing.beat.duration / clipTiming.cadence.images : undefined
-			const resolved = await resolveExportSrc(m, x, spread, clipTiming?.cadence?.interpolated ? clipTiming.cadence.beatFrames : undefined, i, s)
+			const resolved = await resolveExportSrc(
+				m,
+				x,
+				spread,
+				clipTiming?.cadence?.beatFrames,
+				clipTiming?.cadence?.interpolated ? clipTiming.cadence.beatFrames : undefined,
+				i,
+				s
+			)
 			const fx = Math.round((x.focus?.x ?? 0.5) * 100)
 			const fy = Math.round((x.focus?.y ?? 0.5) * 100)
 			return {
@@ -295,14 +383,13 @@ const buildFrame = async (i: number) => {
 }
 
 // Extract or convert still images for burst & closing cards (always images, honoring exact stillTime if set).
-const burstAssetsDir = join(project, "assets", "burst")
 const resolveStillExportSrc = async (item: LibraryItem, entry: FrameItem, tag: string): Promise<string> => {
 	const hasCustomStill = entry.stillTime !== undefined && Boolean(item.proxy || item.motion)
 	if (quality === "preview" && !hasCustomStill) return `media/${item.view}`
 
-	mkdirSync(burstAssetsDir, { recursive: true })
+	mkdirSync(stagedBurstDir, { recursive: true })
 	const outName = `${tag}.jpg`
-	const outPath = join(burstAssetsDir, outName)
+	const outPath = join(stagedBurstDir, outName)
 
 	if (hasCustomStill || item.kind === "video") {
 		const useMotion = quality === "full" && Boolean(item.motion)
@@ -368,7 +455,8 @@ const exportStillCard = async (card: BurstCard | undefined, tagPrefix: string, f
 
 const burst = normalizeBurst(plan.burst)
 const validBurstCards = burst.frames.filter(c => c.items.some(x => byId.has(x.id)))
-const resolvedPlacements = resolveAllBurstPlacements(burst)
+// Resolve placements against the validated card list so filtered cards never shift custom placements onto neighbours.
+const resolvedPlacements = resolveAllBurstPlacements({ ...burst, frames: validBurstCards })
 const validClosingCards = burst.closing.filter(c => c.items.some(x => byId.has(x.id)))
 
 // Run main frames, burst cards, and closing cards concurrently across the shared CPU/GPU pools.
@@ -407,27 +495,28 @@ const firstFrameItem = mainFrames[0]?.items[0]
 const heroThumb = firstFrameItem?.poster ?? (firstFrameItem?.kind === "photo" ? firstFrameItem.src : mainFrames[0]?.thumb) ?? "assets/placeholders/p01.jpg"
 const heroVideo = firstFrameItem?.kind === "video" ? firstFrameItem.src : ""
 
-const introAssetsDir = join(project, "assets", "intro")
 const resolveIntroImageSrc = async (item: LibraryItem | undefined, tag: string, fallback: string): Promise<string> => {
 	if (!item) return fallback
 	if (quality === "preview") return `media/${item.view}`
-	mkdirSync(introAssetsDir, { recursive: true })
+	mkdirSync(stagedIntroDir, { recursive: true })
 	const outName = `${tag}.jpg`
-	const outPath = join(introAssetsDir, outName)
+	const outPath = join(stagedIntroDir, outName)
 	if (item.kind === "video") {
 		const videoRel = item.motion ?? item.proxy
 		if (videoRel) {
-			await runCmd(["ffmpeg", "-y", "-v", "error", "-ss", "0", "-i", join(mediaDir, videoRel), "-frames:v", "1", "-vf", "scale='min(1600,iw)':-2", "-q:v", "2", outPath])
+			const orient = videoRel === item.motion ? ffmpegTransformFilter(item.transform) : ""
+			const vf = [orient, "scale='min(1600,iw)':-2"].filter(Boolean).join(",")
+			await runCmd(["ffmpeg", "-y", "-v", "error", "-ss", "0", "-i", join(mediaDir, videoRel), "-frames:v", "1", "-vf", vf, "-q:v", "2", outPath])
 			if (existsSync(outPath)) return `assets/intro/${outName}`
 		}
 		return `media/${item.view}`
 	}
 	const inPath = join(mediaDir, item.original)
 	const ext = extname(inPath).toLowerCase()
-	if (ext === ".jpg" || ext === ".jpeg") {
+	if (!item.transform && (ext === ".jpg" || ext === ".jpeg")) {
 		await Bun.write(outPath, Bun.file(inPath))
 	} else {
-		await runCmd(["sips", "-Z", "1600", "-s", "format", "jpeg", "-s", "formatOptions", "92", inPath, "--out", outPath])
+		await runCmd(["sips", "-Z", "1600", "-s", "format", "jpeg", "-s", "formatOptions", "92", ...sipsTransformArgs(item.transform), inPath, "--out", outPath])
 	}
 	return `assets/intro/${outName}`
 }
@@ -497,34 +586,88 @@ const manifestData = {
 	closingFrames
 }
 
+// Atomically publish staged asset folders so failed/cancelled preps never leave half-written assets behind.
+const publishStagedDir = (srcSub: string, destName: string) => {
+	if (!existsSync(srcSub)) return
+	const dest = join(project, "assets", destName)
+	const prev = join(project, "assets", `.${destName}.prev-${process.pid}`)
+	if (existsSync(dest)) renameSync(dest, prev)
+	renameSync(srcSub, dest)
+	rmSync(prev, { recursive: true, force: true })
+}
+if (quality === "full") {
+	publishStagedDir(stagedFramesRoot, "frames")
+	publishStagedDir(stagedBurstDir, "burst")
+	publishStagedDir(stagedIntroDir, "intro")
+} else {
+	publishStagedDir(stagedBurstDir, "burst")
+}
+cleanupStage()
+
 const manifestPath = join(project, "manifest.js")
+const manifestTmp = join(project, `.manifest.${process.pid}.tmp.js`)
 await Bun.write(
-	manifestPath,
+	manifestTmp,
 	`// Generated by tools/organizer/export-video.ts (${quality})\n(() => {\n  window.REWIND_DATA = ${JSON.stringify(manifestData, null, 2)};\n})();\n`
 )
+renameSync(manifestTmp, manifestPath)
 console.log(`Wrote manifest.js (${mainFrames.length} frames, ${burstFrames.length} burst shots).`)
-console.log(`Rendering with HyperFrames (${renderWorkers} workers, GPU encode) → out/${year}/${outName} …`)
+console.log(`Rendering with ${HYPERFRAMES_PKG} (${renderWorkers} workers, GPU encode, SDR strict) → out/${year}/${outName} …`)
 
 const renderProc = Bun.spawn(
-	["npx", "--yes", "hyperframes", "render", project, "-o", outMp4, "--workers", String(renderWorkers), "--gpu"],
+	["npx", "--yes", HYPERFRAMES_PKG, "render", project, "-o", outMp4, "--workers", String(renderWorkers), "--gpu", "--sdr", "--no-best-effort"],
 	{
 		cwd: root,
-		stdout: "inherit",
-		stderr: "inherit"
+		stdout: "pipe",
+		stderr: "pipe"
 	}
 )
 activeProcs.add(renderProc)
-const exitCode = await renderProc.exited
+const renderWarnings: string[] = []
+const teeStream = async (stream: ReadableStream<Uint8Array>, out: typeof process.stdout) => {
+	const dec = new TextDecoder()
+	for await (const chunk of stream) {
+		const text = dec.decode(chunk, { stream: true })
+		out.write(text)
+		if (/completed_with_warnings|media_readiness_timeout|media_load_failed|hdr_effect_dropped/i.test(text)) {
+			renderWarnings.push(text.trim().slice(0, 200))
+		}
+	}
+}
+const [exitCode] = await Promise.all([
+	renderProc.exited,
+	teeStream(renderProc.stdout, process.stdout),
+	teeStream(renderProc.stderr, process.stderr)
+])
 activeProcs.delete(renderProc)
 if (exitCode !== 0) {
 	console.error(`EXPORT_ERROR: hyperframes render exited with code ${exitCode}`)
 	process.exit(exitCode)
 }
+if (renderWarnings.length > 0) {
+	console.error(`EXPORT_ERROR: hyperframes render reported capture warnings: ${renderWarnings[0]}`)
+	process.exit(1)
+}
 
-writeLastExport(outDir, {
-	filename: outName,
-	quality,
-	fingerprint: editorFingerprint,
-	exportedAt: Date.now()
-})
-console.log(`Done! Saved out/${year}/${outName}`)
+// Verify the rendered MP4 has valid video + audio streams and expected duration before recording success.
+const probeRaw = await runCmd([
+	"ffprobe", "-v", "error", "-show_entries", "format=duration:stream=codec_type,nb_frames", "-of", "json", outMp4
+])
+const probe = JSON.parse(probeRaw) as { format?: { duration?: string }; streams?: { codec_type?: string }[] }
+const hasVideo = probe.streams?.some(s => s.codec_type === "video")
+const hasAudio = probe.streams?.some(s => s.codec_type === "audio")
+const renderedDur = Number(probe.format?.duration ?? 0)
+if (!hasVideo || !hasAudio || Math.abs(renderedDur - REWIND_TOTAL_DURATION) > 0.5) {
+	console.error(`EXPORT_ERROR: rendered file failed verification (video=${hasVideo}, audio=${hasAudio}, duration=${renderedDur.toFixed(3)}s, expected=${REWIND_TOTAL_DURATION.toFixed(3)}s)`)
+	process.exit(1)
+}
+
+if (!values.output || dirname(outMp4) === outDir) {
+	writeLastExport(outDir, {
+		filename: outName,
+		quality,
+		fingerprint: editorFingerprint,
+		exportedAt: Date.now()
+	})
+}
+console.log(`Done! Saved ${outMp4}`)

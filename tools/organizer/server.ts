@@ -3,7 +3,7 @@
 import { existsSync, mkdirSync, renameSync, statSync, unlinkSync } from "node:fs"
 import { extname, join, normalize, resolve } from "node:path"
 import { parseArgs } from "node:util"
-import { computeEditorFingerprint, formatExportFilename, readLastExport } from "./export-state"
+import { computeEditorFingerprint, formatExportFilename, formatLocalDateMeta, interpPreviewCacheRel, readLastExport } from "./export-state"
 import {
 	importSinglePhoto,
 	readNearbyPhotos,
@@ -237,15 +237,16 @@ const serveStill = async (idRaw: string, req: Request) => {
 // Interpolated previews are rendered from the proxy once per trim and beat, then served from previews/<id>/.
 const interpolating = new Map<string, Promise<string>>()
 const interpolatePreview = (item: LibraryItem, start: number, end: number, frames: number) => {
-	const rel = `previews/${item.id}/interp-${start}-${end}-${frames}.mp4`
+	const rel = interpPreviewCacheRel(item, media, start, end, frames)
 	const out = join(media, rel)
 	if (existsSync(out)) return Promise.resolve(rel)
 	if (!interpolating.has(rel)) {
 		const run = (async () => {
-			const tmp = `${out}.part.mp4`
+			const tmp = `${out}.${process.pid}.part.mp4`
 			const times = JSON.stringify(frameTimesIn(item, start, end))
 			const proc = Bun.spawn(["uv", "run", "-q", "--script", join(import.meta.dir, "interpolate.py"), join(media, item.proxy!), String(start), String(end), String(frames), times, tmp, "--max-width", "1280"], { stdout: "pipe", stderr: "pipe" })
-			if ((await proc.exited) !== 0) throw new Error((await new Response(proc.stderr).text()).trim().split("\n").pop() || "interpolation failed")
+			const [code, , stderr] = await Promise.all([proc.exited, new Response(proc.stdout).text(), new Response(proc.stderr).text()])
+			if (code !== 0) throw new Error(stderr.trim().split("\n").pop() || "interpolation failed")
 			renameSync(tmp, out)
 			return rel
 		})().finally(() => interpolating.delete(rel))
@@ -263,15 +264,7 @@ const buildLiveManifestJs = async () => {
 	const targetCount = plan.target ?? MAIN_BEATS.length
 	const activeFrames = plan.frames.slice(0, targetCount)
 
-	const formatDate = (iso?: string) => {
-		if (!iso) return { date: year, capturedAt: `${year}-06-15` }
-		const d = new Date(iso)
-		if (Number.isNaN(d.getTime())) return { date: year, capturedAt: `${year}-06-15` }
-		return {
-			date: d.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }),
-			capturedAt: d.toISOString().slice(0, 10)
-		}
-	}
+	const formatDate = (iso?: string) => formatLocalDateMeta(iso, year)
 
 	const mainFrames = await Promise.all(
 		activeFrames.map(async (f: Frame, frameIdx: number) => {
@@ -350,7 +343,7 @@ const buildLiveManifestJs = async () => {
 	}
 
 	const validBurstCards = burst.frames.filter(c => c.items.some(x => byId.has(x.id)))
-	const resolvedPlacements = resolveAllBurstPlacements(burst)
+	const resolvedPlacements = resolveAllBurstPlacements({ ...burst, frames: validBurstCards })
 	const burstFrames = Array.from({ length: BURST_MAIN_TARGET }, (_, i) => {
 		const card = validBurstCards.length ? validBurstCards[Math.min(i, validBurstCards.length - 1)] : undefined
 		const fallbackLib = library.items[i % Math.max(1, library.items.length)]
