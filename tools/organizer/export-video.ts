@@ -1,6 +1,6 @@
 // Generates src/<year>/manifest.js from frames.json + library.json and renders out/<year>/rewind-<year>.mp4 via HyperFrames.
 // Usage: bun tools/organizer/export-video.ts [year] [--quality preview|full]
-import { existsSync, mkdirSync } from "node:fs"
+import { existsSync, mkdirSync, renameSync } from "node:fs"
 import { extname, join, resolve } from "node:path"
 import { parseArgs } from "node:util"
 import {
@@ -83,9 +83,22 @@ const resolveExportSrc = async (
 	interpolateFrames: number | undefined,
 	frameIdx: number,
 	slotIdx: number
-): Promise<{ src: string; kind: "photo" | "video" }> => {
+): Promise<{ src: string; kind: "photo" | "video"; preBaked?: boolean }> => {
 	const useVideo = Boolean(item.proxy && !entry.still)
 	if (quality === "preview") {
+		if (useVideo && interpolateFrames) {
+			const start = entry.trim?.start ?? 0
+			const end = entry.trim?.end ?? item.duration ?? 0
+			const rel = `previews/${item.id}/interp-${start}-${end}-${interpolateFrames}.mp4`
+			const outPath = join(mediaDir, rel)
+			if (!existsSync(outPath)) {
+				const tmp = `${outPath}.part.mp4`
+				const times = JSON.stringify(frameTimesIn(item, start, end))
+				await runCmd(["uv", "run", "-q", "--script", join(import.meta.dir, "interpolate.py"), join(mediaDir, item.proxy!), String(start), String(end), String(interpolateFrames), times, tmp, "--max-width", "1280"])
+				renameSync(tmp, outPath)
+			}
+			return { src: `media/${rel}`, kind: "video", preBaked: true }
+		}
 		return {
 			src: `media/${useVideo ? item.proxy : item.view}`,
 			kind: useVideo ? "video" : "photo"
@@ -193,8 +206,8 @@ const buildFrame = async (i: number) => {
 			kind: resolved.kind,
 			position: `${fx}% ${fy}%`,
 			zoom: x.zoom && x.zoom > 1 ? x.zoom : undefined,
-			speed: quality === "preview" && finalSpeed !== 1 ? finalSpeed : undefined,
-			trimStart: quality === "preview" && resolved.kind === "video" ? (x.trim?.start ?? 0) : 0
+			speed: quality === "preview" && !resolved.preBaked && finalSpeed !== 1 ? finalSpeed : undefined,
+			trimStart: quality === "preview" && !resolved.preBaked && resolved.kind === "video" ? (x.trim?.start ?? 0) : 0
 		})
 	}
 

@@ -227,6 +227,26 @@ const serveStill = async (idRaw: string, req: Request) => {
 	})
 }
 
+// Interpolated previews are rendered from the proxy once per trim and beat, then served from previews/<id>/.
+const interpolating = new Map<string, Promise<string>>()
+const interpolatePreview = (item: LibraryItem, start: number, end: number, frames: number) => {
+	const rel = `previews/${item.id}/interp-${start}-${end}-${frames}.mp4`
+	const out = join(media, rel)
+	if (existsSync(out)) return Promise.resolve(rel)
+	if (!interpolating.has(rel)) {
+		const run = (async () => {
+			const tmp = `${out}.part.mp4`
+			const times = JSON.stringify(frameTimesIn(item, start, end))
+			const proc = Bun.spawn(["uv", "run", "-q", "--script", join(import.meta.dir, "interpolate.py"), join(media, item.proxy!), String(start), String(end), String(frames), times, tmp, "--max-width", "1280"], { stdout: "pipe", stderr: "pipe" })
+			if ((await proc.exited) !== 0) throw new Error((await new Response(proc.stderr).text()).trim().split("\n").pop() || "interpolation failed")
+			renameSync(tmp, out)
+			return rel
+		})().finally(() => interpolating.delete(rel))
+		interpolating.set(rel, run)
+	}
+	return interpolating.get(rel)!
+}
+
 // Generates live window.REWIND_DATA in-memory from current frames.json + library.json
 // so /rewind-preview/ renders the EXACT src/<year>/index.html with your real edited frames.
 const buildLiveManifestJs = async () => {
@@ -246,42 +266,52 @@ const buildLiveManifestJs = async () => {
 		}
 	}
 
-	const mainFrames = activeFrames.map((f: Frame, frameIdx: number) => {
-		const { kind, bubbles } = resolveLayout(f, byId)
-		const shown = f.items.filter(x => byId.has(x.id)).slice(0, layoutCapacity(kind))
-		const timing = analyzeFrameTiming(f, byId, frameIdx)
-		const firstLib = shown[0] ? byId.get(shown[0].id) : undefined
-		const { date, capturedAt } = formatDate(firstLib?.date)
+	const mainFrames = await Promise.all(
+		activeFrames.map(async (f: Frame, frameIdx: number) => {
+			const { kind, bubbles } = resolveLayout(f, byId)
+			const shown = f.items.filter(x => byId.has(x.id)).slice(0, layoutCapacity(kind))
+			const timing = analyzeFrameTiming(f, byId, frameIdx)
+			const firstLib = shown[0] ? byId.get(shown[0].id) : undefined
+			const { date, capturedAt } = formatDate(firstLib?.date)
 
-		const items = shown.map((x, slotIdx) => {
-			const m = byId.get(x.id)!
-			const useVideo = Boolean(m.proxy && !x.still)
-			const fx = Math.round((x.focus?.x ?? 0.5) * 100)
-			const fy = Math.round((x.focus?.y ?? 0.5) * 100)
-			const clipTiming = timing.clips.find(c => c.slotIdx === slotIdx)
-			const effectiveSpeed = clipTiming ? Math.round(clipTiming.finalBeatSpeed * 100) / 100 : undefined
+			const items = await Promise.all(
+				shown.map(async (x, slotIdx) => {
+					const m = byId.get(x.id)!
+					const useVideo = Boolean(m.proxy && !x.still)
+					const fx = Math.round((x.focus?.x ?? 0.5) * 100)
+					const fy = Math.round((x.focus?.y ?? 0.5) * 100)
+					const clipTiming = timing.clips.find(c => c.slotIdx === slotIdx)
+					const effectiveSpeed = clipTiming ? Math.round(clipTiming.finalBeatSpeed * 100) / 100 : undefined
+					let interpRel: string | undefined
+					if (useVideo && clipTiming?.cadence?.interpolated) {
+						try {
+							interpRel = await interpolatePreview(m, x.trim?.start ?? 0, x.trim?.end ?? m.duration ?? 0, clipTiming.cadence.beatFrames)
+						} catch {}
+					}
+					return {
+						src: `media/${interpRel ?? (useVideo ? m.proxy : m.view)}`,
+						poster: useVideo ? `media/${m.view}` : undefined,
+						thumb: `media/${m.thumb}`,
+						kind: useVideo ? "video" : "photo",
+						position: `${fx}% ${fy}%`,
+						zoom: x.zoom && x.zoom > 1 ? x.zoom : undefined,
+						speed: !interpRel && useVideo && effectiveSpeed && effectiveSpeed !== 1 ? effectiveSpeed : undefined,
+						trimStart: !interpRel && useVideo ? (x.trim?.start ?? 0) : 0
+					}
+				})
+			)
+
 			return {
-				src: `media/${useVideo ? m.proxy : m.view}`,
-				poster: useVideo ? `media/${m.view}` : undefined,
-				thumb: `media/${m.thumb}`,
-				kind: useVideo ? "video" : "photo",
-				position: `${fx}% ${fy}%`,
-				zoom: x.zoom && x.zoom > 1 ? x.zoom : undefined,
-				speed: useVideo && effectiveSpeed && effectiveSpeed !== 1 ? effectiveSpeed : undefined,
-				trimStart: useVideo ? (x.trim?.start ?? 0) : 0
+				type: kind,
+				bubbles: bubbles.length ? bubbles : undefined,
+				items: items.length ? items : [{ src: "assets/placeholders/p02.jpg", kind: "photo" }],
+				loc: f.title?.trim() || "Singapore",
+				date,
+				capturedAt,
+				thumb: firstLib ? `media/${firstLib.thumb}` : undefined
 			}
 		})
-
-		return {
-			type: kind,
-			bubbles: bubbles.length ? bubbles : undefined,
-			items: items.length ? items : [{ src: "assets/placeholders/p02.jpg", kind: "photo" }],
-			loc: f.title?.trim() || "Singapore",
-			date,
-			capturedAt,
-			thumb: firstLib ? `media/${firstLib.thumb}` : undefined
-		}
-	})
+	)
 
 	const burst = normalizeBurst(plan.burst)
 	const mapStillCard = (card: BurstCard | undefined, fallbackSrc: string) => {
@@ -403,26 +433,6 @@ const buildLiveManifestJs = async () => {
 		closingFrames
 	}
 	return `(() => { window.REWIND_DATA = ${JSON.stringify(data)}; })();\n`
-}
-
-// Interpolated previews are rendered from the proxy once per trim and beat, then served from previews/<id>/.
-const interpolating = new Map<string, Promise<string>>()
-const interpolatePreview = (item: LibraryItem, start: number, end: number, frames: number) => {
-	const rel = `previews/${item.id}/interp-${start}-${end}-${frames}.mp4`
-	const out = join(media, rel)
-	if (existsSync(out)) return Promise.resolve(rel)
-	if (!interpolating.has(rel)) {
-		const run = (async () => {
-			const tmp = `${out}.part.mp4`
-			const times = JSON.stringify(frameTimesIn(item, start, end))
-			const proc = Bun.spawn(["uv", "run", "-q", "--script", join(import.meta.dir, "interpolate.py"), join(media, item.proxy!), String(start), String(end), String(frames), times, tmp, "--max-width", "1280"], { stdout: "pipe", stderr: "pipe" })
-			if ((await proc.exited) !== 0) throw new Error((await new Response(proc.stderr).text()).trim().split("\n").pop() || "interpolation failed")
-			renameSync(tmp, out)
-			return rel
-		})().finally(() => interpolating.delete(rel))
-		interpolating.set(rel, run)
-	}
-	return interpolating.get(rel)!
 }
 
 const server = Bun.serve({
