@@ -132,6 +132,8 @@ export function App() {
 	const [watchStartTime, setWatchStartTime] = useState<number | undefined>(undefined)
 	const [exportOpen, setExportOpen] = useState(false)
 	const [pruneConfirmOpen, setPruneConfirmOpen] = useState(false)
+	const [removeLibraryIds, setRemoveLibraryIds] = useState<string[] | null>(null)
+	const [removingFromLibrary, setRemovingFromLibrary] = useState(false)
 
 	const [undoCount, setUndoCount] = useState(0)
 	const [redoCount, setRedoCount] = useState(0)
@@ -997,6 +999,83 @@ export function App() {
 		[mutate]
 	)
 
+	const handleRemoveFromLibrary = useCallback(
+		async (ids: string[]) => {
+			const uniqueIds = [...new Set(ids)]
+			if (!uniqueIds.length || removingFromLibrary) return
+			setRemovingFromLibrary(true)
+			const toastId = toast.loading(
+				`Removing ${uniqueIds.length === 1 ? "item" : `${uniqueIds.length} items`} from library…`
+			)
+			try {
+				const res = await fetch("/api/library/remove", {
+					method: "POST",
+					headers: { "content-type": "application/json" },
+					body: JSON.stringify({ ids: uniqueIds })
+				})
+				const text = await res.text()
+				let data: { removed?: string[]; albumRemoved?: boolean; albumWarning?: string; error?: string } = {}
+				try {
+					data = JSON.parse(text)
+				} catch {}
+				if (!res.ok) {
+					const msg =
+						res.status === 404
+							? "Remove API not available — restart `bun tools/organizer/server.ts` and reload."
+							: data.error || text.trim() || `HTTP ${res.status}`
+					throw new Error(msg)
+				}
+				const removedSet = new Set(data.removed ?? uniqueIds)
+				setItems(prev => prev.filter(x => !removedSet.has(x.id)))
+				setSelected(prev => {
+					const next = new Set(prev)
+					for (const id of removedSet) next.delete(id)
+					return next
+				})
+				setViewerId(cur => (cur && removedSet.has(cur) ? null : cur))
+				mutate(
+					draft => {
+						detachFromMain(draft, [...removedSet])
+						detachFromBurst(draft, [...removedSet])
+						detachFromExcluded(draft, [...removedSet])
+						if (draft.intro) {
+							if (draft.intro.avatar?.itemId && removedSet.has(draft.intro.avatar.itemId)) delete draft.intro.avatar.itemId
+							if (draft.intro.secondAlbum?.itemId && removedSet.has(draft.intro.secondAlbum.itemId)) delete draft.intro.secondAlbum.itemId
+							for (const list of [draft.intro.highlights, draft.intro.recentDays]) {
+								if (!list) continue
+								for (const card of list) {
+									if (card?.itemId && removedSet.has(card.itemId)) delete card.itemId
+								}
+							}
+						}
+					},
+					{ skipHistory: true }
+				)
+				undoRef.current = []
+				redoRef.current = []
+				setUndoCount(0)
+				setRedoCount(0)
+				setPickerReloadToken(t => t + 1)
+				if (data.albumWarning) {
+					toast.warning(`Removed ${removedSet.size === 1 ? "item" : `${removedSet.size} items`} from local library`, {
+						id: toastId,
+						description: data.albumWarning
+					})
+				} else {
+					toast.success(
+						`Removed ${removedSet.size === 1 ? "item" : `${removedSet.size} items`} from library & ${year} Rewind album`,
+						{ id: toastId }
+					)
+				}
+			} catch (err) {
+				toast.error(err instanceof Error ? err.message : "Failed to remove from library", { id: toastId })
+			} finally {
+				setRemovingFromLibrary(false)
+			}
+		},
+		[removingFromLibrary, mutate, year]
+	)
+
 	const handleSync = useCallback(async () => {
 		setSyncing(true)
 		await flush()
@@ -1268,6 +1347,8 @@ export function App() {
 			onPlace={placeItems}
 			onExclude={excludeItems}
 			onUnplace={unplaceItems}
+			onRemoveFromLibrary={setRemoveLibraryIds}
+			removingFromLibrary={removingFromLibrary}
 			onOpenViewer={id => {
 				setViewerFrame(null)
 				setViewerId(id)
@@ -1759,6 +1840,8 @@ export function App() {
 												onPlace={placeItems}
 												onExclude={excludeItems}
 												onUnplace={unplaceItems}
+												onRemoveFromLibrary={setRemoveLibraryIds}
+												removingFromLibrary={removingFromLibrary}
 												onOpenViewer={id => {
 													setViewerFrame(null)
 													setViewerId(id)
@@ -1842,6 +1925,50 @@ export function App() {
 						onSetStill={handleSetStill}
 					/>
 				)}
+
+				<AlertDialog
+					open={Boolean(removeLibraryIds?.length)}
+					onOpenChange={open => {
+						if (!open) setRemoveLibraryIds(null)
+					}}
+				>
+					<AlertDialogContent>
+						<AlertDialogTitle>
+							Remove {removeLibraryIds?.length === 1 ? "1 item" : `${removeLibraryIds?.length ?? 0} items`} from library?
+						</AlertDialogTitle>
+						<AlertDialogDescription>
+							{(() => {
+								const ids = removeLibraryIds ?? []
+								const placedHit = ids.filter(id => placement.has(id)).length
+								const placedNote =
+									placedHit > 0
+										? ` ${placedHit === 1 ? "1 item is" : `${placedHit} items are`} currently placed and will also be taken out of frames/burst.`
+										: ""
+								return `This removes ${ids.length === 1 ? "this item" : "these items"} from the organizer library, deletes local exports/previews, and removes ${ids.length === 1 ? "it" : "them"} from the "${year} Rewind" Apple Photos album.${placedNote} Originals stay untouched in Apple Photos.`
+							})()}
+						</AlertDialogDescription>
+						<div className="mt-4 flex justify-end gap-2">
+							<AlertDialogCancel asChild>
+								<Button variant="secondary" size="sm">
+									Cancel
+								</Button>
+							</AlertDialogCancel>
+							<AlertDialogAction asChild>
+								<Button
+									variant="destructive"
+									size="sm"
+									onClick={() => {
+										const ids = removeLibraryIds
+										setRemoveLibraryIds(null)
+										if (ids?.length) void handleRemoveFromLibrary(ids)
+									}}
+								>
+									Remove from library
+								</Button>
+							</AlertDialogAction>
+						</div>
+					</AlertDialogContent>
+				</AlertDialog>
 
 				<AlertDialog open={pruneConfirmOpen} onOpenChange={setPruneConfirmOpen}>
 					<AlertDialogContent>

@@ -1,4 +1,4 @@
-import { Check, ImagePlus, PanelLeftClose, Plus, RefreshCw, Sparkles, X } from "lucide-react"
+import { Check, ImagePlus, PanelLeftClose, Plus, RefreshCw, Trash2, X } from "lucide-react"
 import { useMemo, useRef, useState } from "react"
 import { MediaBadge } from "@/components/MediaBadge"
 import { Button } from "@/components/ui/button"
@@ -35,6 +35,8 @@ interface LibraryPanelProps {
 	onPlace: (ids: string[], dest: FrameKey) => void
 	onExclude: (ids: string[]) => void
 	onUnplace: (ids: string[], scope?: UnplaceScope) => void
+	onRemoveFromLibrary?: (ids: string[]) => void
+	removingFromLibrary?: boolean
 	onOpenViewer: (id: string) => void
 }
 
@@ -254,6 +256,8 @@ export function LibraryPanel({
 	onPlace,
 	onExclude,
 	onUnplace,
+	onRemoveFromLibrary,
+	removingFromLibrary = false,
 	onOpenViewer
 }: LibraryPanelProps) {
 	const [dropOver, setDropOver] = useState(false)
@@ -504,10 +508,7 @@ export function LibraryPanel({
 								Add to {activeFrame === BURST ? "Burst" : activeFrame === CLOSING ? "Closing Stack" : `Frame ${pad(activeFrame + 1)}`}
 							</Button>
 						) : (
-							<Button variant="secondary" size="xs" onClick={() => onPlace([...selected], BURST)}>
-								<Sparkles className="h-3 w-3 text-sky-400" />
-								Add to Burst
-							</Button>
+							<span className="text-[11px] text-muted-foreground">Drag onto or between frames</span>
 						)}
 						<div className="ml-auto flex items-center gap-1">
 							{hasSelectedPlaced && (
@@ -521,6 +522,22 @@ export function LibraryPanel({
 							<Button variant="ghost" size="xs" onClick={onClearSelection}>
 								Clear
 							</Button>
+							{onRemoveFromLibrary && (
+								<Tooltip>
+									<TooltipTrigger asChild>
+										<Button
+											variant="destructive"
+											size="xs"
+											disabled={removingFromLibrary}
+											onClick={() => onRemoveFromLibrary([...selected])}
+										>
+											<Trash2 className="h-3 w-3" />
+											<span>Remove</span>
+										</Button>
+									</TooltipTrigger>
+									<TooltipContent>Remove from entire library &amp; Apple Photos album</TooltipContent>
+								</Tooltip>
+							)}
 						</div>
 					</>
 				) : (

@@ -619,3 +619,43 @@ export const importSinglePhoto = async (uuidRaw: string, mediaDir: string, album
 	}
 	return job
 }
+
+// Removes items from the Apple Photos Rewind album, deletes local originals/previews, and prunes library.json.
+export const removeLibraryItems = async (
+	uuidsRaw: string[],
+	mediaDir: string,
+	albumName: string
+): Promise<{ removed: string[]; albumRemoved: boolean; albumWarning?: string }> => {
+	const uuids = [...new Set(uuidsRaw.map(id => id.trim().toUpperCase()).filter(id => UUID_RE.test(id)))]
+	if (!uuids.length) return { removed: [], albumRemoved: true }
+
+	const albumResult = await updateAlbumMembership(albumName, [], uuids)
+
+	for (const id of uuids) {
+		rmSync(join(mediaDir, "originals", id), { recursive: true, force: true })
+		rmSync(join(mediaDir, "previews", id), { recursive: true, force: true })
+	}
+
+	const removeSet = new Set(uuids)
+	const task = async () => {
+		const libPath = join(mediaDir, "library.json")
+		const data = (await Bun.file(libPath).json()) as { album?: string; importedAt?: string; items: LibraryItem[] }
+		const nextItems = data.items.filter(x => !removeSet.has(x.id.toUpperCase()))
+		const nextJson = JSON.stringify({ ...data, items: nextItems }, null, "\t").replace(
+			/("frameTimes": )\[([^\]]*)\]/g,
+			(_, key: string, list: string) => `${key}[${list.trim().split(/\s*,\s*/).join(", ")}]`
+		)
+		const tmp = `${libPath}.tmp`
+		await Bun.write(tmp, nextJson + "\n")
+		renameSync(tmp, libPath)
+	}
+	const res = libraryWriteQueue.then(task, task)
+	libraryWriteQueue = res.catch(() => {})
+	await res
+
+	return {
+		removed: uuids,
+		albumRemoved: albumResult.ok,
+		...(albumResult.ok ? {} : { albumWarning: albumResult.error || `Could not update "${albumName}" in Apple Photos` })
+	}
+}

@@ -8,6 +8,7 @@ import {
 	importSinglePhoto,
 	readNearbyPhotos,
 	readYearPhotos,
+	removeLibraryItems,
 	resolveFullPhotoImage,
 	resolvePhotoImage,
 	resolvePickerVideo,
@@ -540,6 +541,21 @@ const server = Bun.serve({
 				return Response.json({ item })
 			} catch (err) {
 				const message = err instanceof Error ? err.message : "Failed to import photo"
+				return Response.json({ error: message }, { status: 500 })
+			}
+		}
+		if (pathname === "/api/library/remove" && req.method === "POST") {
+			try {
+				const body = (await req.json()) as { ids?: string[] }
+				const ids = Array.isArray(body.ids) ? body.ids : []
+				if (!ids.length) return Response.json({ error: "Missing photo ids" }, { status: 400 })
+				const lib = (await Bun.file(join(media, "library.json")).json()) as { album?: string }
+				const albumName = lib.album || `${year} Rewind`
+				const result = await removeLibraryItems(ids, media, albumName)
+				libraryCache = null
+				return Response.json(result)
+			} catch (err) {
+				const message = err instanceof Error ? err.message : "Failed to remove from library"
 				return Response.json({ error: message }, { status: 500 })
 			}
 		}
