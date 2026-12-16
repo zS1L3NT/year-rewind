@@ -3,9 +3,9 @@
 // and serves existing JPEG derivatives so thousands of photos browse instantaneously.
 // Album additions/removals go through PhotoKit (photos-album.swift), with JXA fallback for adds.
 import { Database } from "bun:sqlite"
-import { existsSync, mkdirSync, statSync } from "node:fs"
+import { existsSync, mkdirSync, readdirSync, rmSync, statSync } from "node:fs"
 import { homedir } from "node:os"
-import { join } from "node:path"
+import { extname, join } from "node:path"
 import type { MediaKind, YearPhotoItem, YearPhotosResponse } from "./src/lib/types"
 
 const CORE_DATA_EPOCH = 978307200
@@ -16,8 +16,12 @@ const PHOTOS_DB = join(PHOTOS_LIB, "database", "Photos.sqlite")
 const HELPER_SRC = join(import.meta.dir, "photos-album.swift")
 const HELPER_PLIST = join(import.meta.dir, "photos-album.plist")
 const HELPER_CACHE = join(import.meta.dir, ".cache")
+const PICKER_MEDIA_CACHE = join(HELPER_CACHE, "picker-media")
 const HELPER_BIN = join(HELPER_CACHE, "photos-album")
 const EXPORT_JXA = join(import.meta.dir, "export.js")
+
+const isVideoExt = (name: string) => /\.(mov|mp4|m4v)$/i.test(name)
+const isBrowserImageExt = (name: string) => /\.(jpe?g|png|webp|gif)$/i.test(name)
 
 interface JoinTableInfo {
 	table: string
@@ -163,6 +167,129 @@ export const resolvePhotoImage = (uuidRaw: string, size: "thumb" | "view", media
 		if (existsSync(p)) return p
 	}
 	return null
+}
+
+const findLocalOriginal = (uuid: string, wantVideo: boolean): string | null => {
+	const dir = join(PHOTOS_LIB, "originals", uuid[0])
+	if (!existsSync(dir)) return null
+	const matches = readdirSync(dir).filter(f => f.toUpperCase().startsWith(uuid))
+	if (wantVideo) {
+		const vid = matches.find(isVideoExt)
+		return vid ? join(dir, vid) : null
+	}
+	const img = matches.find(f => !isVideoExt(f))
+	return img ? join(dir, img) : null
+}
+
+const inflightFullImages = new Map<string, Promise<string | null>>()
+
+// Returns a full-resolution browser-displayable image (preferring local original converted once to JPEG,
+// falling back to high-res Photos derivative when the original is iCloud-only).
+export const resolveFullPhotoImage = async (uuidRaw: string, mediaDir: string): Promise<string | null> => {
+	const uuid = uuidRaw.trim().toUpperCase()
+	if (!UUID_RE.test(uuid)) return null
+
+	const localView = join(mediaDir, "previews", uuid, "view.jpg")
+	if (existsSync(localView)) return localView
+
+	const cached = join(PICKER_MEDIA_CACHE, `${uuid}.jpg`)
+	if (existsSync(cached)) return cached
+
+	const orig = findLocalOriginal(uuid, false)
+	if (orig) {
+		if (isBrowserImageExt(orig)) return orig
+		let job = inflightFullImages.get(uuid)
+		if (!job) {
+			job = (async () => {
+				mkdirSync(PICKER_MEDIA_CACHE, { recursive: true })
+				const tmp = join(PICKER_MEDIA_CACHE, `${uuid}.tmp.jpg`)
+				const proc = Bun.spawn(["sips", "-s", "format", "jpeg", "-s", "formatOptions", "88", "-Z", "2400", orig, "--out", tmp], {
+					stdout: "ignore",
+					stderr: "ignore"
+				})
+				const code = await proc.exited
+				if (code === 0 && existsSync(tmp)) {
+					await Bun.write(cached, Bun.file(tmp))
+					rmSync(tmp, { force: true })
+					return cached
+				}
+				rmSync(tmp, { force: true })
+				return resolvePhotoImage(uuid, "view", mediaDir)
+			})().finally(() => inflightFullImages.delete(uuid))
+			inflightFullImages.set(uuid, job)
+		}
+		return job
+	}
+
+	return resolvePhotoImage(uuid, "view", mediaDir)
+}
+
+const inflightVideos = new Map<string, Promise<string | null>>()
+
+// Returns a browser-playable H.264 MP4 for a video or Live Photo motion clip.
+// Reuses synced proxies first, then transcodes local originals (or exports from iCloud on demand) into .cache/picker-media/.
+export const resolvePickerVideo = async (uuidRaw: string, mediaDir: string): Promise<string | null> => {
+	const uuid = uuidRaw.trim().toUpperCase()
+	if (!UUID_RE.test(uuid)) return null
+
+	const syncedProxy = join(mediaDir, "previews", uuid, "motion.mp4")
+	if (existsSync(syncedProxy)) return syncedProxy
+
+	const cached = join(PICKER_MEDIA_CACHE, `${uuid}.mp4`)
+	if (existsSync(cached)) return cached
+
+	let job = inflightVideos.get(uuid)
+	if (!job) {
+		job = (async () => {
+			mkdirSync(PICKER_MEDIA_CACHE, { recursive: true })
+			let srcVideo = findLocalOriginal(uuid, true)
+			let exportTmpDir: string | null = null
+
+			if (!srcVideo) {
+				exportTmpDir = join(PICKER_MEDIA_CACHE, `export-${uuid}`)
+				mkdirSync(exportTmpDir, { recursive: true })
+				const exp = Bun.spawn(
+					["osascript", "-l", "JavaScript", EXPORT_JXA, "export", JSON.stringify([{ id: `${uuid}/L0/001`, dir: exportTmpDir }])],
+					{ stdout: "ignore", stderr: "ignore" }
+				)
+				await exp.exited
+				if (existsSync(exportTmpDir)) {
+					const exported = readdirSync(exportTmpDir).find(isVideoExt)
+					if (exported) srcVideo = join(exportTmpDir, exported)
+				}
+			}
+
+			if (!srcVideo || !existsSync(srcVideo)) {
+				if (exportTmpDir) rmSync(exportTmpDir, { recursive: true, force: true })
+				return null
+			}
+
+			const tmpOut = join(PICKER_MEDIA_CACHE, `${uuid}.tmp.mp4`)
+			const proc = Bun.spawn(
+				[
+					"ffmpeg", "-y", "-v", "error", "-i", srcVideo,
+					"-vf", "scale=1280:1280:force_original_aspect_ratio=decrease:force_divisible_by=2,format=yuv420p",
+					"-c:v", "libx264", "-preset", "ultrafast", "-crf", "24",
+					"-c:a", "aac", "-b:a", "128k",
+					"-movflags", "+faststart",
+					tmpOut
+				],
+				{ stdout: "ignore", stderr: "ignore" }
+			)
+			const code = await proc.exited
+			if (exportTmpDir) rmSync(exportTmpDir, { recursive: true, force: true })
+			if (code === 0 && existsSync(tmpOut)) {
+				await Bun.write(cached, Bun.file(tmpOut))
+				rmSync(tmpOut, { force: true })
+				return cached
+			}
+			rmSync(tmpOut, { force: true })
+			// If transcoding failed on an already-mp4 file, try serving it directly
+			return extname(srcVideo).toLowerCase() === ".mp4" ? srcVideo : null
+		})().finally(() => inflightVideos.delete(uuid))
+		inflightVideos.set(uuid, job)
+	}
+	return job
 }
 
 let compilePromise: Promise<string> | null = null

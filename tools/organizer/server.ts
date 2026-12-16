@@ -3,7 +3,7 @@
 import { existsSync, mkdirSync, renameSync, statSync, unlinkSync } from "node:fs"
 import { extname, join, normalize, resolve } from "node:path"
 import { parseArgs } from "node:util"
-import { readYearPhotos, resolvePhotoImage, updateAlbumMembership } from "./photos-library"
+import { readYearPhotos, resolveFullPhotoImage, resolvePhotoImage, resolvePickerVideo, updateAlbumMembership } from "./photos-library"
 import {
 	BURST_CLOSING_TARGET,
 	BURST_MAIN_TARGET,
@@ -508,14 +508,52 @@ const server = Bun.serve({
 				return Response.json({ ok: false, error: message }, { status: 500 })
 			}
 		}
-		if (pathname.startsWith("/api/photos-picker/thumb/") || pathname.startsWith("/api/photos-picker/view/")) {
-			const isThumb = pathname.startsWith("/api/photos-picker/thumb/")
-			const id = decodeURIComponent(pathname.slice(isThumb ? 25 : 24))
-			const imgPath = resolvePhotoImage(id, isThumb ? "thumb" : "view", media)
+		if (pathname.startsWith("/api/photos-picker/thumb/")) {
+			const id = decodeURIComponent(pathname.slice(25))
+			const imgPath = resolvePhotoImage(id, "thumb", media)
 			if (!imgPath) return new Response("Not found", { status: 404 })
 			return new Response(Bun.file(imgPath), {
 				headers: {
 					"content-type": "image/jpeg",
+					"cache-control": "public, max-age=86400"
+				}
+			})
+		}
+		if (pathname.startsWith("/api/photos-picker/view/")) {
+			const id = decodeURIComponent(pathname.slice(24))
+			const imgPath = await resolveFullPhotoImage(id, media)
+			if (!imgPath) return new Response("Not found", { status: 404 })
+			const file = Bun.file(imgPath)
+			return new Response(file, {
+				headers: {
+					"content-type": file.type || "image/jpeg",
+					"cache-control": "public, max-age=86400"
+				}
+			})
+		}
+		if (pathname.startsWith("/api/photos-picker/video/")) {
+			const id = decodeURIComponent(pathname.slice(25))
+			const videoPath = await resolvePickerVideo(id, media)
+			if (!videoPath || !existsSync(videoPath)) return new Response("Not found", { status: 404 })
+			const file = Bun.file(videoPath)
+			const range = req.headers.get("range")?.match(/bytes=(\d*)-(\d*)/)
+			if (!range) {
+				return new Response(file, {
+					headers: {
+						"content-type": "video/mp4",
+						"accept-ranges": "bytes",
+						"cache-control": "public, max-age=86400"
+					}
+				})
+			}
+			const start = range[1] ? Number(range[1]) : file.size - Number(range[2])
+			const end = range[1] && range[2] ? Math.min(Number(range[2]), file.size - 1) : file.size - 1
+			return new Response(file.slice(start, end + 1), {
+				status: 206,
+				headers: {
+					"content-type": "video/mp4",
+					"content-range": `bytes ${start}-${end}/${file.size}`,
+					"accept-ranges": "bytes",
 					"cache-control": "public, max-age=86400"
 				}
 			})
