@@ -191,6 +191,10 @@ export function RewindPreviewModal({ open, year, startFrameIdx = 0, startTime, o
 	const trackRef = useRef<HTMLDivElement>(null)
 	const mutedRef = useRef(false)
 	const skipPreloadRef = useRef<(() => void) | null>(null)
+	const cachedVideosRef = useRef<
+		{ doc: Document; list: { el: HTMLVideoElement; start: number; dur: number; srcStart: number; speed: number }[]; maxEnd: number } | null
+	>(null)
+	const videosAllPausedRef = useRef(false)
 
 	const [iframeReady, setIframeReady] = useState(false)
 	const [ready, setReady] = useState(false)
@@ -238,12 +242,23 @@ export function RewindPreviewModal({ open, year, startFrameIdx = 0, startTime, o
 		// Sync active beat-frame videos in real time and pre-seek upcoming beats so cuts never flash black.
 		const doc = iframeRef.current?.contentDocument
 		if (!doc) return
-		const videos = doc.querySelectorAll<HTMLVideoElement>("video.clip")
-		videos.forEach(v => {
-			const start = Number(v.dataset.start) || 0
-			const dur = Number(v.dataset.duration) || 0.4
-			const srcStart = Number(v.dataset.srcStart) || 0
-			const speed = clamp(Number(v.dataset.speed) || 1, 0.25, 16)
+		let cache = cachedVideosRef.current
+		if (!cache || cache.doc !== doc) {
+			const list = Array.from(doc.querySelectorAll<HTMLVideoElement>("video.clip")).map(el => ({
+				el,
+				start: Number(el.dataset.start) || 0,
+				dur: Number(el.dataset.duration) || 0.4,
+				srcStart: Number(el.dataset.srcStart) || 0,
+				speed: clamp(Number(el.dataset.speed) || 1, 0.25, 16)
+			}))
+			const maxEnd = list.reduce((m, item) => Math.max(m, item.start + item.dur), 0)
+			cache = { doc, list, maxEnd }
+			cachedVideosRef.current = cache
+			videosAllPausedRef.current = false
+		}
+		if (t > cache.maxEnd + 0.5 && videosAllPausedRef.current) return
+		let anyPlaying = false
+		for (const { el: v, start, dur, srcStart, speed } of cache.list) {
 			if (Math.abs(v.playbackRate - speed) > 0.01) v.playbackRate = speed
 			const active = t >= start - 0.02 && t <= start + dur + 0.02
 			const upcoming = t >= start - UPCOMING_LOOKAHEAD_SEC && t < start - 0.02
@@ -257,6 +272,7 @@ export function RewindPreviewModal({ open, year, startFrameIdx = 0, startTime, o
 				v.style.opacity = v.readyState >= 2 ? "1" : "0"
 				if (isPlaying && v.paused) v.play().catch(() => {})
 				if (!isPlaying && !v.paused) v.pause()
+				if (!v.paused) anyPlaying = true
 			} else if (upcoming) {
 				if (!v.paused) v.pause()
 				v.style.opacity = v.readyState >= 2 ? "1" : "0"
@@ -267,7 +283,8 @@ export function RewindPreviewModal({ open, year, startFrameIdx = 0, startTime, o
 				if (!v.paused) v.pause()
 				v.style.opacity = v.readyState >= 2 ? "1" : "0"
 			}
-		})
+		}
+		videosAllPausedRef.current = !anyPlaying
 	}
 
 	// Detect as soon as __timelines.main is registered in the iframe (and report clearly if it fails to initialize).
@@ -305,7 +322,7 @@ export function RewindPreviewModal({ open, year, startFrameIdx = 0, startTime, o
 					: 0
 		const initialT = clamp(targetT - START_LEAD_IN_SEC, 0, REWIND_TOTAL_DURATION)
 
-		const audio = new Audio("/rewind-assets/audio.mp3")
+		const audio = new Audio(`/rewind-assets/audio.mp3?v=${iframeNonce}`)
 		audio.preload = "auto"
 		audio.muted = mutedRef.current
 		audioRef.current = audio
@@ -342,14 +359,22 @@ export function RewindPreviewModal({ open, year, startFrameIdx = 0, startTime, o
 					if (!closed) setPlaying(false)
 				})
 
+			let lastSyncedTime = -1
+			let lastIsPlaying = false
 			const tick = () => {
 				if (closed) return
 				const a = audioRef.current
 				if (a) {
 					const cur = a.currentTime
-					setTime(cur)
-					syncIframeToTime(cur, !a.paused)
-					if (a.ended) setPlaying(false)
+					const nowPlaying = !a.paused && !a.ended
+					const endedTransition = a.ended && lastIsPlaying
+					if (nowPlaying || Math.abs(cur - lastSyncedTime) > 0.001 || nowPlaying !== lastIsPlaying) {
+						lastSyncedTime = cur
+						lastIsPlaying = nowPlaying
+						setTime(cur)
+						syncIframeToTime(cur, nowPlaying)
+					}
+					if (endedTransition) setPlaying(false)
 				}
 				raf = requestAnimationFrame(tick)
 			}

@@ -806,7 +806,6 @@
         z-index: 45;
         pointer-events: none;
         transform-origin: 540px 960px;
-        will-change: transform;
       }
 
       .big-card {
@@ -824,7 +823,7 @@
         border: 1px solid rgba(255, 255, 255, 0.42);
         box-shadow: 0 28px 64px rgba(0, 0, 0, 0.54), inset 0 1.5px 0 rgba(255, 255, 255, 0.56);
         transform-origin: center center;
-        will-change: transform, opacity;
+        display: none;
         opacity: 0;
       }
 
@@ -914,8 +913,6 @@
         pointer-events: none;
         opacity: 0;
         background: rgba(0, 0, 0, 0.18);
-        backdrop-filter: blur(4px);
-        -webkit-backdrop-filter: blur(4px);
       }
 
       .finale-year-overlay {
@@ -1575,8 +1572,8 @@
       const burstStart = RAPID_BEATS[0];
       const outroStart = OUTRO_BEATS[0];
       const burstDur = outroStart - burstStart;
-      // Burst Shot #65 (beat 101, 69.005s) triggers the anticlockwise -> clockwise orbital spin reversal.
-      const spinFlipAt = RAPID_BEATS[64];
+      // Burst Shot #64 (beat 100.75, 68.846s) triggers the anticlockwise -> clockwise orbital spin reversal.
+      const spinFlipAt = RAPID_BEATS[63];
 
       // Glide Main Timeline chrome smoothly away across the first 8 rapid-fire frames (1.53s).
       tl.to("#topPill", { opacity: 0, y: -32, duration: CUES.chromeExitDur, ease: "power2.out" }, burstStart);
@@ -1644,27 +1641,66 @@
 
       const cardBirthDrift = RAPID_BEATS.map((t) => sampleInt(driftInt, t));
       const cardBirthSpin = RAPID_BEATS.map((t) => sampleInt(spinInt, t));
+      // Keep at most 44 burst cards live in the compositor (buried older cards fade cleanly from 38..44 behind the head).
+      const BURST_KEEP_FULL = 38;
+      const BURST_CULL_AT = 44;
+      let lastBlurCss = "";
 
       function renderBurstCards(now) {
         if (now < burstStart) {
           for (let i = 0; i < burstCards.length; i++) {
             const el = burstCards[i].el;
-            if (el.style.opacity && el.style.opacity !== "0") el.style.opacity = "0";
+            if (el.style.display !== "none") {
+              el.style.display = "none";
+              el.style.opacity = "0";
+            }
+          }
+          if (lastBlurCss) {
+            lastBlurCss = "";
+            burstLayer.style.filter = "";
+            photoStage.style.filter = "";
           }
           return;
         }
+
+        // Apply soft-focus blur directly to #burstLayer/#photoStage instead of full-screen backdrop-filter to avoid GPU stalls.
+        const blurT = smoothstep((now - (outroStart - 1.0)) / 2.0);
+        const blurPx = blurT > 0.002 ? +(blurT * 4).toFixed(2) : 0;
+        const blurCss = blurPx > 0 ? `blur(${blurPx}px)` : "";
+        if (blurCss !== lastBlurCss) {
+          lastBlurCss = blurCss;
+          burstLayer.style.filter = blurCss;
+          photoStage.style.filter = blurCss;
+        }
+
+        let headIdx = -1;
+        for (let i = burstCards.length - 1; i >= 0; i--) {
+          if (now >= RAPID_BEATS[i]) {
+            headIdx = i;
+            break;
+          }
+        }
+        const cullFloor = headIdx - BURST_CULL_AT;
+        const fadeFloor = headIdx - BURST_KEEP_FULL;
+
         const dNow = sampleInt(driftInt, now);
         const sNow = sampleInt(spinInt, now);
         for (let i = 0; i < burstCards.length; i++) {
-          const t0 = RAPID_BEATS[i];
           const { el, spot, cx, cy } = burstCards[i];
-          if (now < t0) {
-            if (el.style.opacity && el.style.opacity !== "0") el.style.opacity = "0";
+          if (i > headIdx || i <= cullFloor) {
+            if (el.style.display !== "none") {
+              el.style.display = "none";
+              el.style.opacity = "0";
+            }
             continue;
           }
+          if (el.style.display !== "block") el.style.display = "block";
+
+          const t0 = RAPID_BEATS[i];
           const enterP = Math.min(1, (now - t0) / 0.13);
           const enterEase = 1 - Math.pow(1 - enterP, 2.5);
-          el.style.opacity = enterEase.toFixed(3);
+          const fadeOut = i < fadeFloor ? Math.max(0, (i - cullFloor) / (BURST_CULL_AT - BURST_KEEP_FULL)) : 1;
+          el.style.opacity = (enterEase * fadeOut).toFixed(3);
 
           const vAge = Math.max(0, dNow - cardBirthDrift[i]);
           const sAge = sNow - cardBirthSpin[i];
