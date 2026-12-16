@@ -93,11 +93,12 @@ const CORNERS_FIRST_SPOTS: BurstPlacement[] = [
 
 const CASCADE_SPOTS: BurstPlacement[] = Array.from({ length: BURST_MAIN_TARGET }, (_, i) => {
 	const row = Math.floor(i / 4)
+	const passRow = row % 6
 	const col = i % 4
 	const dirCol = row % 2 === 0 ? col : 3 - col
 	const xs = [0.22, 0.41, 0.59, 0.78]
-	const y = round3(0.16 + (row / 5) * 0.68 + (col % 2 === 0 ? -0.015 : 0.015))
-	const r = (i % 2 === 0 ? -1 : 1) * (3 + (row % 3) * 2)
+	const y = round3(0.16 + (passRow / 5) * 0.68 + (col % 2 === 0 ? -0.015 : 0.015))
+	const r = (i % 2 === 0 ? -1 : 1) * (3 + (passRow % 3) * 2)
 	return { x: xs[dirCol], y, r, scale: 1 }
 })
 
@@ -170,8 +171,9 @@ const CARD_W_NORM = BURST_CARD_W / STAGE_W
 const CARD_H_NORM = BURST_CARD_H / STAGE_H
 
 /**
- * Generates 24 randomized placements that actively cover the least-covered ("unchosen") spots on the 9:16 canvas.
- * Pre-seeds the coverage grid with any user-locked custom placements so auto-placed cards organically fill around them.
+ * Generates randomized placements that keep the canvas full while slightly biasing toward the centre.
+ * Uses recency-decayed, center-weighted cell coverage so outer border columns never starve the middle
+ * over long bursts (e.g. 112 cards), and pre-seeds locked placements so auto cards fill around them.
  */
 export const buildCoverageRandomSpots = (
 	seed = 1,
@@ -181,7 +183,20 @@ export const buildCoverageRandomSpots = (
 	const cols = 12
 	const rows = 20
 	const totalCells = cols * rows
-	const cov = new Uint8Array(totalCells)
+	const cov = new Float32Array(totalCells)
+	const seen = new Uint8Array(totalCells)
+	const cellWeight = new Float32Array(totalCells)
+
+	for (let r = 0; r < rows; r++) {
+		const py = (r + 0.5) / rows
+		for (let c = 0; c < cols; c++) {
+			const px = (c + 0.5) / cols
+			const dx = (px - 0.5) / 0.35
+			const dy = (py - 0.5) / 0.39
+			// Gently favor the centre so there is never a vertical seam, while letting cards breathe across the canvas.
+			cellWeight[r * cols + c] = 0.6 + 0.85 * Math.exp(-(dx * dx + dy * dy))
+		}
+	}
 
 	const markCard = (x: number, y: number, scale = 1) => {
 		const hw = (CARD_W_NORM * scale) * 0.48
@@ -191,7 +206,11 @@ export const buildCoverageRandomSpots = (
 			if (py < y - hh || py > y + hh) continue
 			for (let c = 0; c < cols; c++) {
 				const px = (c + 0.5) / cols
-				if (px >= x - hw && px <= x + hw) cov[r * cols + c] += 1
+				if (px >= x - hw && px <= x + hw) {
+					const idx = r * cols + c
+					cov[idx] += 1
+					seen[idx] = 1
+				}
 			}
 		}
 	}
@@ -217,18 +236,21 @@ export const buildCoverageRandomSpots = (
 			continue
 		}
 
-		let minCov = 255
-		for (let k = 0; k < totalCells; k++) if (cov[k] < minCov) minCov = cov[k]
+		// Decay prior coverage so long bursts judge what is currently on top rather than cards buried 80 beats ago.
+		for (let k = 0; k < totalCells; k++) cov[k] *= 0.88
 
 		let bestX = 0.5
 		let bestY = 0.5
 		let bestScore = -Infinity
 
-		// Mitchell's best-candidate sampling biased toward uncovered cells & separated from recent beats
-		const candidates = 30
+		// Mitchell's best-candidate sampling biased toward freshly uncovered & central cells, separated from recent beats
+		const candidates = 36
 		for (let s = 0; s < candidates; s++) {
-			const cx = 0.16 + rand() * 0.68
-			const cy = 0.14 + rand() * 0.72
+			// Balanced blend keeps natural breathing room away from dead-center while still avoiding edge-clinging seams.
+			const uX = 0.6 * rand() + 0.4 * ((rand() + rand()) * 0.5)
+			const uY = 0.6 * rand() + 0.4 * ((rand() + rand()) * 0.5)
+			const cx = 0.19 + uX * 0.62
+			const cy = 0.16 + uY * 0.68
 			const hw = CARD_W_NORM * 0.48
 			const hh = CARD_H_NORM * 0.48
 
@@ -239,24 +261,29 @@ export const buildCoverageRandomSpots = (
 				for (let c = 0; c < cols; c++) {
 					const px = (c + 0.5) / cols
 					if (px < cx - hw || px > cx + hw) continue
-					const v = cov[r * cols + c]
-					// Strongest reward for completely uncovered spots (v === 0), then lowest-coverage spots
-					if (v === 0) gain += 4.0
-					else if (v === minCov) gain += 1.8
-					else if (v === minCov + 1) gain += 0.5
-					else gain -= 0.25 * (v - minCov)
+					const idx = r * cols + c
+					const w = cellWeight[idx]
+					if (!seen[idx]) {
+						gain += 4.2 * w
+					} else {
+						gain += (1.6 / (1 + cov[idx] * 1.4)) * w
+					}
 				}
 			}
 
-			// Separation from the last 3 placed cards so consecutive beats visibly jump across the frame
+			// Gentle centre affinity without cramming cards on top of the middle.
+			const centerDist = Math.hypot((cx - 0.5) * 1.3, cy - 0.5)
+			const centerPenalty = centerDist * 6.5
+
+			// Separation from the last 3 placed cards so consecutive beats visibly spread across the frame
 			let recentPenalty = 0
 			const recentStart = Math.max(0, placedCenters.length - 3)
 			for (let p = recentStart; p < placedCenters.length; p++) {
-				const dist = Math.hypot(cx - placedCenters[p].x, (cy - placedCenters[p].y) * 1.4)
-				if (dist < 0.34) recentPenalty += (0.34 - dist) * 40
+				const dist = Math.hypot(cx - placedCenters[p].x, (cy - placedCenters[p].y) * 1.35)
+				if (dist < 0.32) recentPenalty += (0.32 - dist) * 35
 			}
 
-			const score = gain - recentPenalty + rand() * 2.5
+			const score = gain - centerPenalty - recentPenalty + rand() * 3.0
 			if (score > bestScore) {
 				bestScore = score
 				bestX = cx
