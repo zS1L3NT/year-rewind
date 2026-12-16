@@ -6,6 +6,7 @@ import { Database } from "bun:sqlite"
 import { existsSync, mkdirSync, readdirSync, renameSync, rmSync, statSync } from "node:fs"
 import { homedir } from "node:os"
 import { extname, join } from "node:path"
+import { readPhotosOrientations, relativeTransform, sipsTransformArgs } from "./orientation"
 import type { LibraryItem, MediaKind, NearbyPhotosResponse, YearPhotoItem, YearPhotosResponse } from "./src/lib/types"
 
 const CORE_DATA_EPOCH = 978307200
@@ -240,21 +241,26 @@ export const resolveFullPhotoImage = async (uuidRaw: string, mediaDir: string): 
 	const localView = join(mediaDir, "previews", uuid, "view.jpg")
 	if (existsSync(localView)) return localView
 
-	const cached = join(PICKER_MEDIA_CACHE, `${uuid}.jpg`)
+	const orientInfo = readPhotosOrientations([uuid]).get(uuid)
+	const transform = orientInfo?.adjustedOrientation
+		? relativeTransform(orientInfo.originalOrientation, orientInfo.adjustedOrientation)
+		: undefined
+	const cacheTag = transform ? `-${transform.flip ?? ""}${transform.rotate ?? ""}` : ""
+	const cached = join(PICKER_MEDIA_CACHE, `${uuid}${cacheTag}.jpg`)
 	if (existsSync(cached)) return cached
 
 	const orig = findLocalOriginal(uuid, false)
 	if (orig) {
-		if (isBrowserImageExt(orig)) return orig
+		if (!transform && isBrowserImageExt(orig)) return orig
 		let job = inflightFullImages.get(uuid)
 		if (!job) {
 			job = (async () => {
 				mkdirSync(PICKER_MEDIA_CACHE, { recursive: true })
-				const tmp = join(PICKER_MEDIA_CACHE, `${uuid}.tmp.jpg`)
-				const proc = Bun.spawn(["sips", "-s", "format", "jpeg", "-s", "formatOptions", "88", "-Z", "2400", orig, "--out", tmp], {
-					stdout: "ignore",
-					stderr: "ignore"
-				})
+				const tmp = join(PICKER_MEDIA_CACHE, `${uuid}${cacheTag}.tmp.jpg`)
+				const proc = Bun.spawn(
+					["sips", "-s", "format", "jpeg", "-s", "formatOptions", "88", "-Z", "2400", ...sipsTransformArgs(transform), orig, "--out", tmp],
+					{ stdout: "ignore", stderr: "ignore" }
+				)
 				const code = await proc.exited
 				if (code === 0 && existsSync(tmp)) {
 					await Bun.write(cached, Bun.file(tmp))

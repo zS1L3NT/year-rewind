@@ -5,6 +5,14 @@
 import { existsSync, mkdirSync, readdirSync, rmSync } from "node:fs"
 import { join, resolve } from "node:path"
 import { parseArgs } from "node:util"
+import {
+	ffmpegTransformFilter,
+	readPhotosOrientations,
+	relativeTransform,
+	sipsTransformArgs,
+	videoRotationToExif
+} from "./orientation"
+import type { MediaTransform } from "./src/lib/types"
 
 const { values, positionals } = parseArgs({
 	args: Bun.argv.slice(2),
@@ -28,6 +36,7 @@ type Item = {
 	duration?: number
 	fps?: number
 	frameTimes?: number[]
+	transform?: MediaTransform
 	original: string
 	motion?: string
 	thumb: string
@@ -93,17 +102,36 @@ const probeFrameTimes = async (file: string, duration: number) => {
 		.sort((a, b) => a - b)
 		.map(t => Math.round(t * 10000) / 10000)
 }
-const sips = (src: string, out: string, size: number) =>
-	run(["sips", "-s", "format", "jpeg", "-s", "formatOptions", "82", "-Z", String(size), src, "--out", out])
-const frame = (src: string, out: string, size: number) =>
-	run(["ffmpeg", "-y", "-v", "error", "-i", src, "-frames:v", "1", "-vf", `scale=${size}:${size}:force_original_aspect_ratio=decrease`, "-q:v", "3", out])
+const probeVideoRotation = async (file: string) => {
+	const out = (
+		await run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries", "stream_side_data=rotation", "-of", "default=nw=1:nk=1", file])
+	).trim()
+	const deg = Number(out.split("\n")[0])
+	return Number.isFinite(deg) ? deg : 0
+}
+const sips = (src: string, out: string, size: number, transform?: MediaTransform) =>
+	run(["sips", "-s", "format", "jpeg", "-s", "formatOptions", "82", "-Z", String(size), ...sipsTransformArgs(transform), src, "--out", out])
+const frame = (src: string, out: string, size: number, transform?: MediaTransform) => {
+	const orient = ffmpegTransformFilter(transform)
+	const vf = [orient, `scale=${size}:${size}:force_original_aspect_ratio=decrease`].filter(Boolean).join(",")
+	return run(["ffmpeg", "-y", "-v", "error", "-i", src, "-frames:v", "1", "-vf", vf, "-q:v", "3", out])
+}
 // H.264 proxy so any browser can play and scrub it; HEVC originals stay untouched for the final render.
-const transcode = (src: string, out: string) =>
-	run([
+const transcode = (src: string, out: string, transform?: MediaTransform) => {
+	const orient = ffmpegTransformFilter(transform)
+	const vf = [orient, "scale=1280:1280:force_original_aspect_ratio=decrease:force_divisible_by=2", "format=yuv420p"].filter(Boolean).join(",")
+	return run([
 		"ffmpeg", "-y", "-v", "error", "-i", src,
-		"-vf", "scale=1280:1280:force_original_aspect_ratio=decrease:force_divisible_by=2,format=yuv420p",
+		"-vf", vf,
 		"-c:v", "libx264", "-preset", "veryfast", "-crf", "24", "-c:a", "aac", "-b:a", "128k", "-movflags", "+faststart", out
 	])
+}
+
+const libraryFile = join(media, "library.json")
+const prevItems: Item[] = existsSync(libraryFile) ? (await Bun.file(libraryFile).json()).items : []
+const before = new Set<string>(prevItems.map(i => i.id))
+const prevTransforms = new Map<string, string>(prevItems.map(i => [i.id, JSON.stringify(i.transform ?? null)]))
+const photosOrientations = readPhotosOrientations(meta.map(m => key(m.id)))
 
 console.log("Building previews...")
 let done = 0
@@ -121,10 +149,26 @@ await Promise.all(
 			const previews = join(media, "previews", id)
 			mkdirSync(previews, { recursive: true })
 
+			const orientInfo = photosOrientations.get(id)
+			let transform: MediaTransform | undefined
+			if (orientInfo?.adjustedOrientation) {
+				const origOrient =
+					kind === "video"
+						? videoRotationToExif(await probeVideoRotation(join(dir, original)))
+						: orientInfo.originalOrientation
+				transform = relativeTransform(origOrient, orientInfo.adjustedOrientation)
+			}
+
+			const transformChanged = prevTransforms.has(id) && prevTransforms.get(id) !== JSON.stringify(transform ?? null)
+			if (transformChanged) {
+				for (const f of readdirSync(previews)) rmSync(join(previews, f), { recursive: true, force: true })
+			}
+
 			const item: Item = {
 				...m,
 				id,
 				kind,
+				...(transform ? { transform } : {}),
 				original: `originals/${id}/${original}`,
 				thumb: `previews/${id}/thumb.jpg`,
 				view: `previews/${id}/view.jpg`
@@ -136,12 +180,12 @@ await Promise.all(
 				item.duration = Math.round((await probe(path(item.motion))) * 100) / 100
 				item.fps = await probeFps(path(item.motion))
 				item.frameTimes = await probeFrameTimes(path(item.motion), item.duration)
-				if (!existsSync(path(item.proxy))) await transcode(path(item.motion), path(item.proxy))
+				if (!existsSync(path(item.proxy))) await transcode(path(item.motion), path(item.proxy), transform)
 			}
 			for (const [rel, size] of [[item.thumb, 480], [item.view, 1600]] as const) {
 				if (existsSync(path(rel))) continue
-				if (kind === "video") await frame(path(item.original), path(rel), size)
-				else await sips(path(item.original), path(rel), size)
+				if (kind === "video") await frame(path(item.original), path(rel), size, transform)
+				else await sips(path(item.original), path(rel), size, transform)
 			}
 			items.push(item)
 			if (++done % 20 === 0 || done === meta.length) console.log(`  ${done}/${meta.length}`)
@@ -150,8 +194,6 @@ await Promise.all(
 )
 
 items.sort((a, b) => a.date.localeCompare(b.date) || a.filename.localeCompare(b.filename))
-const libraryFile = join(media, "library.json")
-const before = new Set<string>(existsSync(libraryFile) ? (await Bun.file(libraryFile).json()).items.map((i: Item) => i.id) : [])
 // Each frameTimes list stays on one line, so library.json does not grow by a line per frame.
 const libraryJson = JSON.stringify({ album, importedAt: new Date().toISOString(), items }, null, "\t").replace(
 	/("frameTimes": )\[([^\]]*)\]/g,

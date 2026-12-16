@@ -3,6 +3,7 @@
 import { existsSync, mkdirSync, renameSync } from "node:fs"
 import { extname, join, resolve } from "node:path"
 import { parseArgs } from "node:util"
+import { ffmpegTransformFilter, sipsTransformArgs } from "./orientation"
 import {
 	BURST_CLOSING_TARGET,
 	BURST_MAIN_TARGET,
@@ -117,12 +118,19 @@ const resolveExportSrc = async (
 		// some images longer than others.
 		const start = entry.trim?.start ?? 0
 		const end = entry.trim?.end ?? item.duration ?? 0
+		const orient = ffmpegTransformFilter(item.transform)
 		if (interpolateFrames) {
 			const times = JSON.stringify(frameTimesIn(item, start, end))
-			await runCmd(["uv", "run", "-q", "--script", join(import.meta.dir, "interpolate.py"), inPath, String(start), String(end), String(interpolateFrames), times, outPath])
+			const interpCmd = [
+				"uv", "run", "-q", "--script", join(import.meta.dir, "interpolate.py"),
+				inPath, String(start), String(end), String(interpolateFrames), times, outPath
+			]
+			if (orient) interpCmd.push("--vf", orient)
+			await runCmd(interpCmd)
 			return { src: `assets/frames/${String(frameIdx + 1).padStart(2, "0")}/${outName}`, kind: "video" }
 		}
 		const retime = spread ? `setpts=N*${spread}/TB` : "setpts=PTS-STARTPTS"
+		const vf = [`trim=end=${end}`, orient, "scale='min(1920,iw)':-2", retime, "fps=60"].filter(Boolean).join(",")
 		await runCmd([
 			"ffmpeg",
 			"-y",
@@ -134,7 +142,7 @@ const resolveExportSrc = async (
 			"-i",
 			inPath,
 			"-vf",
-			`trim=end=${end},scale='min(1920,iw)':-2,${retime},fps=60`,
+			vf,
 			"-c:v",
 			"libx264",
 			"-preset",
@@ -153,10 +161,10 @@ const resolveExportSrc = async (
 	const outName = `s${slotIdx + 1}.jpg`
 	const outPath = join(frameDir, outName)
 	const ext = extname(inPath).toLowerCase()
-	if (ext === ".jpg" || ext === ".jpeg") {
+	if (!item.transform && (ext === ".jpg" || ext === ".jpeg")) {
 		await Bun.write(outPath, Bun.file(inPath))
 	} else {
-		await runCmd(["sips", "-Z", "2160", "-s", "format", "jpeg", "-s", "formatOptions", "92", inPath, "--out", outPath])
+		await runCmd(["sips", "-Z", "2160", "-s", "format", "jpeg", "-s", "formatOptions", "92", ...sipsTransformArgs(item.transform), inPath, "--out", outPath])
 	}
 	return { src: `assets/frames/${String(frameIdx + 1).padStart(2, "0")}/${outName}`, kind: "photo" }
 }
@@ -249,17 +257,21 @@ const resolveStillExportSrc = async (item: LibraryItem, entry: FrameItem, tag: s
 	const outPath = join(burstAssetsDir, outName)
 
 	if (hasCustomStill || item.kind === "video") {
-		const videoRel = quality === "full" ? (item.motion ?? item.proxy) : (item.proxy ?? item.motion)
+		const useMotion = quality === "full" && Boolean(item.motion)
+		const videoRel = useMotion ? item.motion : (item.proxy ?? item.motion)
 		if (videoRel) {
 			const maxT = item.duration ? Math.max(0, item.duration - 0.04) : Math.max(0, entry.stillTime ?? 0)
 			const seekSec = Math.max(0, Math.min(entry.stillTime ?? 0, maxT))
+			// Proxies already have item.transform baked in; only apply it when reading the untouched motion original.
+			const orient = videoRel === item.motion ? ffmpegTransformFilter(item.transform) : ""
 			const scale = quality === "full" ? "scale='min(2160,iw)':-2" : "scale='min(1600,iw)':-2"
+			const vf = [orient, scale].filter(Boolean).join(",")
 			await runCmd([
 				"ffmpeg", "-y", "-v", "error",
 				"-ss", seekSec.toFixed(3),
 				"-i", join(mediaDir, videoRel),
 				"-frames:v", "1",
-				"-vf", scale,
+				"-vf", vf,
 				"-q:v", "2",
 				outPath
 			])
@@ -270,10 +282,10 @@ const resolveStillExportSrc = async (item: LibraryItem, entry: FrameItem, tag: s
 
 	const inPath = join(mediaDir, item.original)
 	const ext = extname(inPath).toLowerCase()
-	if (ext === ".jpg" || ext === ".jpeg") {
+	if (!item.transform && (ext === ".jpg" || ext === ".jpeg")) {
 		await Bun.write(outPath, Bun.file(inPath))
 	} else {
-		await runCmd(["sips", "-Z", "2160", "-s", "format", "jpeg", "-s", "formatOptions", "92", inPath, "--out", outPath])
+		await runCmd(["sips", "-Z", "2160", "-s", "format", "jpeg", "-s", "formatOptions", "92", ...sipsTransformArgs(item.transform), inPath, "--out", outPath])
 	}
 	return `assets/burst/${outName}`
 }

@@ -1,5 +1,10 @@
 export type MediaKind = "photo" | "live" | "video"
 
+export interface MediaTransform {
+	rotate?: 90 | 180 | 270
+	flip?: "h"
+}
+
 export interface LibraryItem {
 	id: string
 	filename: string
@@ -13,6 +18,8 @@ export interface LibraryItem {
 	fps?: number
 	/** Timestamps of every frame of `motion` (clips up to 1800 frames), for counting a trim's frames */
 	frameTimes?: number[]
+	/** Orientation edit from Apple Photos relative to the untouched original (only set when rotated or flipped in Photos) */
+	transform?: MediaTransform
 	original: string
 	motion?: string
 	thumb: string
