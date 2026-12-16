@@ -3,6 +3,7 @@ import { AlertTriangle, Crown, ExternalLink, Loader2, Pause, Play, RotateCcw, Sp
 import { useEffect, useRef, useState } from "react"
 import { Button } from "@/components/ui/button"
 import { frameIndexAtSongTime, MAIN_BEATS, RAPID_BEATS, REWIND_TOTAL_DURATION } from "@/lib/rewindTiming"
+import { smoothSeek } from "@/lib/seek"
 import { BURST, CLOSING, type FrameKey } from "@/lib/types"
 import { clamp, pad } from "@/lib/utils"
 
@@ -24,6 +25,159 @@ interface RewindIframeWindow extends Window {
 	}
 }
 
+const PRELOAD_VIDEO_LIMIT = 24
+const PRELOAD_VIDEO_CONCURRENCY = 6
+const PRELOAD_MAX_WAIT_MS = 8000
+const UPCOMING_LOOKAHEAD_SEC = 3
+const START_LEAD_IN_SEC = 1
+
+const waitForEvent = (target: EventTarget, events: string[], timeoutMs: number, signal: AbortSignal) =>
+	new Promise<void>(resolve => {
+		if (signal.aborted) {
+			resolve()
+			return
+		}
+		const done = () => {
+			window.clearTimeout(timer)
+			signal.removeEventListener("abort", done)
+			for (const ev of events) target.removeEventListener(ev, done)
+			resolve()
+		}
+		const timer = window.setTimeout(done, timeoutMs)
+		signal.addEventListener("abort", done, { once: true })
+		for (const ev of events) target.addEventListener(ev, done, { once: true })
+	})
+
+const waitFrames = (count: number, signal: AbortSignal) =>
+	new Promise<void>(resolve => {
+		if (signal.aborted || count <= 0) {
+			resolve()
+			return
+		}
+		let remaining = count
+		let raf = 0
+		const onAbort = () => {
+			cancelAnimationFrame(raf)
+			resolve()
+		}
+		const step = () => {
+			if (signal.aborted) return
+			remaining -= 1
+			if (remaining <= 0) {
+				signal.removeEventListener("abort", onAbort)
+				resolve()
+			} else {
+				raf = requestAnimationFrame(step)
+			}
+		}
+		signal.addEventListener("abort", onAbort, { once: true })
+		raf = requestAnimationFrame(step)
+	})
+
+const preloadAudio = async (audio: HTMLAudioElement, initialT: number, signal: AbortSignal) => {
+	if (audio.readyState < 3) {
+		await waitForEvent(audio, ["canplaythrough", "canplay", "error"], 5000, signal)
+	}
+	if (!signal.aborted && initialT > 0 && audio.readyState >= 1 && Math.abs(audio.currentTime - initialT) > 0.05) {
+		audio.currentTime = initialT
+		await waitForEvent(audio, ["seeked", "error"], 1500, signal)
+	}
+}
+
+const preloadImage = async (img: HTMLImageElement, signal: AbortSignal) => {
+	if (!img.complete) {
+		await waitForEvent(img, ["load", "error"], 3000, signal)
+	}
+	if (!signal.aborted && img.naturalWidth > 0 && typeof img.decode === "function") {
+		await Promise.race([
+			img.decode().catch(() => {}),
+			waitForEvent(img, ["error"], 1500, signal)
+		])
+	}
+}
+
+const preloadVideo = async (video: HTMLVideoElement, initialT: number, signal: AbortSignal) => {
+	if (video.readyState < 1) {
+		await waitForEvent(video, ["loadedmetadata", "loadeddata", "canplay", "error"], 3000, signal)
+	}
+	if (signal.aborted) return
+	const start = Number(video.dataset.start) || 0
+	const dur = Number(video.dataset.duration) || 0.4
+	const srcStart = Number(video.dataset.srcStart) || 0
+	const speed = clamp(Number(video.dataset.speed) || 1, 0.25, 16)
+	const active = initialT >= start - 0.02 && initialT <= start + dur + 0.02
+	const target = active ? srcStart + Math.max(0, initialT - start) * speed : srcStart
+	if (video.readyState >= 1) {
+		const maxTime = video.duration > 0.02 ? video.duration - 0.01 : video.duration || target
+		const clamped = Math.max(0, Math.min(maxTime, target))
+		if (Math.abs(video.currentTime - clamped) > 0.05) {
+			video.currentTime = clamped
+			await waitForEvent(video, ["seeked", "canplay", "error"], 2000, signal)
+		}
+	}
+	if (!signal.aborted && video.readyState < 2) {
+		await waitForEvent(video, ["loadeddata", "canplay", "error"], 2000, signal)
+	}
+}
+
+const preloadPreviewMedia = async (
+	doc: Document | null | undefined,
+	audio: HTMLAudioElement,
+	initialT: number,
+	signal: AbortSignal,
+	onProgress: (loaded: number, total: number) => void
+) => {
+	const images = doc
+		? Array.from(doc.querySelectorAll<HTMLImageElement>("img")).filter(img => Boolean(img.getAttribute("src")))
+		: []
+	const videos = doc
+		? Array.from(doc.querySelectorAll<HTMLVideoElement>("video.clip"))
+				.filter(v => (Number(v.dataset.start) || 0) + (Number(v.dataset.duration) || 0.4) >= initialT - 0.1)
+				.sort((a, b) => (Number(a.dataset.start) || 0) - (Number(b.dataset.start) || 0))
+				.slice(0, PRELOAD_VIDEO_LIMIT)
+		: []
+
+	const total = 1 + images.length + videos.length
+	let loaded = 0
+	let flushRaf = 0
+	const flush = () => {
+		flushRaf = 0
+		if (!signal.aborted) onProgress(loaded, total)
+	}
+	const bump = () => {
+		loaded += 1
+		if (!flushRaf && !signal.aborted) flushRaf = requestAnimationFrame(flush)
+	}
+	onProgress(0, total)
+
+	const capController = new AbortController()
+	const onExternalAbort = () => capController.abort()
+	signal.addEventListener("abort", onExternalAbort, { once: true })
+	const capTimer = window.setTimeout(() => capController.abort(), PRELOAD_MAX_WAIT_MS)
+
+	let videoCursor = 0
+	const runVideoWorker = async () => {
+		while (!capController.signal.aborted && videoCursor < videos.length) {
+			const v = videos[videoCursor++]
+			await preloadVideo(v, initialT, capController.signal)
+			bump()
+		}
+	}
+
+	try {
+		await Promise.all([
+			preloadAudio(audio, initialT, capController.signal).then(bump),
+			...images.map(img => preloadImage(img, capController.signal).then(bump)),
+			...Array.from({ length: Math.min(PRELOAD_VIDEO_CONCURRENCY, videos.length) }, runVideoWorker)
+		])
+	} finally {
+		window.clearTimeout(capTimer)
+		signal.removeEventListener("abort", onExternalAbort)
+		if (flushRaf) cancelAnimationFrame(flushRaf)
+		if (!signal.aborted) onProgress(loaded, total)
+	}
+}
+
 /**
  * Plays the REAL src/<year>/index.html 1080×1920 HyperFrames composition live in an iframe,
  * driven directly by /rewind-assets/audio.mp3 via __timelines.main.seek(t).
@@ -35,8 +189,12 @@ export function RewindPreviewModal({ open, year, startFrameIdx = 0, startTime, o
 	const stageWrapRef = useRef<HTMLDivElement>(null)
 	const audioRef = useRef<HTMLAudioElement | null>(null)
 	const trackRef = useRef<HTMLDivElement>(null)
+	const mutedRef = useRef(false)
+	const skipPreloadRef = useRef<(() => void) | null>(null)
 
+	const [iframeReady, setIframeReady] = useState(false)
 	const [ready, setReady] = useState(false)
+	const [loadProgress, setLoadProgress] = useState({ loaded: 0, total: 0 })
 	const [loadError, setLoadError] = useState<string | null>(null)
 	const [playing, setPlaying] = useState(false)
 	const [muted, setMuted] = useState(false)
@@ -47,7 +205,9 @@ export function RewindPreviewModal({ open, year, startFrameIdx = 0, startTime, o
 	// Measure available vertical space so the 1080×1920 iframe scales cleanly to exact 9:16.
 	useEffect(() => {
 		if (!open) return
+		setIframeReady(false)
 		setReady(false)
+		setLoadProgress({ loaded: 0, total: 0 })
 		setLoadError(null)
 		setIframeNonce(n => n + 1)
 		const update = () => {
@@ -75,7 +235,7 @@ export function RewindPreviewModal({ open, year, startFrameIdx = 0, startTime, o
 		// Pass suppressEvents = false so GSAP runs onUpdate (top pill title/date, 6-band spectrum, vertical filmstrip).
 		tl.seek(t, false)
 
-		// Sync active beat-frame videos in real time and pre-seek the next upcoming beat so cuts never flash black.
+		// Sync active beat-frame videos in real time and pre-seek upcoming beats so cuts never flash black.
 		const doc = iframeRef.current?.contentDocument
 		if (!doc) return
 		const videos = doc.querySelectorAll<HTMLVideoElement>("video.clip")
@@ -86,11 +246,13 @@ export function RewindPreviewModal({ open, year, startFrameIdx = 0, startTime, o
 			const speed = clamp(Number(v.dataset.speed) || 1, 0.25, 16)
 			if (Math.abs(v.playbackRate - speed) > 0.01) v.playbackRate = speed
 			const active = t >= start - 0.02 && t <= start + dur + 0.02
-			const upcoming = t >= start - 0.9 && t < start - 0.02
+			const upcoming = t >= start - UPCOMING_LOOKAHEAD_SEC && t < start - 0.02
 			if (active) {
 				const target = srcStart + Math.max(0, t - start) * speed
-				if (!isPlaying || Math.abs(v.currentTime - target) > 0.18 * speed) {
-					if (v.readyState >= 1) v.currentTime = Math.min(v.duration || target, target)
+				if (!isPlaying) {
+					smoothSeek(v, target)
+				} else if (!v.seeking && Math.abs(v.currentTime - target) > 0.18 * speed) {
+					smoothSeek(v, target)
 				}
 				v.style.opacity = v.readyState >= 2 ? "1" : "0"
 				if (isPlaying && v.paused) v.play().catch(() => {})
@@ -98,8 +260,8 @@ export function RewindPreviewModal({ open, year, startFrameIdx = 0, startTime, o
 			} else if (upcoming) {
 				if (!v.paused) v.pause()
 				v.style.opacity = v.readyState >= 2 ? "1" : "0"
-				if (v.readyState >= 1 && Math.abs(v.currentTime - srcStart) > 0.08) {
-					v.currentTime = srcStart
+				if (v.readyState >= 1 && !v.seeking && Math.abs(v.currentTime - srcStart) > 0.08) {
+					smoothSeek(v, srcStart)
 				}
 			} else {
 				if (!v.paused) v.pause()
@@ -110,12 +272,12 @@ export function RewindPreviewModal({ open, year, startFrameIdx = 0, startTime, o
 
 	// Detect as soon as __timelines.main is registered in the iframe (and report clearly if it fails to initialize).
 	useEffect(() => {
-		if (!open || ready) return
+		if (!open || iframeReady) return
 		const startedAt = Date.now()
 		const id = setInterval(() => {
 			const win = iframeRef.current?.contentWindow as RewindIframeWindow | null
 			if (win?.__timelines?.main) {
-				setReady(true)
+				setIframeReady(true)
 				setLoadError(null)
 				clearInterval(id)
 			} else if (Date.now() - startedAt > 8000) {
@@ -124,51 +286,90 @@ export function RewindPreviewModal({ open, year, startFrameIdx = 0, startTime, o
 			}
 		}, 60)
 		return () => clearInterval(id)
-	}, [open, ready, iframeNonce])
+	}, [open, iframeReady, iframeNonce])
 
-	// Start audio & rAF sync loop once the real index.html iframe finishes loading.
+	// Preload audio, images, and upcoming videos before starting playback so frames don't flash black or de-sync.
 	useEffect(() => {
-		if (!open || !ready) return
-		const initialT =
+		if (!open || !iframeReady) return
+		let closed = false
+		let raf = 0
+		const preloadAbort = new AbortController()
+		const closeAbort = new AbortController()
+		skipPreloadRef.current = () => preloadAbort.abort()
+
+		const targetT =
 			startTime !== undefined
 				? clamp(startTime, 0, REWIND_TOTAL_DURATION)
 				: startFrameIdx > 0 && startFrameIdx < MAIN_BEATS.length
 					? MAIN_BEATS[startFrameIdx]
 					: 0
+		const initialT = clamp(targetT - START_LEAD_IN_SEC, 0, REWIND_TOTAL_DURATION)
+
 		const audio = new Audio("/rewind-assets/audio.mp3")
-		audio.currentTime = initialT
-		audio.muted = muted
+		audio.preload = "auto"
+		audio.muted = mutedRef.current
 		audioRef.current = audio
+		setReady(false)
 		setTime(initialT)
 		syncIframeToTime(initialT, false)
 
-		audio
-			.play()
-			.then(() => setPlaying(true))
-			.catch(() => setPlaying(false))
+		void (async () => {
+			await preloadPreviewMedia(
+				iframeRef.current?.contentDocument,
+				audio,
+				initialT,
+				preloadAbort.signal,
+				(loaded, total) => setLoadProgress({ loaded, total })
+			)
+			if (closed) return
 
-		let raf = 0
-		const tick = () => {
-			const a = audioRef.current
-			if (a) {
-				const cur = a.currentTime
-				setTime(cur)
-				syncIframeToTime(cur, !a.paused)
-				if (a.ended) setPlaying(false)
+			// Ensure the initial frame is positioned and painted before audio starts.
+			if (audio.readyState >= 1 && Math.abs(audio.currentTime - initialT) > 0.05) {
+				audio.currentTime = initialT
+			}
+			syncIframeToTime(initialT, false)
+			await waitFrames(2, closeAbort.signal)
+			if (closed) return
+
+			skipPreloadRef.current = null
+			setReady(true)
+			audio
+				.play()
+				.then(() => {
+					if (!closed) setPlaying(true)
+				})
+				.catch(() => {
+					if (!closed) setPlaying(false)
+				})
+
+			const tick = () => {
+				if (closed) return
+				const a = audioRef.current
+				if (a) {
+					const cur = a.currentTime
+					setTime(cur)
+					syncIframeToTime(cur, !a.paused)
+					if (a.ended) setPlaying(false)
+				}
+				raf = requestAnimationFrame(tick)
 			}
 			raf = requestAnimationFrame(tick)
-		}
-		raf = requestAnimationFrame(tick)
+		})()
 
 		return () => {
+			closed = true
+			skipPreloadRef.current = null
+			preloadAbort.abort()
+			closeAbort.abort()
 			cancelAnimationFrame(raf)
 			audio.pause()
 			audioRef.current = null
 			setPlaying(false)
 		}
-	}, [open, ready, startFrameIdx, startTime])
+	}, [open, iframeReady, startFrameIdx, startTime])
 
 	useEffect(() => {
+		mutedRef.current = muted
 		if (audioRef.current) audioRef.current.muted = muted
 	}, [muted])
 
@@ -217,6 +418,7 @@ export function RewindPreviewModal({ open, year, startFrameIdx = 0, startTime, o
 					: `Act 4 · Closing Stack ${pos.index + 1} / 4`
 
 	const scale = stageDims.w / 1080
+	const loadPct = loadProgress.total > 0 ? Math.min(100, Math.round((loadProgress.loaded / loadProgress.total) * 100)) : 0
 
 	return (
 		<DialogPrimitive.Root open={open} onOpenChange={v => !v && onClose()}>
@@ -298,12 +500,41 @@ export function RewindPreviewModal({ open, year, startFrameIdx = 0, startTime, o
 												variant="secondary"
 												size="xs"
 												onClick={() => {
+													setIframeReady(false)
+													setReady(false)
 													setLoadError(null)
 													setIframeNonce(n => n + 1)
 												}}
 											>
 												<RotateCcw className="h-3 w-3" />
 												Retry
+											</Button>
+										</>
+									) : iframeReady ? (
+										<>
+											<div className="flex items-center gap-2 text-foreground">
+												<Loader2 className="h-4 w-4 animate-spin text-primary" />
+												<span className="font-medium tabular-nums">
+													Buffering preview… {loadProgress.total > 0 ? `${loadPct}%` : ""}
+												</span>
+											</div>
+											<div className="h-1.5 w-44 overflow-hidden rounded-full bg-zinc-800">
+												<div
+													className="h-full rounded-full bg-primary transition-[width] duration-150"
+													style={{ width: `${loadPct}%` }}
+												/>
+											</div>
+											<p className="max-w-[220px] text-[11px] text-muted-foreground">
+												Preloading frames & audio for smooth playback
+											</p>
+											<Button
+												variant="ghost"
+												size="xs"
+												className="mt-1 text-muted-foreground hover:text-foreground"
+												onClick={() => skipPreloadRef.current?.()}
+											>
+												<Play className="h-3 w-3 fill-current" />
+												Play now
 											</Button>
 										</>
 									) : (
@@ -322,7 +553,7 @@ export function RewindPreviewModal({ open, year, startFrameIdx = 0, startTime, o
 								onLoad={() => {
 									const win = iframeRef.current?.contentWindow as RewindIframeWindow | null
 									if (win?.__timelines?.main) {
-										setReady(true)
+										setIframeReady(true)
 										setLoadError(null)
 									} else {
 										setLoadError("Preview failed to load manifest.js. Restart the organizer server and retry.")
