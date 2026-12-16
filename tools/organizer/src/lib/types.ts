@@ -175,5 +175,15 @@ export interface YearPhotosResponse {
 	items: YearPhotoItem[]
 }
 
+export interface NearbyPhotosResponse {
+	anchorDate: string
+	startDate: string
+	endDate: string
+	days: number
+	albumName: string
+	photosAvailable: boolean
+	items: YearPhotoItem[]
+}
+
 export const BURST = "burst" as const
 export type FrameKey = number | typeof BURST

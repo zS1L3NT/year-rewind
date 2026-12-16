@@ -714,6 +714,62 @@ export function App() {
 		[mutate]
 	)
 
+	const handleReplaceSlot = useCallback(
+		(frameIdx: number, slotIdx: number, newItemId: string) => {
+			const prevAt = placement.get(newItemId)
+			mutate(draft => {
+				const f = draft.frames[frameIdx]
+				if (!f) return
+				const shown = f.items.filter(x => byId.has(x.id))
+				const target = shown[slotIdx]
+				if (!target || target.id === newItemId) return
+				const existing = collectExistingItems(draft)
+				const targetId = target.id
+				detachFromDraft(draft, [newItemId])
+				const realIdx = f.items.findIndex(x => x.id === targetId)
+				if (realIdx === -1) return
+				f.items[realIdx] = existing.get(newItemId) ?? { id: newItemId }
+			})
+			const fromNote =
+				prevAt !== undefined && prevAt !== frameIdx
+					? ` (moved from ${prevAt === BURST ? "Burst" : `Frame ${pad(prevAt + 1)}`})`
+					: ""
+			toast(`Replaced clip #${slotIdx + 1} in Frame ${pad(frameIdx + 1)}${fromNote}`, {
+				action: { label: "Undo", onClick: undo }
+			})
+		},
+		[mutate, byId, placement, undo]
+	)
+
+	const handleImportItem = useCallback(async (id: string): Promise<LibraryItem | null> => {
+		const res = await fetch("/api/photos-picker/import-item", {
+			method: "POST",
+			headers: { "content-type": "application/json" },
+			body: JSON.stringify({ id })
+		})
+		const text = await res.text()
+		let data: { item?: LibraryItem; error?: string } = {}
+		try {
+			data = JSON.parse(text)
+		} catch {}
+		if (!res.ok || !data.item) {
+			const msg =
+				res.status === 404
+					? "Import API not available — restart `bun tools/organizer/server.ts` and reload."
+					: data.error || text.trim() || `HTTP ${res.status}`
+			throw new Error(msg)
+		}
+		const imported = data.item
+		setItems(prev => {
+			if (prev.some(x => x.id === imported.id)) return prev
+			const next = [...prev, imported]
+			next.sort((a, b) => a.date.localeCompare(b.date) || a.filename.localeCompare(b.filename))
+			return next
+		})
+		setPickerReloadToken(t => t + 1)
+		return imported
+	}, [])
+
 	const handleSetTrim = useCallback(
 		(itemId: string, trim: { start: number; end: number } | undefined) => {
 			mutate(draft => {
@@ -1155,7 +1211,9 @@ export function App() {
 								year={year}
 								frameKey={activeFrame}
 								burstSelection={burstSelection}
+								items={items}
 								byId={byId}
+								placement={placement}
 								saveStatus={saveStatus}
 								canUndo={undoCount > 0}
 								canRedo={redoCount > 0}
@@ -1192,6 +1250,8 @@ export function App() {
 								onResetComposer={handleResetComposer}
 								onReorderClip={handleReorderClip}
 								onDropMediaIntoFrame={(ids, k, idx) => placeItems(ids, k, idx)}
+								onReplaceSlot={handleReplaceSlot}
+								onImportItem={handleImportItem}
 								onMutateBurst={handleMutateBurst}
 								onPlaceInBurst={handlePlaceInBurst}
 								onUnplace={unplaceItems}

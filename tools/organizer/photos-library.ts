@@ -3,10 +3,10 @@
 // and serves existing JPEG derivatives so thousands of photos browse instantaneously.
 // Album additions/removals go through PhotoKit (photos-album.swift), with JXA fallback for adds.
 import { Database } from "bun:sqlite"
-import { existsSync, mkdirSync, readdirSync, rmSync, statSync } from "node:fs"
+import { existsSync, mkdirSync, readdirSync, renameSync, rmSync, statSync } from "node:fs"
 import { homedir } from "node:os"
 import { extname, join } from "node:path"
-import type { MediaKind, YearPhotoItem, YearPhotosResponse } from "./src/lib/types"
+import type { LibraryItem, MediaKind, NearbyPhotosResponse, YearPhotoItem, YearPhotosResponse } from "./src/lib/types"
 
 const CORE_DATA_EPOCH = 978307200
 const UUID_RE = /^[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12}$/i
@@ -50,18 +50,43 @@ const classifyKind = (zKind: number, zKindSubtype: number, zPlaybackStyle: numbe
 	return "photo"
 }
 
-export const readYearPhotos = (year: string, albumName: string): YearPhotosResponse => {
+interface AssetRow {
+	Z_PK: number
+	ZUUID: string
+	ZDATECREATED: number
+	ZWIDTH: number
+	ZHEIGHT: number
+	ZFAVORITE: number
+	ZKIND: number
+	ZKINDSUBTYPE: number
+	ZPLAYBACKSTYLE: number
+	ZDURATION: number | null
+	ZFILENAME: string | null
+	ZORIGINALFILENAME: string | null
+}
+
+const mapAssetRow = (r: AssetRow, inAlbum: boolean): YearPhotoItem => {
+	const kind = classifyKind(r.ZKIND, r.ZKINDSUBTYPE, r.ZPLAYBACKSTYLE)
+	const item: YearPhotoItem = {
+		id: r.ZUUID,
+		filename: r.ZORIGINALFILENAME || r.ZFILENAME || r.ZUUID,
+		date: new Date((r.ZDATECREATED + CORE_DATA_EPOCH) * 1000).toISOString(),
+		width: r.ZWIDTH || 0,
+		height: r.ZHEIGHT || 0,
+		favorite: r.ZFAVORITE === 1,
+		kind,
+		inAlbum
+	}
+	if (kind === "video" && r.ZDURATION && r.ZDURATION > 0) {
+		item.duration = Math.round(r.ZDURATION * 100) / 100
+	}
+	return item
+}
+
+const readPhotosInRange = (startSec: number, endSec: number, albumName: string) => {
 	if (!existsSync(PHOTOS_DB)) {
 		throw new Error(`Apple Photos database not found at ${PHOTOS_DB}`)
 	}
-
-	const yearNum = Number(year)
-	if (!Number.isInteger(yearNum) || yearNum < 1970 || yearNum > 2100) {
-		throw new Error(`Invalid year: ${year}`)
-	}
-
-	const startSec = Math.floor(new Date(yearNum, 0, 1, 0, 0, 0).getTime() / 1000) - CORE_DATA_EPOCH
-	const endSec = Math.floor(new Date(yearNum + 1, 0, 1, 0, 0, 0).getTime() / 1000) - CORE_DATA_EPOCH
 
 	const db = new Database(PHOTOS_DB, { readonly: true })
 	try {
@@ -104,48 +129,71 @@ export const readYearPhotos = (year: string, albumName: string): YearPhotosRespo
 					AND a.ZDATECREATED < ?
 				ORDER BY a.ZDATECREATED ASC, a.Z_PK ASC`
 			)
-			.all(startSec, endSec) as {
-			Z_PK: number
-			ZUUID: string
-			ZDATECREATED: number
-			ZWIDTH: number
-			ZHEIGHT: number
-			ZFAVORITE: number
-			ZKIND: number
-			ZKINDSUBTYPE: number
-			ZPLAYBACKSTYLE: number
-			ZDURATION: number | null
-			ZFILENAME: string | null
-			ZORIGINALFILENAME: string | null
-		}[]
-
-		const items: YearPhotoItem[] = assetRows.map(r => {
-			const kind = classifyKind(r.ZKIND, r.ZKINDSUBTYPE, r.ZPLAYBACKSTYLE)
-			const item: YearPhotoItem = {
-				id: r.ZUUID,
-				filename: r.ZORIGINALFILENAME || r.ZFILENAME || r.ZUUID,
-				date: new Date((r.ZDATECREATED + CORE_DATA_EPOCH) * 1000).toISOString(),
-				width: r.ZWIDTH || 0,
-				height: r.ZHEIGHT || 0,
-				favorite: r.ZFAVORITE === 1,
-				kind,
-				inAlbum: albumAssetPks.has(r.Z_PK)
-			}
-			if (kind === "video" && r.ZDURATION && r.ZDURATION > 0) {
-				item.duration = Math.round(r.ZDURATION * 100) / 100
-			}
-			return item
-		})
+			.all(startSec, endSec) as AssetRow[]
 
 		return {
-			year,
-			albumName,
 			albumFound: Boolean(albumRow),
 			albumTotalCount: albumAssetPks.size,
-			items
+			items: assetRows.map(r => mapAssetRow(r, albumAssetPks.has(r.Z_PK)))
 		}
 	} finally {
 		db.close()
+	}
+}
+
+export const readYearPhotos = (year: string, albumName: string): YearPhotosResponse => {
+	const yearNum = Number(year)
+	if (!Number.isInteger(yearNum) || yearNum < 1970 || yearNum > 2100) {
+		throw new Error(`Invalid year: ${year}`)
+	}
+
+	const startSec = Math.floor(new Date(yearNum, 0, 1, 0, 0, 0).getTime() / 1000) - CORE_DATA_EPOCH
+	const endSec = Math.floor(new Date(yearNum + 1, 0, 1, 0, 0, 0).getTime() / 1000) - CORE_DATA_EPOCH
+	const { albumFound, albumTotalCount, items } = readPhotosInRange(startSec, endSec, albumName)
+
+	return {
+		year,
+		albumName,
+		albumFound,
+		albumTotalCount,
+		items
+	}
+}
+
+export const readNearbyPhotos = (anchorIso: string, rawDays: number, albumName: string): NearbyPhotosResponse => {
+	const anchor = new Date(anchorIso)
+	if (Number.isNaN(anchor.getTime())) {
+		throw new Error(`Invalid date: ${anchorIso}`)
+	}
+
+	const days = Math.max(0, Math.min(14, Math.floor(Number.isFinite(rawDays) ? rawDays : 1)))
+	const startDate = new Date(anchor.getFullYear(), anchor.getMonth(), anchor.getDate() - days, 0, 0, 0, 0)
+	const endDate = new Date(anchor.getFullYear(), anchor.getMonth(), anchor.getDate() + days + 1, 0, 0, 0, 0)
+
+	if (!existsSync(PHOTOS_DB)) {
+		return {
+			anchorDate: anchor.toISOString(),
+			startDate: startDate.toISOString(),
+			endDate: endDate.toISOString(),
+			days,
+			albumName,
+			photosAvailable: false,
+			items: []
+		}
+	}
+
+	const startSec = Math.floor(startDate.getTime() / 1000) - CORE_DATA_EPOCH
+	const endSec = Math.floor(endDate.getTime() / 1000) - CORE_DATA_EPOCH
+	const { items } = readPhotosInRange(startSec, endSec, albumName)
+
+	return {
+		anchorDate: anchor.toISOString(),
+		startDate: startDate.toISOString(),
+		endDate: endDate.toISOString(),
+		days,
+		albumName,
+		photosAvailable: true,
+		items
 	}
 }
 
@@ -373,4 +421,195 @@ export const updateAlbumMembership = (albumName: string, add: string[], remove: 
 	const result = albumWriteQueue.then(task, task)
 	albumWriteQueue = result.catch(() => {})
 	return result
+}
+
+const runCmd = async (cmd: string[]) => {
+	const proc = Bun.spawn(cmd, { stdout: "pipe", stderr: "pipe" })
+	const [out, err, code] = await Promise.all([new Response(proc.stdout).text(), new Response(proc.stderr).text(), proc.exited])
+	if (code !== 0) throw new Error(`${cmd[0]} exited ${code}: ${err.trim()}`)
+	return out
+}
+
+const probeDuration = async (file: string) =>
+	Number(await runCmd(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", file]))
+
+const probeFps = async (file: string) => {
+	const [num, den] = (
+		await runCmd(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=avg_frame_rate", "-of", "default=nw=1:nk=1", file])
+	)
+		.trim()
+		.split("/")
+		.map(Number)
+	return den ? Math.round((num / den) * 100) / 100 : undefined
+}
+
+const probeFrameTimes = async (file: string, duration: number) => {
+	const times = (
+		await runCmd(["ffprobe", "-v", "error", "-select_streams", "v:0", "-read_intervals", "%+#1801", "-show_entries", "packet=pts_time", "-of", "csv=p=0", file])
+	)
+		.split("\n")
+		.map(parseFloat)
+		.filter(Number.isFinite)
+	if (!times.length || times.length > 1800) return undefined
+	return times
+		.filter(t => t > -0.0005 && t < duration)
+		.sort((a, b) => a - b)
+		.map(t => Math.round(t * 10000) / 10000)
+}
+
+const readAssetMetaByUuid = (uuid: string, albumName: string): YearPhotoItem | null => {
+	if (!existsSync(PHOTOS_DB)) return null
+	const db = new Database(PHOTOS_DB, { readonly: true })
+	try {
+		const row = db
+			.query(
+				`SELECT
+					a.Z_PK,
+					a.ZUUID,
+					a.ZDATECREATED,
+					a.ZWIDTH,
+					a.ZHEIGHT,
+					a.ZFAVORITE,
+					a.ZKIND,
+					a.ZKINDSUBTYPE,
+					a.ZPLAYBACKSTYLE,
+					a.ZDURATION,
+					a.ZFILENAME,
+					aa.ZORIGINALFILENAME
+				FROM ZASSET a
+				LEFT JOIN ZADDITIONALASSETATTRIBUTES aa ON aa.ZASSET = a.Z_PK
+				WHERE a.ZUUID = ?
+				LIMIT 1`
+			)
+			.get(uuid) as AssetRow | null
+		if (!row) return null
+
+		let inAlbum = false
+		const joinInfo = findAlbumJoinTable(db)
+		if (joinInfo) {
+			const albumRow = db
+				.query("SELECT Z_PK FROM ZGENERICALBUM WHERE ZTITLE = ? AND ZTRASHEDSTATE = 0 AND ZKIND = 2 LIMIT 1")
+				.get(albumName) as { Z_PK: number } | null
+			if (albumRow) {
+				const hit = db
+					.query(`SELECT 1 AS ok FROM "${joinInfo.table}" WHERE "${joinInfo.albumCol}" = ? AND "${joinInfo.assetCol}" = ? LIMIT 1`)
+					.get(albumRow.Z_PK, row.Z_PK)
+				inAlbum = Boolean(hit)
+			}
+		}
+		return mapAssetRow(row, inAlbum)
+	} finally {
+		db.close()
+	}
+}
+
+let libraryWriteQueue: Promise<unknown> = Promise.resolve()
+const inflightImports = new Map<string, Promise<LibraryItem>>()
+
+const upsertLibraryItem = (mediaDir: string, item: LibraryItem): Promise<void> => {
+	const task = async () => {
+		const libPath = join(mediaDir, "library.json")
+		const data = (await Bun.file(libPath).json()) as { album?: string; importedAt?: string; items: LibraryItem[] }
+		const nextItems = data.items.filter(x => x.id !== item.id)
+		nextItems.push(item)
+		nextItems.sort((a, b) => a.date.localeCompare(b.date) || a.filename.localeCompare(b.filename))
+		const nextJson = JSON.stringify({ ...data, items: nextItems }, null, "\t").replace(
+			/("frameTimes": )\[([^\]]*)\]/g,
+			(_, key: string, list: string) => `${key}[${list.trim().split(/\s*,\s*/).join(", ")}]`
+		)
+		const tmp = `${libPath}.tmp`
+		await Bun.write(tmp, nextJson + "\n")
+		renameSync(tmp, libPath)
+	}
+	const res = libraryWriteQueue.then(task, task)
+	libraryWriteQueue = res.catch(() => {})
+	return res
+}
+
+// Fast single-item import: adds to the Apple Photos album if needed, exports original via Photos JXA,
+// builds previews matching import.ts, and atomically upserts into src/<year>/media/library.json.
+export const importSinglePhoto = async (uuidRaw: string, mediaDir: string, albumName: string): Promise<LibraryItem> => {
+	const uuid = uuidRaw.trim().toUpperCase()
+	if (!UUID_RE.test(uuid)) throw new Error("Invalid photo UUID")
+
+	const libPath = join(mediaDir, "library.json")
+	const existingLib = (await Bun.file(libPath).json()) as { items: LibraryItem[] }
+	const already = existingLib.items.find(x => x.id === uuid)
+	if (already) return already
+
+	let job = inflightImports.get(uuid)
+	if (!job) {
+		job = (async () => {
+			const meta = readAssetMetaByUuid(uuid, albumName)
+			if (!meta) throw new Error("Photo not found in Apple Photos library")
+
+			if (!meta.inAlbum) {
+				const added = await updateAlbumMembership(albumName, [uuid], [])
+				if (!added.ok) throw new Error(added.error || `Failed to add photo to "${albumName}"`)
+			}
+
+			const origDir = join(mediaDir, "originals", uuid)
+			if (!existsSync(origDir) || readdirSync(origDir).length === 0) {
+				mkdirSync(origDir, { recursive: true })
+				await runCmd(["osascript", "-l", "JavaScript", EXPORT_JXA, "export", JSON.stringify([{ id: `${uuid}/L0/001`, dir: origDir }])])
+			}
+
+			const files = existsSync(origDir) ? readdirSync(origDir) : []
+			if (!files.length) throw new Error("Apple Photos did not export an original file (is iCloud Photos available?)")
+
+			const original = files.find(f => f.toLowerCase() === meta.filename.toLowerCase()) ?? files.find(f => !isVideoExt(f)) ?? files[0]
+			const motion = isVideoExt(original) ? original : files.find(isVideoExt)
+			const kind: MediaKind = isVideoExt(original) ? "video" : motion ? "live" : "photo"
+			const previews = join(mediaDir, "previews", uuid)
+			mkdirSync(previews, { recursive: true })
+
+			const item: LibraryItem = {
+				id: uuid,
+				filename: meta.filename,
+				date: meta.date,
+				width: meta.width,
+				height: meta.height,
+				favorite: meta.favorite,
+				kind,
+				original: `originals/${uuid}/${original}`,
+				thumb: `previews/${uuid}/thumb.jpg`,
+				view: `previews/${uuid}/view.jpg`
+			}
+
+			const abs = (rel: string) => join(mediaDir, rel)
+			if (motion) {
+				item.motion = `originals/${uuid}/${motion}`
+				item.proxy = `previews/${uuid}/motion.mp4`
+				item.duration = Math.round((await probeDuration(abs(item.motion))) * 100) / 100
+				item.fps = await probeFps(abs(item.motion))
+				item.frameTimes = await probeFrameTimes(abs(item.motion), item.duration)
+				if (!existsSync(abs(item.proxy))) {
+					await runCmd([
+						"ffmpeg", "-y", "-v", "error", "-i", abs(item.motion),
+						"-vf", "scale=1280:1280:force_original_aspect_ratio=decrease:force_divisible_by=2,format=yuv420p",
+						"-c:v", "libx264", "-preset", "veryfast", "-crf", "24", "-c:a", "aac", "-b:a", "128k", "-movflags", "+faststart",
+						abs(item.proxy)
+					])
+				}
+			}
+
+			for (const [rel, size] of [[item.thumb, 480], [item.view, 1600]] as const) {
+				if (existsSync(abs(rel))) continue
+				if (kind === "video") {
+					await runCmd([
+						"ffmpeg", "-y", "-v", "error", "-i", abs(item.original),
+						"-frames:v", "1", "-vf", `scale=${size}:${size}:force_original_aspect_ratio=decrease`, "-q:v", "3",
+						abs(rel)
+					])
+				} else {
+					await runCmd(["sips", "-s", "format", "jpeg", "-s", "formatOptions", "82", "-Z", String(size), abs(item.original), "--out", abs(rel)])
+				}
+			}
+
+			await upsertLibraryItem(mediaDir, item)
+			return item
+		})().finally(() => inflightImports.delete(uuid))
+		inflightImports.set(uuid, job)
+	}
+	return job
 }

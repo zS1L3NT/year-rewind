@@ -80,6 +80,7 @@ import { InlineTrimBar } from "./InlineTrimBar"
 import { LayoutGlyph } from "./LayoutGlyph"
 import { LiquidGlassChrome } from "./LiquidGlassChrome"
 import { MediaBadge } from "./MediaBadge"
+import { NearbyPhotosPanel } from "./NearbyPhotosPanel"
 import { ResizeHandle } from "./ResizeHandle"
 
 interface FrameEditorProps {
@@ -87,7 +88,9 @@ interface FrameEditorProps {
 	year: string
 	frameKey: FrameKey
 	burstSelection: BurstSelection | null
+	items: LibraryItem[]
 	byId: Map<string, LibraryItem>
+	placement: Map<string, FrameKey>
 	saveStatus: string
 	canUndo: boolean
 	canRedo: boolean
@@ -117,6 +120,8 @@ interface FrameEditorProps {
 	onResetComposer: (idx: number) => void
 	onReorderClip: (key: FrameKey, fromIdx: number, toIdx: number) => void
 	onDropMediaIntoFrame: (ids: string[], key: FrameKey, insertBeforeIdx?: number) => void
+	onReplaceSlot: (frameIdx: number, slotIdx: number, itemId: string) => void
+	onImportItem: (id: string) => Promise<LibraryItem | null>
 	onMutateBurst: (fn: (burst: NormalizedBurst) => void, skipHistory?: boolean) => void
 	onPlaceInBurst: (ids: string[], target: { group: "main" | "closing"; mode: "insert" | "pair"; idx?: number }) => void
 	onUnplace: (ids: string[]) => void
@@ -137,7 +142,9 @@ export function FrameEditor({
 	year,
 	frameKey,
 	burstSelection,
+	items,
 	byId,
+	placement,
 	saveStatus,
 	canUndo,
 	canRedo,
@@ -167,6 +174,8 @@ export function FrameEditor({
 	onResetComposer,
 	onReorderClip,
 	onDropMediaIntoFrame,
+	onReplaceSlot,
+	onImportItem,
 	onMutateBurst,
 	onPlaceInBurst,
 	onUnplace,
@@ -198,6 +207,10 @@ export function FrameEditor({
 	const [activeStageVideo, setActiveStageVideo] = useState<HTMLVideoElement | null>(null)
 	const [masterTime, setMasterTime] = useState(0)
 	const [stageSize, setStageSize] = useState<{ w: number; h: number }>({ w: 0, h: 0 })
+	const [nearbyPreviewOpen, setNearbyPreviewOpen] = useState(false)
+
+	const effectiveModalOpen = modalOverlayOpen || nearbyPreviewOpen
+	const excludedIds = useMemo(() => new Set(plan.excluded), [plan.excluded])
 
 	const activeRailItemRef = useRef<HTMLButtonElement>(null)
 	const stageWrapRef = useRef<HTMLDivElement>(null)
@@ -309,7 +322,7 @@ export function FrameEditor({
 
 	// D toggles frame "Done" checkmark when not typing in inputs.
 	useEffect(() => {
-		if (modalOverlayOpen || isBurst || frameIdx < 0) return
+		if (effectiveModalOpen || isBurst || frameIdx < 0) return
 		const onKeyDown = (e: KeyboardEvent) => {
 			if (e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey) return
 			const target = e.target as HTMLElement | null
@@ -321,11 +334,11 @@ export function FrameEditor({
 		}
 		window.addEventListener("keydown", onKeyDown)
 		return () => window.removeEventListener("keydown", onKeyDown)
-	}, [modalOverlayOpen, isBurst, frameIdx, onToggleDone])
+	}, [effectiveModalOpen, isBurst, frameIdx, onToggleDone])
 
 	// F toggles interpolation on the selected clip while its trim has fewer images than the beat has video frames.
 	useEffect(() => {
-		if (modalOverlayOpen || isBurst || !frameObj) return
+		if (effectiveModalOpen || isBurst || !frameObj) return
 		const onKeyDown = (e: KeyboardEvent) => {
 			if (e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey || e.key.toLowerCase() !== "f") return
 			const target = e.target as HTMLElement | null
@@ -337,7 +350,7 @@ export function FrameEditor({
 		}
 		window.addEventListener("keydown", onKeyDown)
 		return () => window.removeEventListener("keydown", onKeyDown)
-	}, [modalOverlayOpen, isBurst, frameObj, byId, frameIdx, selectedSlot, onSetInterpolate])
+	}, [effectiveModalOpen, isBurst, frameObj, byId, frameIdx, selectedSlot, onSetInterpolate])
 
 	// Unified K shortcut when the selected clip doesn't have an active InlineTrimBar handling K.
 	const selectedHasMovingTrim = Boolean(
@@ -349,7 +362,7 @@ export function FrameEditor({
 			})()
 	)
 	useEffect(() => {
-		if (modalOverlayOpen || isBurst || selectedHasMovingTrim) return
+		if (effectiveModalOpen || isBurst || selectedHasMovingTrim) return
 		const onKeyDown = (e: KeyboardEvent) => {
 			if (e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey) return
 			const target = e.target as HTMLElement | null
@@ -361,7 +374,7 @@ export function FrameEditor({
 		}
 		window.addEventListener("keydown", onKeyDown)
 		return () => window.removeEventListener("keydown", onKeyDown)
-	}, [modalOverlayOpen, isBurst, selectedHasMovingTrim])
+	}, [effectiveModalOpen, isBurst, selectedHasMovingTrim])
 
 	useEffect(() => {
 		if (isBurst) return
@@ -1733,7 +1746,7 @@ export function FrameEditor({
 												videoEl={activeStageVideo}
 												title={selectedLib.kind === "live" ? "Live Trim" : "Trim"}
 												compact
-												enableShortcuts={!modalOverlayOpen}
+												enableShortcuts={!effectiveModalOpen}
 												playing={playing}
 												disableAutoLoop={activeBeatMode}
 												evenLengths={evens.map(t => t.length)}
@@ -1913,6 +1926,35 @@ export function FrameEditor({
 								className="w-full resize-y rounded-lg border border-border bg-background/80 px-2.5 py-2 text-xs text-foreground placeholder:text-muted-foreground/60 focus:border-primary focus:outline-none"
 							/>
 						</div>
+
+						{/* Nearby Photos from Apple Photos & Library (Main Timeline only) */}
+						{!isBurst && frameObj && (
+							<NearbyPhotosPanel
+								frameIdx={frameIdx}
+								frame={frameObj}
+								frames={plan.frames}
+								selectedSlot={selectedSlot}
+								selectedSlotLabel={
+									selectedEntry
+										? isBubble
+											? selectedSlot === 0
+												? "Main"
+												: `B${selectedSlot}`
+											: `#${selectedSlot + 1}`
+										: null
+								}
+								isBubble={isBubble}
+								libraryItems={items}
+								byId={byId}
+								placement={placement}
+								excludedIds={excludedIds}
+								onAddToFrame={id => onDropMediaIntoFrame([id], frameKey)}
+								onReplaceSlot={(slotIdx, id) => onReplaceSlot(frameIdx, slotIdx, id)}
+								onSelectSlot={setSelectedSlot}
+								onImportItem={onImportItem}
+								onPreviewOpenChange={setNearbyPreviewOpen}
+							/>
+						)}
 					</div>
 				</section>
 				)}

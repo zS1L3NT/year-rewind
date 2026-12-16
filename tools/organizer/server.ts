@@ -3,7 +3,15 @@
 import { existsSync, mkdirSync, renameSync, statSync, unlinkSync } from "node:fs"
 import { extname, join, normalize, resolve } from "node:path"
 import { parseArgs } from "node:util"
-import { readYearPhotos, resolveFullPhotoImage, resolvePhotoImage, resolvePickerVideo, updateAlbumMembership } from "./photos-library"
+import {
+	importSinglePhoto,
+	readNearbyPhotos,
+	readYearPhotos,
+	resolveFullPhotoImage,
+	resolvePhotoImage,
+	resolvePickerVideo,
+	updateAlbumMembership
+} from "./photos-library"
 import {
 	BURST_CLOSING_TARGET,
 	BURST_MAIN_TARGET,
@@ -489,6 +497,33 @@ const server = Bun.serve({
 				return Response.json(readYearPhotos(year, albumName))
 			} catch (err) {
 				const message = err instanceof Error ? err.message : "Failed to read Apple Photos library"
+				return Response.json({ error: message }, { status: 500 })
+			}
+		}
+		if (pathname === "/api/photos-picker/nearby" && req.method === "GET") {
+			try {
+				const url = new URL(req.url)
+				const date = url.searchParams.get("date") ?? ""
+				const days = Number(url.searchParams.get("days") ?? "1")
+				const lib = (await Bun.file(join(media, "library.json")).json()) as { album?: string }
+				const albumName = lib.album || `${year} Rewind`
+				return Response.json(readNearbyPhotos(date, days, albumName))
+			} catch (err) {
+				const message = err instanceof Error ? err.message : "Failed to read nearby photos"
+				return Response.json({ error: message }, { status: 400 })
+			}
+		}
+		if (pathname === "/api/photos-picker/import-item" && req.method === "POST") {
+			try {
+				const body = (await req.json()) as { id?: string }
+				if (!body.id) return Response.json({ error: "Missing photo id" }, { status: 400 })
+				const lib = (await Bun.file(join(media, "library.json")).json()) as { album?: string }
+				const albumName = lib.album || `${year} Rewind`
+				const item = await importSinglePhoto(body.id, media, albumName)
+				libraryCache = null
+				return Response.json({ item })
+			} catch (err) {
+				const message = err instanceof Error ? err.message : "Failed to import photo"
 				return Response.json({ error: message }, { status: 500 })
 			}
 		}
