@@ -3,9 +3,9 @@
   2026 YEAR REWIND — APPLE PHOTOS + iOS 26 LIQUID GLASS (PRODUCTION FORMAT)
   =========================================================================
   Canvas: 1080x1920 (9:16 portrait for full-screen Instagram Reels, 60fps)
-  Audio:  EXPERIMENT — "Unknown Planet" — IU (94.000 BPM), song 2:18.900 -> 3:38.756 (79.856s video).
+  Audio:  EXPERIMENT — "Unknown Planet" — IU (94.000 BPM), song 2:18.900 -> 3:40.671 (81.771s video).
           Intro, Frame 1 on the 2:23.13 crash, Frames 2..85 on drum beats 1..84, a burst at 4 shots per beat from
-          beat 85, 4 closing frames on beats 113..116, the last held for 2 beats.
+          beat 85, 4 closing frames on beats 113..116, the last held for 5 beats.
           The act timings below describe the original "Everything Goes On" cut; see section 1.
   Data:   Media slots & metadata live in manifest.js (window.REWIND_DATA).
           6-band 60fps Mel audio spectrum lives in spectrum_6band.js (window.AUDIO_SPECTRUM);
@@ -805,6 +805,8 @@
         inset: 0;
         z-index: 45;
         pointer-events: none;
+        transform-origin: 540px 960px;
+        will-change: transform;
       }
 
       .big-card {
@@ -822,6 +824,7 @@
         border: 1px solid rgba(255, 255, 255, 0.42);
         box-shadow: 0 28px 64px rgba(0, 0, 0, 0.54), inset 0 1.5px 0 rgba(255, 255, 255, 0.56);
         transform-origin: center center;
+        will-change: transform, opacity;
         opacity: 0;
       }
 
@@ -904,6 +907,17 @@
         z-index: 4;
       }
 
+      .finale-veil {
+        position: absolute;
+        inset: 0;
+        z-index: 69;
+        pointer-events: none;
+        opacity: 0;
+        background: rgba(0, 0, 0, 0.18);
+        backdrop-filter: blur(4px);
+        -webkit-backdrop-filter: blur(4px);
+      }
+
       .finale-year-overlay {
         position: absolute;
         inset: 0;
@@ -931,12 +945,12 @@
       id="root"
       data-composition-id="main"
       data-start="0"
-      data-duration="79.856"
+      data-duration="81.771"
       data-width="1080"
       data-height="1920"
       data-fps="60"
     >
-      <audio id="bgm" class="clip" src="assets/audio.mp3" data-start="0" data-duration="79.856"></audio>
+      <audio id="bgm" class="clip" src="assets/audio.mp3" data-start="0" data-duration="81.771"></audio>
 
       <!-- ACT 1A · Apple Photos Library Grid (0.00s -> 1.84s) -->
       <div id="libraryScreen" class="library-screen">
@@ -1120,8 +1134,9 @@
         </div>
       </div>
 
-      <!-- ACT 3 & 4 · Rapid-Fire Burst (z: 45..68), "2026" (z: 70) & Closing Stack (z: 72..75) -->
+      <!-- ACT 3 & 4 · Rapid-Fire Burst (z: 45..68), Blur Veil (z: 69), "2026" (z: 70) & Closing Stack (z: 72..75) -->
       <div id="burstLayer" class="burst-layer"></div>
+      <div id="finaleVeil" class="finale-veil"></div>
 
       <div class="finale-year-overlay">
         <div id="finaleYearBig" class="finale-year-big" data-layout-allow-occlusion></div>
@@ -1132,7 +1147,7 @@
 
     <script>
       // ===== 1. BEAT GRID & CHOREOGRAPHY CONSTANTS =====
-      // EXPERIMENT: "Unknown Planet" — IU, song 2:18.900 (just before "적어낼 순 없겠지요") to 2 beats past the last closing frame cut into assets/audio.mp3.
+      // EXPERIMENT: "Unknown Planet" — IU, song 2:18.900 (just before "적어낼 순 없겠지요") to 5 beats past the last closing frame cut into assets/audio.mp3.
       // Must match tools/organizer/src/lib/rewindTiming.ts. Times are written in song seconds and shifted to video time.
       // Intro: 없 lands on the 2:20.27 beat; the band stops dead 2:22.5 -> 2:23.0 and crashes back in at 2:23.13.
       // Starts in the breath before 적 (fading in over 50ms), so the whole phrase "적어낼 순 없겠지요" is heard
@@ -1146,10 +1161,10 @@
       const MAIN_BEATS = [at(143.13), ...Array.from({ length: 84 }, (_, n) => beat(n + 1))];
 
       // Frames 113..116 (the 4 closing frames) land one per beat on beats 113..116, starting on the big stop hit at
-      // 3:35.56; the last one holds for 2 beats, then the video ends.
+      // 3:35.56; the last one holds for 5 beats, then the video ends.
       const closing = (i) => beat(113 + i);
       const OUTRO_BEATS = [0, 1, 2, 3].map(closing);
-      const TOTAL = closing(5);
+      const TOTAL = closing(8);
 
       // The band re-enters on beat 85: burst shots 1..112 at 4 per beat, up to the closing frames on beat 113.
       const RAPID_BEATS = Array.from({ length: 112 }, (_, q) => beat(85 + q / 4));
@@ -1451,7 +1466,7 @@
         el.style.zIndex = String(45 + i);
         el.innerHTML = `<div class="big-card-inner">${buildStillCardHtml(card)}</div>`;
         burstLayer.appendChild(el);
-        return { el, spot };
+        return { el, spot, cx: spot.x + 290, cy: spot.y + 380 };
       });
 
       // 3f. Closing stack frames (z-index 72..75; overlays on top of "2026" at z: 70)
@@ -1556,10 +1571,12 @@
         }
       });
 
-      // --- ACT 3: Transition + Rapid-Fire Burst (33.800s -> 38.367s, 24 half-beats) ---
+      // --- ACT 3: Transition + Rapid-Fire Burst (112 quarter-beats) ---
       const burstStart = RAPID_BEATS[0];
       const outroStart = OUTRO_BEATS[0];
       const burstDur = outroStart - burstStart;
+      // Burst Shot #65 (beat 101, 69.005s) triggers the anticlockwise -> clockwise orbital spin reversal.
+      const spinFlipAt = RAPID_BEATS[64];
 
       // Glide Main Timeline chrome smoothly away across the first 8 rapid-fire frames (1.53s).
       tl.to("#topPill", { opacity: 0, y: -32, duration: CUES.chromeExitDur, ease: "power2.out" }, burstStart);
@@ -1567,31 +1584,109 @@
       tl.to("#dockGroup", { opacity: 0, y: 40, duration: CUES.chromeExitDur, ease: "power2.out" }, burstStart);
       tl.to("#chromeVignette", { opacity: 0, duration: CUES.chromeExitDur, ease: "power2.out" }, burstStart);
 
-      RAPID_BEATS.forEach((t, i) => {
-        const { el, spot } = burstCards[i];
-        const targetScale = spot.scale ?? 1;
-        tl.fromTo(
-          el,
-          { opacity: 0, scale: targetScale * 1.08, rotation: spot.r },
-          { opacity: 1, scale: targetScale, rotation: spot.r, duration: 0.1, ease: "power2.out" },
-          t
-        );
-      });
-
       // Fade "2026" in fully (0% -> 100%) by halfway through the burst, holding at 100% for the second half.
       tl.fromTo("#finaleYearBig", { opacity: 0 }, { opacity: 1, duration: burstDur * 0.5, ease: "none" }, burstStart);
 
-      // --- ACT 4: Closing Stack Finale (38.367s -> 40.200s, 4 beats) ---
-      // Each closing frame lands centered over the burst stack with an alternating rotation and
-      // larger final scale than the previous beat, dropping subtly into place for tactile weight.
+      // Soft-focus translucent veil eases over the slow-mo burst collage as the closing stack arrives.
+      tl.fromTo("#finaleVeil", { opacity: 0 }, { opacity: 1, duration: 2.0, ease: "power2.inOut" }, outroStart - 1.0);
+
+      // --- ACT 4: Closing Stack Finale (4 beats + 5-beat hold on final card) ---
+      // Each closing frame glides gently centered over the blurred slow-mo burst stack and keeps a subtle push-in.
       CLOSING_POSE.forEach(({ scale, rotation }, i) => {
         tl.fromTo(
           closingEls[i],
-          { opacity: 0, scale: scale * 1.08, rotation: rotation * 1.35 },
-          { opacity: 1, scale, rotation, duration: 0.15, ease: "power3.out" },
+          { opacity: 0, scale: scale * 1.06, y: 22, rotation: rotation * 1.22 },
+          { opacity: 1, scale, y: 0, rotation, duration: 0.26, ease: "power3.out" },
           OUTRO_BEATS[i]
         );
+        const tailDur = TOTAL - (OUTRO_BEATS[i] + 0.26);
+        if (tailDur > 0.05) {
+          tl.to(closingEls[i], { scale: scale * 1.018, duration: tailDur, ease: "none" }, OUTRO_BEATS[i] + 0.26);
+        }
       });
+
+      // Pre-integrated time-warped clocks (240 Hz) keep burst radial drift and orbital spin frame-accurate on any seek.
+      const smoothstep = (x) => {
+        const c = Math.max(0, Math.min(1, x));
+        return c * c * (3 - 2 * c);
+      };
+      const INTEGRAL_HZ = 240;
+      const INTEGRAL_STEPS = Math.ceil((TOTAL + 1) * INTEGRAL_HZ);
+      const driftInt = new Float64Array(INTEGRAL_STEPS + 1);
+      const spinInt = new Float64Array(INTEGRAL_STEPS + 1);
+      const slowA = outroStart - 1.2;
+      const slowB = outroStart + 0.8;
+      const slowSpeed = 0.35;
+
+      const driftRateAt = (t) => 1 - (1 - slowSpeed) * smoothstep((t - slowA) / (slowB - slowA));
+      // Gentle anticlockwise orbit (-0.85x) before Shot #65 -> crisp reversal on Shot #65 into clockwise (+1.0x with brief bloom).
+      const spinRateAt = (t) => {
+        if (t < burstStart) return 0;
+        const preSpeed = -0.85;
+        if (t <= spinFlipAt) return preSpeed * driftRateAt(t);
+        const flip = smoothstep((t - spinFlipAt) / 0.14);
+        const bloom = 1.0 + 0.75 * Math.exp(-(t - spinFlipAt) / 0.45);
+        return (preSpeed * (1 - flip) + bloom * flip) * driftRateAt(t);
+      };
+
+      for (let k = 1; k <= INTEGRAL_STEPS; k++) {
+        const t0 = (k - 1) / INTEGRAL_HZ;
+        const t1 = k / INTEGRAL_HZ;
+        driftInt[k] = driftInt[k - 1] + (0.5 * (driftRateAt(t0) + driftRateAt(t1))) / INTEGRAL_HZ;
+        spinInt[k] = spinInt[k - 1] + (0.5 * (spinRateAt(t0) + spinRateAt(t1))) / INTEGRAL_HZ;
+      }
+
+      const sampleInt = (arr, t) => {
+        const x = Math.max(0, Math.min(INTEGRAL_STEPS - 1, t * INTEGRAL_HZ));
+        const i = Math.floor(x);
+        return arr[i] + (arr[i + 1] - arr[i]) * (x - i);
+      };
+
+      const cardBirthDrift = RAPID_BEATS.map((t) => sampleInt(driftInt, t));
+      const cardBirthSpin = RAPID_BEATS.map((t) => sampleInt(spinInt, t));
+
+      function renderBurstCards(now) {
+        if (now < burstStart) {
+          for (let i = 0; i < burstCards.length; i++) {
+            const el = burstCards[i].el;
+            if (el.style.opacity && el.style.opacity !== "0") el.style.opacity = "0";
+          }
+          return;
+        }
+        const dNow = sampleInt(driftInt, now);
+        const sNow = sampleInt(spinInt, now);
+        for (let i = 0; i < burstCards.length; i++) {
+          const t0 = RAPID_BEATS[i];
+          const { el, spot, cx, cy } = burstCards[i];
+          if (now < t0) {
+            if (el.style.opacity && el.style.opacity !== "0") el.style.opacity = "0";
+            continue;
+          }
+          const enterP = Math.min(1, (now - t0) / 0.13);
+          const enterEase = 1 - Math.pow(1 - enterP, 2.5);
+          el.style.opacity = enterEase.toFixed(3);
+
+          const vAge = Math.max(0, dNow - cardBirthDrift[i]);
+          const sAge = sNow - cardBirthSpin[i];
+          const rx = cx - 540;
+          const ry = cy - 960;
+          const radialMult = 1 + Math.min(0.36, vAge * 0.036);
+          const px = rx * radialMult;
+          const py = ry * radialMult;
+
+          const orbitRad = sAge * 0.032;
+          const cosA = Math.cos(orbitRad);
+          const sinA = Math.sin(orbitRad);
+          const dx = px * cosA - py * sinA - rx;
+          const dy = px * sinA + py * cosA - ry;
+
+          const scalePop = (1 - enterEase) * 0.08;
+          const growth = Math.min(0.34, vAge * 0.034);
+          const scale = spot.scale * (1 + scalePop + growth);
+          const rot = spot.r + ((orbitRad * 180) / Math.PI) * 1.15;
+          el.style.transform = `translate3d(${dx.toFixed(2)}px, ${dy.toFixed(2)}px, 0) scale(${scale.toFixed(4)}) rotate(${rot.toFixed(3)}deg)`;
+        }
+      }
 
       // ===== 5. DETERMINISTIC SEEKING & HYPERFRAMES REGISTRATION =====
       const metaLoc = document.getElementById("metaLoc");
@@ -1609,9 +1704,10 @@
         metaLoc.textContent = slots[idx].loc;
         metaDate.textContent = slots[idx].date;
 
-        // Sync GPU-only hero card un-clip & bottom filmstrip positions.
+        // Sync GPU-only hero card un-clip, bottom filmstrip positions, and Act 3/4 burst orbital drift.
         renderHeroClip(heroZoomState.p);
         renderFilmstrip(filmstripState.focus);
+        renderBurstCards(now);
 
         // Sync 6-bar Mel audio spectrum by linearly interpolating 60fps bands.
         const frames = SPECTRUM.frames;

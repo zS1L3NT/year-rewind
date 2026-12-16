@@ -1,7 +1,7 @@
 import type { Frame, FrameItem, LibraryItem } from "./types"
 import { round2 } from "./utils"
 
-// EXPERIMENT: "Unknown Planet" — IU, song 2:18.900 (just before "적어낼 순 없겠지요") to 2 beats past the last closing frame cut into src/2026/assets/audio.mp3.
+// EXPERIMENT: "Unknown Planet" — IU, song 2:18.900 (just before "적어낼 순 없겠지요") to 5 beats past the last closing frame cut into src/2026/assets/audio.mp3.
 // Must match section 1 of src/2026/index.html. Times are written in song seconds and shifted to video time.
 // Starts in the breath before 적, so the whole phrase "적어낼 순 없겠지요" is heard
 const SONG_START = 138.9
@@ -15,10 +15,10 @@ const beat = (n: number) => at(143.4371 + (n * 60) / 94)
 export const MAIN_BEATS = [at(143.13), ...Array.from({ length: 84 }, (_, n) => beat(n + 1))]
 
 // Frames 113..116 (the 4 closing frames) land one per beat on beats 113..116, starting on the big stop hit at
-// 3:35.56; the last one holds for 2 beats, then the video ends.
+// 3:35.56; the last one holds for 5 beats, then the video ends.
 const closing = (i: number) => beat(113 + i)
 export const OUTRO_BEATS = [0, 1, 2, 3].map(closing)
-export const REWIND_TOTAL_DURATION = closing(5)
+export const REWIND_TOTAL_DURATION = closing(8)
 
 // The band re-enters on beat 85: burst shots 1..112 at 4 per beat, up to the closing frames on beat 113.
 export const RAPID_BEATS = Array.from({ length: 112 }, (_, q) => beat(85 + q / 4))
