@@ -21,7 +21,10 @@ interface ExportStatus {
 	error?: string | null
 	hasAudio: boolean
 	exists: boolean
-	url: string
+	upToDate: boolean
+	filename: string | null
+	exportedQuality?: "preview" | "full" | null
+	url: string | null
 	mtimeMs: number | null
 }
 
@@ -53,7 +56,17 @@ export function ExportModal({ open, year, frameCount, targetCount, onClose, onFl
 
 	useEffect(() => {
 		if (!open) return
-		refreshStatus()
+		let cancelled = false
+		setStatus(null)
+		void (async () => {
+			try {
+				await onFlushSave()
+			} catch {}
+			if (!cancelled) await refreshStatus()
+		})()
+		return () => {
+			cancelled = true
+		}
 	}, [open])
 
 	// Poll /api/export-status while an export is running in the background so long renders never time out.
@@ -165,7 +178,10 @@ export function ExportModal({ open, year, frameCount, targetCount, onClose, onFl
 						{/* Action Row */}
 						<div className="flex items-center justify-between gap-3">
 							<div className="text-xs text-muted-foreground">
-								Output: <code className="rounded bg-card px-1.5 py-0.5 font-mono text-[11px] text-foreground">out/{year}/rewind-{year}.mp4</code>
+								Output:{" "}
+								<code className="rounded bg-card px-1.5 py-0.5 font-mono text-[11px] text-foreground">
+									out/{year}/{status?.filename ?? `${year}_rewind_yyyymmdd_hhmmss.mp4`}
+								</code>
 							</div>
 							<div className="flex items-center gap-2">
 								{running && (
@@ -201,13 +217,18 @@ export function ExportModal({ open, year, frameCount, targetCount, onClose, onFl
 							</div>
 						)}
 
-						{/* Embedded Rendered Video Player + Download */}
-						{status?.exists && !running && (
+						{/* Embedded Rendered Video Player + Download (only when editor has not changed since last export) */}
+						{status?.exists && status.upToDate && status.url && status.filename && !running && (
 							<div className="space-y-2.5 rounded-xl border border-border bg-card/60 p-3">
 								<div className="flex items-center justify-between gap-2">
 									<div className="flex items-center gap-1.5 text-xs font-medium text-emerald-400">
 										<CheckCircle2 className="h-4 w-4" />
 										<span>Rendered MP4 ready</span>
+										{status.exportedQuality && (
+											<span className="font-normal text-muted-foreground">
+												· {status.exportedQuality === "full" ? "Full Quality" : "Fast Preview"}
+											</span>
+										)}
 										{status.mtimeMs && (
 											<span className="font-normal text-muted-foreground">
 												· {new Date(status.mtimeMs).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
@@ -215,7 +236,7 @@ export function ExportModal({ open, year, frameCount, targetCount, onClose, onFl
 										)}
 									</div>
 									<Button asChild variant="secondary" size="xs">
-										<a href={`${status.url}?v=${videoNonce}`} download={`rewind-${year}.mp4`}>
+										<a href={`${status.url}?v=${videoNonce}`} download={status.filename}>
 											<Download className="h-3 w-3" />
 											Download MP4
 										</a>
@@ -223,7 +244,7 @@ export function ExportModal({ open, year, frameCount, targetCount, onClose, onFl
 								</div>
 								<div className="flex justify-center rounded-lg bg-black p-2">
 									<video
-										key={videoNonce}
+										key={`${status.filename}-${videoNonce}`}
 										src={`${status.url}?v=${videoNonce}`}
 										controls
 										playsInline

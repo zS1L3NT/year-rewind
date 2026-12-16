@@ -1,8 +1,10 @@
-// Generates src/<year>/manifest.js from frames.json + library.json and renders out/<year>/rewind-<year>.mp4 via HyperFrames.
-// Usage: bun tools/organizer/export-video.ts [year] [--quality preview|full]
+// Generates src/<year>/manifest.js from frames.json + library.json and renders out/<year>/<year>_rewind_yyyymmdd_hhmmss.mp4 via HyperFrames.
+// Usage: bun tools/organizer/export-video.ts [year] [--quality preview|full] [--output path/to/out.mp4]
 import { existsSync, mkdirSync, renameSync } from "node:fs"
-import { extname, join, resolve } from "node:path"
+import { availableParallelism, totalmem } from "node:os"
+import { basename, extname, join, resolve } from "node:path"
 import { parseArgs } from "node:util"
+import { computeEditorFingerprint, formatExportFilename, writeLastExport } from "./export-state"
 import { ffmpegTransformFilter, sipsTransformArgs } from "./orientation"
 import {
 	BURST_CLOSING_TARGET,
@@ -31,7 +33,8 @@ import type { BurstCard, Frame, FrameItem, IntroCardConfig, LibraryItem, Plan } 
 const { values, positionals } = parseArgs({
 	args: Bun.argv.slice(2),
 	options: {
-		quality: { type: "string", default: "preview" }
+		quality: { type: "string", default: "preview" },
+		output: { type: "string" }
 	},
 	allowPositionals: true
 })
@@ -42,11 +45,21 @@ const root = resolve(import.meta.dir, "../..")
 const project = join(root, "src", year)
 const mediaDir = join(project, "media")
 const outDir = join(root, "out", year)
-const outMp4 = join(outDir, `rewind-${year}.mp4`)
+const outMp4 = values.output ? resolve(values.output) : join(outDir, formatExportFilename(year))
+const outName = basename(outMp4)
+
+const cpuCount = Math.max(1, availableParallelism())
+// Each Chrome worker uses ~512-768 MB on heavy video compositions; use all CPU cores unless RAM requires capping.
+const ramWorkerCap = Math.max(1, Math.floor((totalmem() * 0.75) / (768 * 1024 * 1024)))
+const renderWorkers = Math.max(1, Math.min(cpuCount, ramWorkerCap))
+const gpuConcurrency = Math.max(2, Math.min(cpuCount, 4))
 
 mkdirSync(outDir, { recursive: true })
 
-console.log(`Preparing ${year} Rewind export (${quality} quality)…`)
+console.log(`Preparing ${year} Rewind export (${quality} quality, ${cpuCount} CPU threads, ${renderWorkers} render workers, GPU encode)…`)
+
+// Snapshot editor fingerprint before reading so any edits made mid-render invalidate the finished export.
+const editorFingerprint = computeEditorFingerprint(project)
 
 const library = (await Bun.file(join(mediaDir, "library.json")).json()) as { items: LibraryItem[] }
 const plan = (await Bun.file(join(project, "frames.json")).json()) as Plan
@@ -65,14 +78,55 @@ const formatDate = (iso?: string) => {
 	}
 }
 
-const runCmd = async (cmd: string[]) => {
-	const proc = Bun.spawn(cmd, { stdout: "pipe", stderr: "pipe" })
-	const code = await proc.exited
-	if (code !== 0) {
-		const err = await new Response(proc.stderr).text()
-		throw new Error(`${cmd[0]} failed (${code}): ${err.slice(0, 240)}`)
+const createLimiter = (max: number) => {
+	let active = 0
+	const queue: (() => void)[] = []
+	return async <T>(fn: () => Promise<T>): Promise<T> => {
+		if (active >= max) await new Promise<void>(r => queue.push(r))
+		active++
+		try {
+			return await fn()
+		} finally {
+			active--
+			queue.shift()?.()
+		}
 	}
 }
+
+const cpuLimit = createLimiter(cpuCount)
+const gpuLimit = createLimiter(gpuConcurrency)
+const activeProcs = new Set<ReturnType<typeof Bun.spawn>>()
+
+const killChildren = () => {
+	for (const proc of activeProcs) {
+		try {
+			proc.kill()
+		} catch {}
+	}
+}
+process.on("SIGTERM", () => {
+	killChildren()
+	process.exit(143)
+})
+process.on("SIGINT", () => {
+	killChildren()
+	process.exit(130)
+})
+
+const runCmd = async (cmd: string[], limiter = cpuLimit) =>
+	limiter(async () => {
+		const proc = Bun.spawn(cmd, { stdout: "pipe", stderr: "pipe" })
+		activeProcs.add(proc)
+		try {
+			const code = await proc.exited
+			if (code !== 0) {
+				const err = await new Response(proc.stderr).text()
+				throw new Error(`${cmd[0]} failed (${code}): ${err.slice(0, 240)}`)
+			}
+		} finally {
+			activeProcs.delete(proc)
+		}
+	})
 
 // Convert/cut from originals/motion into src/<year>/assets/frames/<NN>/ when quality === "full"
 const resolveExportSrc = async (
@@ -95,7 +149,10 @@ const resolveExportSrc = async (
 			if (!existsSync(outPath)) {
 				const tmp = `${outPath}.part.mp4`
 				const times = JSON.stringify(frameTimesIn(item, start, end))
-				await runCmd(["uv", "run", "-q", "--script", join(import.meta.dir, "interpolate.py"), join(mediaDir, item.proxy!), String(start), String(end), String(interpolateFrames), times, tmp, "--max-width", "1280"])
+				await runCmd(
+					["uv", "run", "-q", "--script", join(import.meta.dir, "interpolate.py"), join(mediaDir, item.proxy!), String(start), String(end), String(interpolateFrames), times, tmp, "--max-width", "1280"],
+					gpuLimit
+				)
 				renameSync(tmp, outPath)
 			}
 			return { src: `media/${rel}`, kind: "video", preBaked: true }
@@ -126,7 +183,7 @@ const resolveExportSrc = async (
 				inPath, String(start), String(end), String(interpolateFrames), times, outPath
 			]
 			if (orient) interpCmd.push("--vf", orient)
-			await runCmd(interpCmd)
+			await runCmd(interpCmd, gpuLimit)
 			return { src: `assets/frames/${String(frameIdx + 1).padStart(2, "0")}/${outName}`, kind: "video" }
 		}
 		const retime = spread ? `setpts=N*${spread}/TB` : "setpts=PTS-STARTPTS"
@@ -136,6 +193,8 @@ const resolveExportSrc = async (
 			"-y",
 			"-v",
 			"error",
+			"-hwaccel",
+			"auto",
 			"-copyts",
 			"-ss",
 			String(start),
@@ -197,27 +256,27 @@ const buildFrame = async (i: number) => {
 	const firstLib = shown[0] ? byId.get(shown[0].id) : undefined
 	const { date, capturedAt } = formatDate(firstLib?.date)
 
-	const mappedItems = []
-	for (let s = 0; s < shown.length; s++) {
-		const x = shown[s]
-		const m = byId.get(x.id)!
-		const clipTiming = timing.clips.find(c => c.slotIdx === s)
-		const finalSpeed = clipTiming ? Math.round(clipTiming.finalBeatSpeed * 100) / 100 : 1
-		const spread = clipTiming?.cadence ? timing.beat.duration / clipTiming.cadence.images : undefined
-		const resolved = await resolveExportSrc(m, x, spread, clipTiming?.cadence?.interpolated ? clipTiming.cadence.beatFrames : undefined, i, s)
-		const fx = Math.round((x.focus?.x ?? 0.5) * 100)
-		const fy = Math.round((x.focus?.y ?? 0.5) * 100)
-		mappedItems.push({
-			src: resolved.src,
-			poster: resolved.kind === "video" ? `media/${m.view}` : undefined,
-			thumb: `media/${m.thumb}`,
-			kind: resolved.kind,
-			position: `${fx}% ${fy}%`,
-			zoom: x.zoom && x.zoom > 1 ? x.zoom : undefined,
-			speed: quality === "preview" && !resolved.preBaked && finalSpeed !== 1 ? finalSpeed : undefined,
-			trimStart: quality === "preview" && !resolved.preBaked && resolved.kind === "video" ? (x.trim?.start ?? 0) : 0
+	const mappedItems = await Promise.all(
+		shown.map(async (x, s) => {
+			const m = byId.get(x.id)!
+			const clipTiming = timing.clips.find(c => c.slotIdx === s)
+			const finalSpeed = clipTiming ? Math.round(clipTiming.finalBeatSpeed * 100) / 100 : 1
+			const spread = clipTiming?.cadence ? timing.beat.duration / clipTiming.cadence.images : undefined
+			const resolved = await resolveExportSrc(m, x, spread, clipTiming?.cadence?.interpolated ? clipTiming.cadence.beatFrames : undefined, i, s)
+			const fx = Math.round((x.focus?.x ?? 0.5) * 100)
+			const fy = Math.round((x.focus?.y ?? 0.5) * 100)
+			return {
+				src: resolved.src,
+				poster: resolved.kind === "video" ? `media/${m.view}` : undefined,
+				thumb: `media/${m.thumb}`,
+				kind: resolved.kind,
+				position: `${fx}% ${fy}%`,
+				zoom: x.zoom && x.zoom > 1 ? x.zoom : undefined,
+				speed: quality === "preview" && !resolved.preBaked && finalSpeed !== 1 ? finalSpeed : undefined,
+				trimStart: quality === "preview" && !resolved.preBaked && resolved.kind === "video" ? (x.trim?.start ?? 0) : 0
+			}
 		})
-	}
+	)
 
 	const thumbLib = shown[0] ? byId.get(shown[0].id) : undefined
 	mainFrames[i] = {
@@ -234,17 +293,6 @@ const buildFrame = async (i: number) => {
 		console.log(`Prepared frame ${String(completedFrames).padStart(2, "0")}/${activeFrames.length} (${mainFrames[i].loc})`)
 	}
 }
-
-const concurrency = quality === "full" ? 4 : 1
-let nextFrameIdx = 0
-await Promise.all(
-	Array.from({ length: concurrency }, async () => {
-		while (nextFrameIdx < activeFrames.length) {
-			const idx = nextFrameIdx++
-			await buildFrame(idx)
-		}
-	})
-)
 
 // Extract or convert still images for burst & closing cards (always images, honoring exact stillTime if set).
 const burstAssetsDir = join(project, "assets", "burst")
@@ -268,6 +316,7 @@ const resolveStillExportSrc = async (item: LibraryItem, entry: FrameItem, tag: s
 			const vf = [orient, scale].filter(Boolean).join(",")
 			await runCmd([
 				"ffmpeg", "-y", "-v", "error",
+				"-hwaccel", "auto",
 				"-ss", seekSec.toFixed(3),
 				"-i", join(mediaDir, videoRel),
 				"-frames:v", "1",
@@ -297,19 +346,19 @@ const exportStillCard = async (card: BurstCard | undefined, tagPrefix: string, f
 	const asFrame = burstCardAsFrame(card)
 	const { kind, bubbles } = resolveLayout(asFrame, byId)
 	const shown = card.items.filter(x => byId.has(x.id)).slice(0, layoutCapacity(kind))
-	const mapped = []
-	for (let s = 0; s < shown.length; s++) {
-		const x = shown[s]
-		const m = byId.get(x.id)!
-		const src = await resolveStillExportSrc(m, x, `${tagPrefix}_s${s + 1}`)
-		const fx = Math.round((x.focus?.x ?? 0.5) * 100)
-		const fy = Math.round((x.focus?.y ?? 0.5) * 100)
-		mapped.push({
-			src,
-			position: `${fx}% ${fy}%`,
-			zoom: x.zoom && x.zoom > 1 ? x.zoom : undefined
+	const mapped = await Promise.all(
+		shown.map(async (x, s) => {
+			const m = byId.get(x.id)!
+			const src = await resolveStillExportSrc(m, x, `${tagPrefix}_s${s + 1}`)
+			const fx = Math.round((x.focus?.x ?? 0.5) * 100)
+			const fy = Math.round((x.focus?.y ?? 0.5) * 100)
+			return {
+				src,
+				position: `${fx}% ${fy}%`,
+				zoom: x.zoom && x.zoom > 1 ? x.zoom : undefined
+			}
 		})
-	}
+	)
 	return {
 		type: kind,
 		bubbles: bubbles.length ? bubbles : undefined,
@@ -320,30 +369,33 @@ const exportStillCard = async (card: BurstCard | undefined, tagPrefix: string, f
 const burst = normalizeBurst(plan.burst)
 const validBurstCards = burst.frames.filter(c => c.items.some(x => byId.has(x.id)))
 const resolvedPlacements = resolveAllBurstPlacements(burst)
-const burstFrames = []
-for (let i = 0; i < BURST_MAIN_TARGET; i++) {
-	const card = validBurstCards.length ? validBurstCards[i % validBurstCards.length] : undefined
-	const fallbackLib = library.items[i % Math.max(1, library.items.length)]
-	const fallbackSrc = fallbackLib ? `media/${fallbackLib.view}` : "assets/placeholders/p02.jpg"
-	const built = await exportStillCard(card, `b${String(i + 1).padStart(2, "0")}`, fallbackSrc)
-	burstFrames.push({
-		...built,
-		placement: resolvedPlacements[i]
-	})
-}
-
 const validClosingCards = burst.closing.filter(c => c.items.some(x => byId.has(x.id)))
-const closingFrames = []
-for (let i = 0; i < BURST_CLOSING_TARGET; i++) {
-	const card = validClosingCards.length
-		? validClosingCards[i % validClosingCards.length]
-		: validBurstCards.length
-			? validBurstCards[(validBurstCards.length - BURST_CLOSING_TARGET + i + validBurstCards.length) % validBurstCards.length]
-			: undefined
-	const fallbackLib = library.items[i % Math.max(1, library.items.length)]
-	const fallbackSrc = fallbackLib ? `media/${fallbackLib.view}` : "assets/placeholders/p15.jpg"
-	closingFrames.push(await exportStillCard(card, `c${String(i + 1).padStart(2, "0")}`, fallbackSrc))
-}
+
+// Run main frames, burst cards, and closing cards concurrently across the shared CPU/GPU pools.
+const [, burstFrames, closingFrames] = await Promise.all([
+	Promise.all(activeFrames.map((_, i) => buildFrame(i))),
+	Promise.all(
+		Array.from({ length: BURST_MAIN_TARGET }, async (_, i) => {
+			const card = validBurstCards.length ? validBurstCards[i % validBurstCards.length] : undefined
+			const fallbackLib = library.items[i % Math.max(1, library.items.length)]
+			const fallbackSrc = fallbackLib ? `media/${fallbackLib.view}` : "assets/placeholders/p02.jpg"
+			const built = await exportStillCard(card, `b${String(i + 1).padStart(2, "0")}`, fallbackSrc)
+			return { ...built, placement: resolvedPlacements[i] }
+		})
+	),
+	Promise.all(
+		Array.from({ length: BURST_CLOSING_TARGET }, (_, i) => {
+			const card = validClosingCards.length
+				? validClosingCards[i % validClosingCards.length]
+				: validBurstCards.length
+					? validBurstCards[(validBurstCards.length - BURST_CLOSING_TARGET + i + validBurstCards.length) % validBurstCards.length]
+					: undefined
+			const fallbackLib = library.items[i % Math.max(1, library.items.length)]
+			const fallbackSrc = fallbackLib ? `media/${fallbackLib.view}` : "assets/placeholders/p15.jpg"
+			return exportStillCard(card, `c${String(i + 1).padStart(2, "0")}`, fallbackSrc)
+		})
+	)
+])
 
 const gridItems = library.items.slice(0, 90)
 const libraryGrid = Array.from({ length: 90 }, (_, i) => {
@@ -384,11 +436,6 @@ const introDefaults = getIntroDefaults(year, library.items.length)
 const introCfg = plan.intro
 const avatarCfg = getAvatarConfig(introCfg)
 const avatarLibItem = avatarCfg.itemId ? byId.get(avatarCfg.itemId) : undefined
-const avatarSrc = avatarLibItem
-	? await resolveIntroImageSrc(avatarLibItem, "avatar", heroThumb)
-	: existsSync(join(project, "assets", "avatar.jpg"))
-		? "assets/avatar.jpg"
-		: heroThumb
 const handle = resolveText(introCfg?.handle, introDefaults.handle)
 
 const exportIntroCard = async (card: IntroCardConfig | undefined, fallbackTitle: string, fallbackGridIdx: number, tag: string) => {
@@ -402,22 +449,22 @@ const exportIntroCard = async (card: IntroCardConfig | undefined, fallbackTitle:
 	}
 }
 
-const secondAlbum = await exportIntroCard(
-	getIntroCard(introCfg, "secondAlbum"),
-	introDefaults.secondAlbumTitle,
-	SECOND_ALBUM_GRID_INDEX,
-	"second_album"
-)
-const highlights = await Promise.all(
-	introDefaults.highlightTitles.map((t, i) =>
-		exportIntroCard(getIntroCard(introCfg, "highlights", i), t, HIGHLIGHT_GRID_INDICES[i], `highlight_${i + 1}`)
+const [avatarSrc, secondAlbum, highlights, recentDays] = await Promise.all([
+	avatarLibItem
+		? resolveIntroImageSrc(avatarLibItem, "avatar", heroThumb)
+		: Promise.resolve(existsSync(join(project, "assets", "avatar.jpg")) ? "assets/avatar.jpg" : heroThumb),
+	exportIntroCard(getIntroCard(introCfg, "secondAlbum"), introDefaults.secondAlbumTitle, SECOND_ALBUM_GRID_INDEX, "second_album"),
+	Promise.all(
+		introDefaults.highlightTitles.map((t, i) =>
+			exportIntroCard(getIntroCard(introCfg, "highlights", i), t, HIGHLIGHT_GRID_INDICES[i], `highlight_${i + 1}`)
+		)
+	),
+	Promise.all(
+		introDefaults.recentDayTitles.map((t, i) =>
+			exportIntroCard(getIntroCard(introCfg, "recentDays", i), t, RECENT_DAY_GRID_INDICES[i], `recent_${i + 1}`)
+		)
 	)
-)
-const recentDays = await Promise.all(
-	introDefaults.recentDayTitles.map((t, i) =>
-		exportIntroCard(getIntroCard(introCfg, "recentDays", i), t, RECENT_DAY_GRID_INDICES[i], `recent_${i + 1}`)
-	)
-)
+])
 
 const manifestData = {
 	year,
@@ -456,16 +503,28 @@ await Bun.write(
 	`// Generated by tools/organizer/export-video.ts (${quality})\n(() => {\n  window.REWIND_DATA = ${JSON.stringify(manifestData, null, 2)};\n})();\n`
 )
 console.log(`Wrote manifest.js (${mainFrames.length} frames, ${burstFrames.length} burst shots).`)
-console.log(`Rendering with HyperFrames → out/${year}/rewind-${year}.mp4 …`)
+console.log(`Rendering with HyperFrames (${renderWorkers} workers, GPU encode) → out/${year}/${outName} …`)
 
-const renderProc = Bun.spawn(["npx", "hyperframes", "render", project, "-o", outMp4], {
-	cwd: root,
-	stdout: "inherit",
-	stderr: "inherit"
-})
+const renderProc = Bun.spawn(
+	["npx", "--yes", "hyperframes", "render", project, "-o", outMp4, "--workers", String(renderWorkers), "--gpu"],
+	{
+		cwd: root,
+		stdout: "inherit",
+		stderr: "inherit"
+	}
+)
+activeProcs.add(renderProc)
 const exitCode = await renderProc.exited
+activeProcs.delete(renderProc)
 if (exitCode !== 0) {
 	console.error(`EXPORT_ERROR: hyperframes render exited with code ${exitCode}`)
 	process.exit(exitCode)
 }
-console.log(`Done! Saved out/${year}/rewind-${year}.mp4`)
+
+writeLastExport(outDir, {
+	filename: outName,
+	quality,
+	fingerprint: editorFingerprint,
+	exportedAt: Date.now()
+})
+console.log(`Done! Saved out/${year}/${outName}`)

@@ -8,7 +8,7 @@
 # RIFE 4.25 through ncnn/Vulkan (MoltenVK on macOS, any Vulkan GPU elsewhere). Picked for faces from a CUDA benchmark
 # against RIFE 4.26, FILM and GIMM-VFI on the 2026 selfie clips: it matched GIMM's face quality at ~13x the speed, and on
 # fast motion it softens instead of warping faces the way FILM does.
-import json, pathlib, subprocess, sys, tempfile, urllib.request
+import json, os, pathlib, subprocess, sys, tempfile, urllib.request
 
 import cv2
 import numpy as np
@@ -41,7 +41,7 @@ for name in ("flownet.param", "flownet.bin"):
 vf = ",".join(f for f in (f"trim=end={end}", extra_vf, f"scale='min({max_width},iw)':-2") if f)
 with tempfile.TemporaryDirectory() as tmp:
 	subprocess.run(
-		["ffmpeg", "-v", "error", "-copyts", "-ss", str(start), "-i", src, "-vf", vf, "-fps_mode", "passthrough", f"{tmp}/%04d.png"],
+		["ffmpeg", "-v", "error", "-hwaccel", "auto", "-copyts", "-ss", str(start), "-i", src, "-vf", vf, "-fps_mode", "passthrough", f"{tmp}/%04d.png"],
 		check=True
 	)
 	images = [cv2.imread(str(p)) for p in sorted(pathlib.Path(tmp).glob("*.png"))]
@@ -51,7 +51,7 @@ times = times[: len(images)] if len(times) >= len(images) else [start + i * (end
 
 # Spread the beat's video frames evenly over the clip's real timestamps, so a Live Photo that slowed from 30 to 15fps
 # in low light still moves at an even speed
-rife = Rife(gpuid=0, model=str(model_dir), num_threads=4)
+rife = Rife(gpuid=0, model=str(model_dir), num_threads=max(4, os.cpu_count() or 4))
 h, w = images[0].shape[:2]
 enc = subprocess.Popen(
 	["ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "bgr24", "-s", f"{w}x{h}", "-r", "60", "-i", "-", "-c:v", "libx264", "-preset", "fast", "-crf", "18", "-pix_fmt", "yuv420p", "-an", out],

@@ -3,6 +3,7 @@
 import { existsSync, mkdirSync, renameSync, statSync, unlinkSync } from "node:fs"
 import { extname, join, normalize, resolve } from "node:path"
 import { parseArgs } from "node:util"
+import { computeEditorFingerprint, formatExportFilename, readLastExport } from "./export-state"
 import {
 	importSinglePhoto,
 	readNearbyPhotos,
@@ -105,12 +106,14 @@ const stripAnsi = (s: string) => s.replace(/\x1b\[[0-9;]*[A-Za-z]/g, "")
 const exportJob: {
 	running: boolean
 	quality: "preview" | "full"
+	filename: string | null
 	logs: string[]
 	error: string | null
 	proc: ReturnType<typeof Bun.spawn> | null
 } = {
 	running: false,
 	quality: "preview",
+	filename: null,
 	logs: [],
 	error: null,
 	proc: null
@@ -130,10 +133,13 @@ const appendExportLogs = (text: string) => {
 }
 
 const startExportJob = (quality: "preview" | "full") => {
-	const args = [process.execPath, join(import.meta.dir, "export-video.ts"), year, "--quality", quality]
+	const filename = formatExportFilename(year)
+	const outPath = join(outDir, filename)
+	const args = [process.execPath, join(import.meta.dir, "export-video.ts"), year, "--quality", quality, "--output", outPath]
 	const proc = Bun.spawn(args, { stdout: "pipe", stderr: "pipe" })
 	exportJob.running = true
 	exportJob.quality = quality
+	exportJob.filename = filename
 	exportJob.logs = []
 	exportJob.error = null
 	exportJob.proc = proc
@@ -621,16 +627,21 @@ const server = Bun.serve({
 			return Response.json({ cancelled: true })
 		}
 		if (pathname === "/api/export-status") {
-			const file = join(outDir, `rewind-${year}.mp4`)
+			const last = readLastExport(outDir)
+			const lastFile = last ? join(outDir, last.filename) : null
+			const upToDate = Boolean(last && lastFile && existsSync(lastFile) && last.fingerprint === computeEditorFingerprint(project))
 			return Response.json({
 				exporting: exportJob.running,
 				quality: exportJob.quality,
 				logs: exportJob.logs,
 				error: exportJob.error,
 				hasAudio: existsSync(join(assetsDir, "audio.mp3")),
-				exists: existsSync(file),
-				url: `/out/rewind-${year}.mp4`,
-				mtimeMs: existsSync(file) ? statSync(file).mtimeMs : null
+				exists: upToDate,
+				upToDate,
+				filename: exportJob.running ? exportJob.filename : upToDate && last ? last.filename : null,
+				exportedQuality: upToDate && last ? last.quality : null,
+				url: upToDate && last ? `/out/${encodeURIComponent(last.filename)}` : null,
+				mtimeMs: upToDate && lastFile ? statSync(lastFile).mtimeMs : null
 			})
 		}
 		if (pathname === "/api/interpolate-preview" && req.method === "POST") {
