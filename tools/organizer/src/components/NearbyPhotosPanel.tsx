@@ -18,6 +18,7 @@ import { toast } from "sonner"
 import { MediaBadge } from "@/components/MediaBadge"
 import { Button } from "@/components/ui/button"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
+import { slotRole } from "@/lib/layouts"
 import {
 	type Frame,
 	type ItemPlacement,
@@ -84,7 +85,7 @@ interface NearbyPhotosPanelProps {
 	frames: Frame[]
 	selectedSlot: number
 	selectedSlotLabel: string | null
-	isBubble: boolean
+	layoutKind: string
 	libraryItems: LibraryItem[]
 	byId: Map<string, LibraryItem>
 	placement: Map<string, ItemPlacement>
@@ -314,7 +315,7 @@ export function NearbyPhotosPanel({
 	frames,
 	selectedSlot,
 	selectedSlotLabel,
-	isBubble,
+	layoutKind,
 	libraryItems,
 	byId,
 	placement,
@@ -523,10 +524,7 @@ export function NearbyPhotosPanel({
 		return map
 	}, [frame.items, byId])
 
-	const roleForSlot = useCallback(
-		(idx: number) => (isBubble ? (idx === 0 ? "Main" : `B${idx}`) : `#${idx + 1}`),
-		[isBubble]
-	)
+	const roleForSlot = useCallback((idx: number) => slotRole(layoutKind, idx, "#"), [layoutKind])
 
 	const ensureImportedAndRun = useCallback(
 		async (item: YearPhotoItem, action: (id: string) => void) => {

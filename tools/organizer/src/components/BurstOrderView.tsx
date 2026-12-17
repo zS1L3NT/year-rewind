@@ -37,14 +37,14 @@ import {
 	burstStillUrl,
 	CLOSING_POSES
 } from "@/lib/burst"
-import { defaultBubbles, isBubbleLayout, resolveLayout } from "@/lib/layouts"
+import { bubbleIndexForSlot, defaultBubbles, isBubbleLayout, resolveLayout, slotRole } from "@/lib/layouts"
 import { OUTRO_BEATS, RAPID_BEATS } from "@/lib/rewindTiming"
 import type { BurstCard, BurstPatternId, BurstPlacement, Frame, ItemPlacement, LibraryItem, NormalizedBurst } from "@/lib/types"
 import { useFlipSort } from "@/lib/useFlipSort"
 import { cn, pad, round2 } from "@/lib/utils"
 import { BurstPatternPanel, type BurstSelection, BurstStageCanvas } from "./BurstStagePreview"
 import { clampBubble, FrameCanvas } from "./FrameCanvas"
-import { LayoutGlyph } from "./LayoutGlyph"
+import { LayoutPicker } from "./LayoutPicker"
 import { MediaBadge } from "./MediaBadge"
 import { ResizeHandle } from "./ResizeHandle"
 import { StillFramePicker } from "./StillFramePicker"
@@ -389,10 +389,9 @@ export function BurstOrderView({
 	// Selected card derived values for Inspector & Card Stage
 	const selectedAsFrame = selectedCard ? burstCardAsFrame(selectedCard) : null
 	const cardLayout = selectedAsFrame ? resolveLayout(selectedAsFrame, byId) : null
-	const cardIsBubble = Boolean(cardLayout && isBubbleLayout(cardLayout.kind))
 	const activeEntry = selectedCardItems[selectedSlot] ?? null
 	const activeLib = activeEntry ? (byId.get(activeEntry.id) ?? null) : null
-	const selectedBubbleIdx = cardIsBubble && selectedSlot > 0 ? selectedSlot - 1 : -1
+	const selectedBubbleIdx = cardLayout ? bubbleIndexForSlot(cardLayout.kind, selectedSlot) : -1
 	const selectedBubble = selectedBubbleIdx >= 0 && cardLayout ? (cardLayout.bubbles[selectedBubbleIdx] ?? null) : null
 	if (selectedBubble && cardLayout) {
 		lastBubbleRef.current = { idx: selectedBubbleIdx, bubble: selectedBubble, kind: cardLayout.kind, all: cardLayout.bubbles }
@@ -676,47 +675,27 @@ export function BurstOrderView({
 					{/* Layout Picker (when 2+ images in card; compact pair bar when 1 image) */}
 					{selectedCard && selection && cardLayout && selectedCardItems.length > 0 && (
 						selectedCardItems.length > 1 ? (
-							<div className="space-y-2">
-								<div className="flex items-center justify-between">
-									<h2 className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Layout</h2>
-									<span className="text-[11px] text-muted-foreground tabular-nums">
-										{selectedCardItems.length} images · still card
-									</span>
-								</div>
-								<div className="grid grid-cols-3 gap-1.5 sm:grid-cols-5">
-									{cardLayout.presets.map(p => {
-										const active = p.kind === cardLayout.kind
-										return (
-											<button
-												key={p.kind}
-												type="button"
-												aria-pressed={active}
-												onClick={() =>
-													updateSelectedCard(card => {
-														const next = { ...(card.layout ?? {}), kind: p.kind }
-														if (isBubbleLayout(p.kind)) {
-															const defaults = defaultBubbles(p.kind)
-															next.bubbles = defaults.map((d, i) => ({ ...d, ...(cardLayout.bubbles[i] ?? {}) }))
-														} else {
-															delete next.bubbles
-														}
-														card.layout = next
-													})
-												}
-												className={cn(
-													"pressable flex flex-col items-center gap-1 rounded-lg border px-1.5 py-2 text-center cursor-pointer",
-													active
-														? "border-primary bg-primary/12 text-primary"
-														: "border-border bg-background/60 text-muted-foreground hover:border-zinc-600 hover:text-foreground"
-												)}
-											>
-												<LayoutGlyph kind={p.kind} className="h-8 w-5" />
-												<span className="w-full truncate text-[10px] font-medium leading-tight">{p.label}</span>
-											</button>
-										)
-									})}
-								</div>
-							</div>
+							<LayoutPicker
+								kind={cardLayout.kind}
+								groups={cardLayout.groups}
+								meta={`${selectedCardItems.length} images · ${
+									cardLayout.bubbles.length > 0
+										? `${cardLayout.cellCount} + ${cardLayout.bubbles.length}B`
+										: "still card"
+								}`}
+								onSelect={nextKind =>
+									updateSelectedCard(card => {
+										const next = { ...(card.layout ?? {}), kind: nextKind }
+										if (isBubbleLayout(nextKind)) {
+											const defaults = defaultBubbles(nextKind)
+											next.bubbles = defaults.map((d, i) => ({ ...d, ...(cardLayout.bubbles[i] ?? {}) }))
+										} else {
+											delete next.bubbles
+										}
+										card.layout = next
+									})
+								}
+							/>
 						) : (
 							<div className="flex items-center justify-between gap-2 rounded-lg border border-dashed border-border/80 bg-background/50 px-2.5 py-2">
 								<span className="text-[11px] text-muted-foreground">Single image · add a 2nd?</span>
@@ -790,7 +769,7 @@ export function BurstOrderView({
 											const m = byId.get(x.id)
 											if (!m) return null
 											const isSlotSelected = selectedSlot === idx
-											const role = cardIsBubble ? (idx === 0 ? "Main" : `B${idx}`) : String(idx + 1)
+											const role = cardLayout ? slotRole(cardLayout.kind, idx) : String(idx + 1)
 											const mainFrameIdx = placement.get(x.id)?.frame
 											const showBefore = imageDropTarget?.idx === idx && imageDropTarget.side === "before"
 											const showAfter = imageDropTarget?.idx === idx && imageDropTarget.side === "after"
@@ -1018,7 +997,7 @@ export function BurstOrderView({
 								<div className="min-w-0">
 									<div className="flex items-center gap-1.5">
 										<span className="rounded bg-primary px-1.5 py-0.5 font-mono text-[10px] font-bold text-primary-foreground">
-											{cardIsBubble ? (selectedSlot === 0 ? "Main" : `B${selectedSlot}`) : `#${selectedSlot + 1}`}
+											{slotRole(cardLayout.kind, selectedSlot, "#")}
 										</span>
 										<span className="truncate text-xs font-semibold text-foreground">{activeLib.filename}</span>
 										<MediaBadge kind={activeLib.kind} still={activeLib.kind === "live" && activeEntry.stillTime === undefined} compact />

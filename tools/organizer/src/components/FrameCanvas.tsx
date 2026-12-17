@@ -1,7 +1,7 @@
 import { ImageOff } from "lucide-react"
 import { memo, useEffect, useRef, useState } from "react"
 import { burstStillUrl } from "@/lib/burst"
-import { computePanOverflow, isBubbleLayout, layoutCapacity, resolveLayout } from "@/lib/layouts"
+import { computePanOverflow, layoutCapacity, resolveLayout } from "@/lib/layouts"
 import { analyzeFrameTiming } from "@/lib/rewindTiming"
 import type { BubbleConfig, Frame, FrameItem, LibraryItem } from "@/lib/types"
 import { clamp, cn, mediaSrc, round3 } from "@/lib/utils"
@@ -106,20 +106,27 @@ function SafeMediaImage({
 }
 
 // Outer-corner radius classes so the inset selection ring smoothly follows #studio-canvas's rounded-2xl corners.
-const outerCornerClass = (kind: string, idx: number) => {
-	if (kind === "full" || isBubbleLayout(kind)) return idx === 0 ? "rounded-2xl" : ""
-	if (kind === "stack-2") return idx === 0 ? "rounded-t-2xl" : "rounded-b-2xl"
-	if (kind === "cols-2") return idx === 0 ? "rounded-l-2xl" : "rounded-r-2xl"
-	if (kind === "rows-3" || kind === "sandwich") return idx === 0 ? "rounded-t-2xl" : idx === 2 ? "rounded-b-2xl" : ""
-	if (kind === "h-top") return idx === 0 ? "rounded-t-2xl" : idx === 1 ? "rounded-bl-2xl" : "rounded-br-2xl"
-	if (kind === "h-bottom") return idx === 0 ? "rounded-tl-2xl" : idx === 1 ? "rounded-tr-2xl" : "rounded-b-2xl"
-	if (kind === "grid-2x2") return ["rounded-tl-2xl", "rounded-tr-2xl", "rounded-bl-2xl", "rounded-br-2xl"][idx] ?? ""
-	if (kind === "h-top-l") return idx === 0 ? "rounded-t-2xl" : idx === 2 ? "rounded-bl-2xl" : idx === 3 ? "rounded-br-2xl" : ""
-	if (kind === "h-bottom-l") return idx === 0 ? "rounded-tl-2xl" : idx === 1 ? "rounded-tr-2xl" : idx === 3 ? "rounded-b-2xl" : ""
-	if (kind === "cols-3-2") return idx === 0 ? "rounded-tl-2xl" : idx === 2 ? "rounded-bl-2xl" : idx === 3 ? "rounded-tr-2xl" : idx === 4 ? "rounded-br-2xl" : ""
-	if (kind === "cols-2-3") return idx === 0 ? "rounded-tl-2xl" : idx === 1 ? "rounded-bl-2xl" : idx === 2 ? "rounded-tr-2xl" : idx === 4 ? "rounded-br-2xl" : ""
-	if (kind === "grid-2x3") return idx === 0 ? "rounded-tl-2xl" : idx === 1 ? "rounded-tr-2xl" : idx === 4 ? "rounded-bl-2xl" : idx === 5 ? "rounded-br-2xl" : ""
-	if (kind === "grid-3x2") return idx === 0 ? "rounded-tl-2xl" : idx === 2 ? "rounded-tr-2xl" : idx === 3 ? "rounded-bl-2xl" : idx === 5 ? "rounded-br-2xl" : ""
+const outerCornerClass = (base: string, idx: number) => {
+	if (base === "full") return idx === 0 ? "rounded-2xl" : ""
+	if (base === "stack-2") return idx === 0 ? "rounded-t-2xl" : "rounded-b-2xl"
+	if (base === "cols-2") return idx === 0 ? "rounded-l-2xl" : "rounded-r-2xl"
+	if (base === "rows-3" || base === "sandwich") return idx === 0 ? "rounded-t-2xl" : idx === 2 ? "rounded-b-2xl" : ""
+	if (base === "cols-3") return idx === 0 ? "rounded-l-2xl" : idx === 2 ? "rounded-r-2xl" : ""
+	if (base === "h-top") return idx === 0 ? "rounded-t-2xl" : idx === 1 ? "rounded-bl-2xl" : "rounded-br-2xl"
+	if (base === "h-bottom") return idx === 0 ? "rounded-tl-2xl" : idx === 1 ? "rounded-tr-2xl" : "rounded-b-2xl"
+	if (base === "v-left") return idx === 0 ? "rounded-l-2xl" : idx === 1 ? "rounded-tr-2xl" : "rounded-br-2xl"
+	if (base === "v-right") return idx === 0 ? "rounded-tl-2xl" : idx === 1 ? "rounded-bl-2xl" : "rounded-r-2xl"
+	if (base === "grid-2x2") return ["rounded-tl-2xl", "rounded-tr-2xl", "rounded-bl-2xl", "rounded-br-2xl"][idx] ?? ""
+	if (base === "h-top-l") return idx === 0 ? "rounded-t-2xl" : idx === 2 ? "rounded-bl-2xl" : idx === 3 ? "rounded-br-2xl" : ""
+	if (base === "h-top-r") return idx === 0 ? "rounded-t-2xl" : idx === 1 ? "rounded-bl-2xl" : idx === 3 ? "rounded-br-2xl" : ""
+	if (base === "h-bottom-l") return idx === 0 ? "rounded-tl-2xl" : idx === 1 ? "rounded-tr-2xl" : idx === 3 ? "rounded-b-2xl" : ""
+	if (base === "rows-4") return idx === 0 ? "rounded-t-2xl" : idx === 3 ? "rounded-b-2xl" : ""
+	if (base === "cols-3-2") return idx === 0 ? "rounded-tl-2xl" : idx === 2 ? "rounded-bl-2xl" : idx === 3 ? "rounded-tr-2xl" : idx === 4 ? "rounded-br-2xl" : ""
+	if (base === "cols-2-3") return idx === 0 ? "rounded-tl-2xl" : idx === 1 ? "rounded-bl-2xl" : idx === 2 ? "rounded-tr-2xl" : idx === 4 ? "rounded-br-2xl" : ""
+	if (base === "h-top-4") return idx === 0 ? "rounded-t-2xl" : idx === 3 ? "rounded-bl-2xl" : idx === 4 ? "rounded-br-2xl" : ""
+	if (base === "h-bottom-4") return idx === 0 ? "rounded-tl-2xl" : idx === 1 ? "rounded-tr-2xl" : idx === 4 ? "rounded-b-2xl" : ""
+	if (base === "grid-2x3") return idx === 0 ? "rounded-tl-2xl" : idx === 1 ? "rounded-tr-2xl" : idx === 4 ? "rounded-bl-2xl" : idx === 5 ? "rounded-br-2xl" : ""
+	if (base === "grid-3x2") return idx === 0 ? "rounded-tl-2xl" : idx === 2 ? "rounded-tr-2xl" : idx === 3 ? "rounded-bl-2xl" : idx === 5 ? "rounded-br-2xl" : ""
 	return ""
 }
 
@@ -148,30 +155,30 @@ function FrameCanvasInner({
 	const [snapGuides, setSnapGuides] = useState<{ x: boolean; y: boolean }>({ x: false, y: false })
 
 	const shown = frame.items.filter(x => byId.has(x.id))
-	const { kind, bubbles } = resolveLayout(frame, byId)
-	const isBubble = isBubbleLayout(kind)
+	const { kind, base, cellCount, bubbles } = resolveLayout(frame, byId)
+	const hasBubbles = bubbles.length > 0
 	// In beat mode every clip plays at the speed that fits its trim into the beat; otherwise in real time.
 	const beatSpeeds = new Map(
 		beatControlled && frameIdx !== undefined ? analyzeFrameTiming(frame, byId, frameIdx).clips.map(c => [c.id, c.finalBeatSpeed]) : []
 	)
 
 	// Non-passive native wheel listener for smooth bubble resizing with normalized magnitude and grouped Undo.
-	const wheelStateRef = useRef({ interactive, bubbles, kind, aspectRatio, onSelectSlot, onUpdateBubble })
-	wheelStateRef.current = { interactive, bubbles, kind, aspectRatio, onSelectSlot, onUpdateBubble }
+	const wheelStateRef = useRef({ interactive, bubbles, kind, cellCount, aspectRatio, onSelectSlot, onUpdateBubble })
+	wheelStateRef.current = { interactive, bubbles, kind, cellCount, aspectRatio, onSelectSlot, onUpdateBubble }
 	const wheelGestureRef = useRef<{ active: boolean; timer: ReturnType<typeof setTimeout> | null }>({ active: false, timer: null })
 
 	useEffect(() => {
 		const el = containerRef.current
 		if (!el || !interactive) return
 		const onWheel = (e: WheelEvent) => {
-			const { bubbles: curBubbles, kind: curKind, aspectRatio: ar, onSelectSlot: sel, onUpdateBubble: upd } = wheelStateRef.current
+			const { bubbles: curBubbles, kind: curKind, cellCount: curCells, aspectRatio: ar, onSelectSlot: sel, onUpdateBubble: upd } = wheelStateRef.current
 			const bubbleEl = (e.target as HTMLElement | null)?.closest<HTMLElement>("[data-bubble]")
 			if (!bubbleEl || !upd) return
 			// Ignore pure horizontal scrolls (deltaY === 0) so trackpad horizontal gestures never shrink bubbles.
 			if (e.deltaY === 0) return
 			e.preventDefault()
 			const bi = Number(bubbleEl.dataset.bubble)
-			sel?.(bi + 1)
+			sel?.(curCells + bi)
 			const scale = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? 120 : 1
 			const delta = clamp(-e.deltaY * scale * 0.0005, -0.025, 0.025)
 			if (Math.abs(delta) < 0.0005) return
@@ -485,7 +492,7 @@ function FrameCanvasInner({
 							isSelected ? "bg-primary text-primary-foreground shadow" : "bg-black/60 text-white/90"
 						)}
 					>
-						{isBubble && idx === 0 ? "Main" : idx + 1}
+						{cellCount === 1 && hasBubbles && idx === 0 ? "Main" : idx + 1}
 					</span>
 				)}
 				{isDragging && (
@@ -499,7 +506,7 @@ function FrameCanvasInner({
 					<div
 						className={cn(
 							"pointer-events-none absolute inset-0 z-[4] ring-2 ring-inset ring-primary shadow-[inset_0_0_0_1px_rgba(0,0,0,0.4)]",
-							outerCornerClass(kind, idx)
+							outerCornerClass(base, idx)
 						)}
 					/>
 				)}
@@ -507,58 +514,8 @@ function FrameCanvasInner({
 		)
 	}
 
-	const renderLayoutBody = () => {
-		if (isBubble) {
-			return (
-				<div className="comp comp-bubbles">
-					{renderCell(0)}
-					{bubbles.map((b, bi) => {
-						const slotIdx = bi + 1
-						const x = shown[slotIdx]
-						const m = x ? byId.get(x.id) : undefined
-						if (!x || !m) return null
-						const isSelected = interactive && selectedSlot === slotIdx
-						const clamped = clampBubble(b, aspectRatio)
-						return (
-							<div
-								key={x.id}
-								data-bubble={bi}
-								data-cell={slotIdx}
-								data-id={x.id}
-								onDoubleClick={ev => {
-									ev.stopPropagation()
-									if (interactive) onOpenViewer?.(x.id)
-								}}
-								style={{
-									left: `${(clamped.x * 100).toFixed(2)}%`,
-									top: `${(clamped.y * 100).toFixed(2)}%`,
-									width: `${(clamped.size * 100).toFixed(2)}%`
-								}}
-								className={cn(
-									"absolute z-[5] aspect-square -translate-x-1/2 -translate-y-1/2 overflow-hidden rounded-full bg-zinc-950 shadow-[0_6px_18px_rgba(0,0,0,0.55)] select-none",
-									interactive ? (bubblePanMode ? "cursor-grab border-[2.5px]" : "cursor-move border-[2.5px]") : "border-[1.5px]",
-									isSelected ? "border-primary ring-2 ring-primary/40" : "border-white/90"
-								)}
-							>
-								{renderMedia(x, m, slotIdx)}
-								{interactive && (
-									<span
-										className={cn(
-											"pointer-events-none absolute bottom-1.5 left-1/2 z-[4] -translate-x-1/2 rounded px-1.5 py-0.5 font-mono text-[10px] font-semibold tabular-nums backdrop-blur-sm",
-											isSelected ? "bg-primary text-primary-foreground" : "bg-black/65 text-white"
-										)}
-									>
-										B{bi + 1}
-									</span>
-								)}
-							</div>
-						)
-					})}
-				</div>
-			)
-		}
-
-		if (kind === "h-top") {
+	const renderBaseGrid = () => {
+		if (base === "h-top") {
 			return (
 				<div className="comp comp-h-top">
 					{renderCell(0)}
@@ -569,7 +526,7 @@ function FrameCanvasInner({
 				</div>
 			)
 		}
-		if (kind === "h-bottom") {
+		if (base === "h-bottom") {
 			return (
 				<div className="comp comp-h-bottom">
 					<div className="sub-2c">
@@ -580,7 +537,29 @@ function FrameCanvasInner({
 				</div>
 			)
 		}
-		if (kind === "h-top-l") {
+		if (base === "v-left") {
+			return (
+				<div className="comp comp-2c">
+					{renderCell(0)}
+					<div className="sub-2r">
+						{renderCell(1)}
+						{renderCell(2)}
+					</div>
+				</div>
+			)
+		}
+		if (base === "v-right") {
+			return (
+				<div className="comp comp-2c">
+					<div className="sub-2r">
+						{renderCell(0)}
+						{renderCell(1)}
+					</div>
+					{renderCell(2)}
+				</div>
+			)
+		}
+		if (base === "h-top-l") {
 			return (
 				<div className="comp comp-h-top-l">
 					{renderCell(0)}
@@ -594,7 +573,21 @@ function FrameCanvasInner({
 				</div>
 			)
 		}
-		if (kind === "h-bottom-l") {
+		if (base === "h-top-r") {
+			return (
+				<div className="comp comp-h-top-l">
+					{renderCell(0)}
+					<div className="sub-2c">
+						{renderCell(1)}
+						<div className="sub-2r">
+							{renderCell(2)}
+							{renderCell(3)}
+						</div>
+					</div>
+				</div>
+			)
+		}
+		if (base === "h-bottom-l") {
 			return (
 				<div className="comp comp-h-bottom-l">
 					<div className="sub-2c">
@@ -608,7 +601,7 @@ function FrameCanvasInner({
 				</div>
 			)
 		}
-		if (kind === "cols-3-2") {
+		if (base === "cols-3-2") {
 			return (
 				<div className="comp comp-2c">
 					<div className="sub-3r">
@@ -623,7 +616,7 @@ function FrameCanvasInner({
 				</div>
 			)
 		}
-		if (kind === "cols-2-3") {
+		if (base === "cols-2-3") {
 			return (
 				<div className="comp comp-2c">
 					<div className="sub-2r">
@@ -635,14 +628,40 @@ function FrameCanvasInner({
 						{renderCell(3)}
 						{renderCell(4)}
 					</div>
+				</div>
+			)
+		}
+		if (base === "h-top-4") {
+			return (
+				<div className="comp comp-h-top-4">
+					{renderCell(0)}
+					<div className="sub-2x2">
+						{renderCell(1)}
+						{renderCell(2)}
+						{renderCell(3)}
+						{renderCell(4)}
+					</div>
+				</div>
+			)
+		}
+		if (base === "h-bottom-4") {
+			return (
+				<div className="comp comp-h-bottom-4">
+					<div className="sub-2x2">
+						{renderCell(0)}
+						{renderCell(1)}
+						{renderCell(2)}
+						{renderCell(3)}
+					</div>
+					{renderCell(4)}
 				</div>
 			)
 		}
 
 		const limit = layoutCapacity(kind)
 		return (
-			<div className={`comp comp-${kind}`}>
-				{shown.slice(0, limit).map((_, idx) => renderCell(idx))}
+			<div className={`comp comp-${base}`}>
+				{shown.slice(0, cellCount).map((_, idx) => renderCell(idx))}
 				{!interactive && shown.length > limit && (
 					<span className="absolute bottom-1 right-1 z-[4] rounded bg-black/75 px-1.5 py-0.5 text-[10px] font-semibold text-white tabular-nums">
 						+{shown.length - limit}
@@ -652,6 +671,50 @@ function FrameCanvasInner({
 		)
 	}
 
+	const renderBubbles = () =>
+		bubbles.map((b, bi) => {
+			const slotIdx = cellCount + bi
+			const x = shown[slotIdx]
+			const m = x ? byId.get(x.id) : undefined
+			if (!x || !m) return null
+			const isSelected = interactive && selectedSlot === slotIdx
+			const clamped = clampBubble(b, aspectRatio)
+			return (
+				<div
+					key={x.id}
+					data-bubble={bi}
+					data-cell={slotIdx}
+					data-id={x.id}
+					onDoubleClick={ev => {
+						ev.stopPropagation()
+						if (interactive) onOpenViewer?.(x.id)
+					}}
+					style={{
+						left: `${(clamped.x * 100).toFixed(2)}%`,
+						top: `${(clamped.y * 100).toFixed(2)}%`,
+						width: `${(clamped.size * 100).toFixed(2)}%`
+					}}
+					className={cn(
+						"absolute z-[5] aspect-square -translate-x-1/2 -translate-y-1/2 overflow-hidden rounded-full bg-zinc-950 shadow-[0_6px_18px_rgba(0,0,0,0.55)] select-none",
+						interactive ? (bubblePanMode ? "cursor-grab border-[2.5px]" : "cursor-move border-[2.5px]") : "border-[1.5px]",
+						isSelected ? "border-primary ring-2 ring-primary/40" : "border-white/90"
+					)}
+				>
+					{renderMedia(x, m, slotIdx)}
+					{interactive && (
+						<span
+							className={cn(
+								"pointer-events-none absolute bottom-1.5 left-1/2 z-[4] -translate-x-1/2 rounded px-1.5 py-0.5 font-mono text-[10px] font-semibold tabular-nums backdrop-blur-sm",
+								isSelected ? "bg-primary text-primary-foreground" : "bg-black/65 text-white"
+							)}
+						>
+							B{bi + 1}
+						</span>
+					)}
+				</div>
+			)
+		})
+
 	return (
 		<div
 			ref={containerRef}
@@ -659,7 +722,8 @@ function FrameCanvasInner({
 			style={{ ["--gap" as string]: interactive ? "3px" : "2px" }}
 			className="relative h-full w-full touch-none select-none overflow-hidden bg-black"
 		>
-			{renderLayoutBody()}
+			{renderBaseGrid()}
+			{hasBubbles && renderBubbles()}
 
 			{interactive && snapGuides.x && (
 				<div className="pointer-events-none absolute inset-y-0 left-1/2 z-10 w-px bg-primary/90 shadow-[0_0_6px_rgba(255,159,10,0.8)]" />

@@ -550,8 +550,8 @@
          so its video sat below the poster, clipped by the circle (only a zoomed video peeked in at the bottom). */
       .collage-cell > img.clip-fallback,
       .collage-cell > video.clip,
-      .comp-bubbles .bubble > img,
-      .comp-bubbles .bubble > video.clip {
+      .comp .bubble > img,
+      .comp .bubble > video.clip {
         position: absolute;
         inset: 0;
         width: 100%;
@@ -559,7 +559,7 @@
         object-fit: cover;
       }
       .collage-cell > video.clip,
-      .comp-bubbles .bubble > video.clip {
+      .comp .bubble > video.clip {
         z-index: 1;
       }
 
@@ -570,19 +570,24 @@
       .comp-stack-2 { grid-template: minmax(0, 1fr) minmax(0, 1fr) / minmax(0, 1fr); }
       .comp-cols-2, .comp-2c { grid-template: minmax(0, 1fr) / minmax(0, 1fr) minmax(0, 1fr); }
       .comp-rows-3 { grid-template: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr) / minmax(0, 1fr); }
+      .comp-cols-3 { grid-template: minmax(0, 1fr) / minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr); }
       .comp-h-top { grid-template: minmax(0, 860fr) minmax(0, 1052fr) / minmax(0, 1fr); }
       .comp-h-bottom { grid-template: minmax(0, 1052fr) minmax(0, 860fr) / minmax(0, 1fr); }
       .comp-sandwich { grid-template: minmax(0, 560fr) minmax(0, 844fr) minmax(0, 500fr) / minmax(0, 1fr); }
       .comp-grid-2x2 { grid-template: minmax(0, 1fr) minmax(0, 1fr) / minmax(0, 1fr) minmax(0, 1fr); }
+      .comp-rows-4 { grid-template: repeat(4, minmax(0, 1fr)) / minmax(0, 1fr); }
       .comp-h-top-l { grid-template: minmax(0, 810fr) minmax(0, 1102fr) / minmax(0, 1fr); }
       .comp-h-bottom-l { grid-template: minmax(0, 1102fr) minmax(0, 810fr) / minmax(0, 1fr); }
+      .comp-h-top-4 { grid-template: minmax(0, 680fr) minmax(0, 1232fr) / minmax(0, 1fr); }
+      .comp-h-bottom-4 { grid-template: minmax(0, 1232fr) minmax(0, 680fr) / minmax(0, 1fr); }
       .comp-grid-2x3 { grid-template: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr) / minmax(0, 1fr) minmax(0, 1fr); }
       .comp-grid-3x2 { grid-template: minmax(0, 1fr) minmax(0, 1fr) / minmax(0, 355fr) minmax(0, 354fr) minmax(0, 355fr); }
       .sub-2c { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 6px; }
       .sub-2r { display: grid; grid-template-rows: minmax(0, 1fr) minmax(0, 1fr); gap: 6px; }
       .sub-3r { display: grid; grid-template-rows: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr); gap: 6px; }
+      .sub-2x2 { display: grid; grid-template: minmax(0, 1fr) minmax(0, 1fr) / minmax(0, 1fr) minmax(0, 1fr); gap: 6px; }
       .comp-bubbles { display: block; }
-      .comp-bubbles .bubble {
+      .comp .bubble {
         position: absolute; z-index: 3; aspect-ratio: 1; border-radius: 50%; overflow: hidden;
         transform: translate(-50%, -50%); border: 5px solid rgba(255, 255, 255, 0.92);
         box-shadow: 0 18px 48px rgba(0, 0, 0, 0.55); background: #111;
@@ -779,12 +784,13 @@
       .strip-thumb .sub-2c,
       .strip-thumb .sub-2r,
       .strip-thumb .sub-3r,
+      .strip-thumb .sub-2x2,
       .strip-thumb .collage-3h,
       .strip-thumb .collage-2v {
         gap: 1.5px;
       }
 
-      .strip-thumb .comp-bubbles .bubble {
+      .strip-thumb .comp .bubble {
         border-width: 1.5px;
         box-shadow: 0 2px 6px rgba(0, 0, 0, 0.5);
       }
@@ -846,11 +852,12 @@
       .big-card-inner .comp,
       .big-card-inner .sub-2c,
       .big-card-inner .sub-2r,
-      .big-card-inner .sub-3r {
+      .big-card-inner .sub-3r,
+      .big-card-inner .sub-2x2 {
         gap: 4px;
       }
 
-      .big-card-inner .comp-bubbles .bubble {
+      .big-card-inner .comp .bubble {
         border-width: 3.5px;
         box-shadow: 0 10px 28px rgba(0, 0, 0, 0.52);
       }
@@ -1319,6 +1326,23 @@
       });
 
       // 3c. Main timeline full-screen beat frames (Frame 1 renders directly inside #heroAlbumCard so it zooms seamlessly into Beat 1)
+      function baseCellCount(base) {
+        if (base === "full") return 1;
+        if (base === "stack-2" || base === "cols-2") return 2;
+        if (["rows-3", "cols-3", "sandwich", "h-top", "h-bottom", "v-left", "v-right"].includes(base)) return 3;
+        if (["grid-2x2", "h-top-l", "h-top-r", "h-bottom-l", "rows-4"].includes(base)) return 4;
+        if (["cols-3-2", "cols-2-3", "h-top-4", "h-bottom-4"].includes(base)) return 5;
+        return 6;
+      }
+
+      function parseSlotType(t) {
+        if (t === "bubble") return { base: "full", cellCount: 1 };
+        if (/^bubbles-\d+$/.test(t)) return { base: "full", cellCount: 1 };
+        const m = /^(.+)\+(\d+)b$/.exec(t);
+        if (m) return { base: m[1], cellCount: baseCellCount(m[1]) };
+        return { base: t, cellCount: baseCellCount(t) };
+      }
+
       function buildSlotHtml(slot, beatStart, beatDur, frameIndex) {
         const videoIdFor = (idx) => (frameIndex !== undefined ? `v-${frameIndex + 1}-${idx + 1}` : "");
         const cell = (idx) =>
@@ -1331,34 +1355,53 @@
         if (t === "collage2v") {
           return `<div class="collage-2v">${slot.items.map((_, idx) => cell(idx)).join("")}</div>`;
         }
-        if (t === "bubble" || /^bubbles-\d+$/.test(t)) {
-          const bubbles = (slot.bubbles || []).map((b, bi) => {
-            const idx = bi + 1;
-            if (!slot.items[idx]) return "";
-            return `<div class="bubble" style="left:${(b.x * 100).toFixed(2)}%;top:${(b.y * 100).toFixed(2)}%;width:${(b.size * 100).toFixed(2)}%">${renderMediaTag(slot.items[idx], beatStart, beatDur, 10 + idx, videoIdFor(idx))}</div>`;
-          }).join("");
+
+        const { base, cellCount } = parseSlotType(t);
+        const bubbles = (slot.bubbles || []).map((b, bi) => {
+          const idx = cellCount + bi;
+          if (!slot.items[idx]) return "";
+          return `<div class="bubble" style="left:${(b.x * 100).toFixed(2)}%;top:${(b.y * 100).toFixed(2)}%;width:${(b.size * 100).toFixed(2)}%">${renderMediaTag(slot.items[idx], beatStart, beatDur, 10 + idx, videoIdFor(idx))}</div>`;
+        }).join("");
+
+        if (base === "h-top") {
+          return `<div class="comp comp-h-top">${cell(0)}<div class="sub-2c">${cell(1)}${cell(2)}</div>${bubbles}</div>`;
+        }
+        if (base === "h-bottom") {
+          return `<div class="comp comp-h-bottom"><div class="sub-2c">${cell(0)}${cell(1)}</div>${cell(2)}${bubbles}</div>`;
+        }
+        if (base === "v-left") {
+          return `<div class="comp comp-2c">${cell(0)}<div class="sub-2r">${cell(1)}${cell(2)}</div>${bubbles}</div>`;
+        }
+        if (base === "v-right") {
+          return `<div class="comp comp-2c"><div class="sub-2r">${cell(0)}${cell(1)}</div>${cell(2)}${bubbles}</div>`;
+        }
+        if (base === "h-top-l") {
+          return `<div class="comp comp-h-top-l">${cell(0)}<div class="sub-2c"><div class="sub-2r">${cell(1)}${cell(2)}</div>${cell(3)}</div>${bubbles}</div>`;
+        }
+        if (base === "h-top-r") {
+          return `<div class="comp comp-h-top-l">${cell(0)}<div class="sub-2c">${cell(1)}<div class="sub-2r">${cell(2)}${cell(3)}</div></div>${bubbles}</div>`;
+        }
+        if (base === "h-bottom-l") {
+          return `<div class="comp comp-h-bottom-l"><div class="sub-2c">${cell(0)}<div class="sub-2r">${cell(1)}${cell(2)}</div></div>${cell(3)}${bubbles}</div>`;
+        }
+        if (base === "cols-3-2") {
+          return `<div class="comp comp-2c"><div class="sub-3r">${cell(0)}${cell(1)}${cell(2)}</div><div class="sub-2r">${cell(3)}${cell(4)}</div>${bubbles}</div>`;
+        }
+        if (base === "cols-2-3") {
+          return `<div class="comp comp-2c"><div class="sub-2r">${cell(0)}${cell(1)}</div><div class="sub-3r">${cell(2)}${cell(3)}${cell(4)}</div>${bubbles}</div>`;
+        }
+        if (base === "h-top-4") {
+          return `<div class="comp comp-h-top-4">${cell(0)}<div class="sub-2x2">${cell(1)}${cell(2)}${cell(3)}${cell(4)}</div>${bubbles}</div>`;
+        }
+        if (base === "h-bottom-4") {
+          return `<div class="comp comp-h-bottom-4"><div class="sub-2x2">${cell(0)}${cell(1)}${cell(2)}${cell(3)}</div>${cell(4)}${bubbles}</div>`;
+        }
+        if (["stack-2", "cols-2", "rows-3", "cols-3", "sandwich", "grid-2x2", "rows-4", "grid-2x3", "grid-3x2"].includes(base)) {
+          const cells = Array.from({ length: cellCount }, (_, idx) => cell(idx)).join("");
+          return `<div class="comp comp-${base}">${cells}${bubbles}</div>`;
+        }
+        if (bubbles) {
           return `<div class="comp comp-bubbles">${cell(0)}${bubbles}</div>`;
-        }
-        if (t === "h-top") {
-          return `<div class="comp comp-h-top">${cell(0)}<div class="sub-2c">${cell(1)}${cell(2)}</div></div>`;
-        }
-        if (t === "h-bottom") {
-          return `<div class="comp comp-h-bottom"><div class="sub-2c">${cell(0)}${cell(1)}</div>${cell(2)}</div>`;
-        }
-        if (t === "h-top-l") {
-          return `<div class="comp comp-h-top-l">${cell(0)}<div class="sub-2c"><div class="sub-2r">${cell(1)}${cell(2)}</div>${cell(3)}</div></div>`;
-        }
-        if (t === "h-bottom-l") {
-          return `<div class="comp comp-h-bottom-l"><div class="sub-2c">${cell(0)}<div class="sub-2r">${cell(1)}${cell(2)}</div></div>${cell(3)}</div>`;
-        }
-        if (t === "cols-3-2") {
-          return `<div class="comp comp-2c"><div class="sub-3r">${cell(0)}${cell(1)}${cell(2)}</div><div class="sub-2r">${cell(3)}${cell(4)}</div></div>`;
-        }
-        if (t === "cols-2-3") {
-          return `<div class="comp comp-2c"><div class="sub-2r">${cell(0)}${cell(1)}</div><div class="sub-3r">${cell(2)}${cell(3)}${cell(4)}</div></div>`;
-        }
-        if (["stack-2", "cols-2", "rows-3", "sandwich", "grid-2x2", "grid-2x3", "grid-3x2"].includes(t)) {
-          return `<div class="comp comp-${t}">${slot.items.map((_, idx) => cell(idx)).join("")}</div>`;
         }
         return `<div class="collage-cell">${renderMediaTag(slot.items[0], beatStart, beatDur, 10, videoIdFor(0))}</div>`;
       }

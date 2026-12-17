@@ -155,6 +155,9 @@
 .comp-rows-3 {
 	grid-template: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr) / minmax(0, 1fr);
 }
+.comp-cols-3 {
+	grid-template: minmax(0, 1fr) / minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr);
+}
 .comp-h-top {
 	grid-template: minmax(0, 860fr) minmax(0, 1052fr) / minmax(0, 1fr);
 }
@@ -167,11 +170,20 @@
 .comp-grid-2x2 {
 	grid-template: minmax(0, 1fr) minmax(0, 1fr) / minmax(0, 1fr) minmax(0, 1fr);
 }
+.comp-rows-4 {
+	grid-template: repeat(4, minmax(0, 1fr)) / minmax(0, 1fr);
+}
 .comp-h-top-l {
 	grid-template: minmax(0, 810fr) minmax(0, 1102fr) / minmax(0, 1fr);
 }
 .comp-h-bottom-l {
 	grid-template: minmax(0, 1102fr) minmax(0, 810fr) / minmax(0, 1fr);
+}
+.comp-h-top-4 {
+	grid-template: minmax(0, 680fr) minmax(0, 1232fr) / minmax(0, 1fr);
+}
+.comp-h-bottom-4 {
+	grid-template: minmax(0, 1232fr) minmax(0, 680fr) / minmax(0, 1fr);
 }
 .comp-grid-2x3 {
 	grid-template: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr) / minmax(0, 1fr) minmax(0, 1fr);
@@ -192,6 +204,11 @@
 .sub-3r {
 	display: grid;
 	grid-template-rows: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr);
+	gap: var(--gap, 2px);
+}
+.sub-2x2 {
+	display: grid;
+	grid-template: minmax(0, 1fr) minmax(0, 1fr) / minmax(0, 1fr) minmax(0, 1fr);
 	gap: var(--gap, 2px);
 }
 .comp-bubbles {

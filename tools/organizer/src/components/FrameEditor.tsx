@@ -59,7 +59,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { Slider } from "@/components/ui/slider"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { allBurstItems, BURST_CLOSING_TARGET, BURST_MAIN_TARGET, normalizeBurst } from "@/lib/burst"
-import { isBubbleLayout, layoutCapacity, resolveLayout } from "@/lib/layouts"
+import { bubbleIndexForSlot, layoutCapacity, resolveLayout, slotRole } from "@/lib/layouts"
 import {
 	analyzeFrameTiming,
 	canInterpolate,
@@ -79,7 +79,7 @@ import { BurstOrderView } from "./BurstOrderView"
 import type { BurstSelection } from "./BurstStagePreview"
 import { clampBubble, FrameCanvas } from "./FrameCanvas"
 import { InlineTrimBar } from "./InlineTrimBar"
-import { LayoutGlyph } from "./LayoutGlyph"
+import { LayoutPicker } from "./LayoutPicker"
 import { LiquidGlassChrome } from "./LiquidGlassChrome"
 import { MediaBadge } from "./MediaBadge"
 import { NearbyPhotosPanel } from "./NearbyPhotosPanel"
@@ -422,7 +422,6 @@ export function FrameEditor({
 
 	const shownItems = sectionItems.filter(x => byId.has(x.id))
 	const layoutInfo = frameObj ? resolveLayout(frameObj, byId) : null
-	const isBubble = Boolean(layoutInfo && isBubbleLayout(layoutInfo.kind))
 	const capacity = layoutInfo ? layoutCapacity(layoutInfo.kind) : 6
 	const hiddenCount = !isBurst ? Math.max(0, shownItems.length - capacity) : 0
 	const timing = frameObj
@@ -551,7 +550,7 @@ export function FrameEditor({
 
 	const selectedEntry = shownItems[selectedSlot] ?? null
 	const selectedLib = selectedEntry ? byId.get(selectedEntry.id) ?? null : null
-	const selectedBubbleIdx = isBubble && selectedSlot > 0 ? selectedSlot - 1 : -1
+	const selectedBubbleIdx = layoutInfo ? bubbleIndexForSlot(layoutInfo.kind, selectedSlot) : -1
 	const selectedBubble = selectedBubbleIdx >= 0 && layoutInfo ? layoutInfo.bubbles[selectedBubbleIdx] ?? null : null
 	if (selectedBubble && layoutInfo) {
 		lastBubbleRef.current = { idx: selectedBubbleIdx, bubble: selectedBubble, kind: layoutInfo.kind, all: layoutInfo.bubbles }
@@ -1311,37 +1310,16 @@ export function FrameEditor({
 					<div className="flex flex-1 flex-col overflow-y-auto p-3.5">
 						{/* Layout Picker */}
 						{!isBurst && frameObj && layoutInfo && shownItems.length > 0 && (
-							<div className="space-y-2">
-								<div className="flex items-center justify-between">
-									<h2 className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Layout</h2>
-									<span className="text-[11px] text-muted-foreground tabular-nums">
-										{shownItems.length} {shownItems.length === 1 ? "clip" : "clips"}
-										{!isBubble ? " · max 6 shown" : ""}
-									</span>
-								</div>
-								<div className="grid grid-cols-3 gap-1.5 sm:grid-cols-5">
-									{layoutInfo.presets.map(p => {
-										const active = p.kind === layoutInfo.kind
-										return (
-											<button
-												key={p.kind}
-												type="button"
-												aria-pressed={active}
-												onClick={() => onSetLayout(frameIdx, p.kind)}
-												className={cn(
-													"pressable flex flex-col items-center gap-1 rounded-lg border px-1.5 py-2 text-center cursor-pointer",
-													active
-														? "border-primary bg-primary/12 text-primary"
-														: "border-border bg-background/60 text-muted-foreground hover:border-zinc-600 hover:text-foreground"
-												)}
-											>
-												<LayoutGlyph kind={p.kind} className="h-8 w-5" />
-												<span className="w-full truncate text-[10px] font-medium leading-tight">{p.label}</span>
-											</button>
-										)
-									})}
-								</div>
-							</div>
+							<LayoutPicker
+								kind={layoutInfo.kind}
+								groups={layoutInfo.groups}
+								meta={`${shownItems.length} ${shownItems.length === 1 ? "clip" : "clips"}${
+									layoutInfo.bubbles.length > 0
+										? ` · ${layoutInfo.cellCount} + ${layoutInfo.bubbles.length}B`
+										: ""
+								}`}
+								onSelect={kind => onSetLayout(frameIdx, kind)}
+							/>
 						)}
 
 						{/* Over-capacity warning when >6 clips are in a frame */}
@@ -1422,7 +1400,7 @@ export function FrameEditor({
 										if (!m) return null
 										const selected = selectedSlot === idx
 										const isHidden = idx >= capacity
-										const role = isBubble ? (idx === 0 ? "Main" : `B${idx}`) : String(idx + 1)
+										const role = layoutInfo ? slotRole(layoutInfo.kind, idx) : String(idx + 1)
 										const clip = timing.clips.find(c => c.slotIdx === idx)
 										const itemPlace = placement.get(x.id)
 										const inBurst = Boolean(itemPlace?.inBurst)
@@ -1602,7 +1580,7 @@ export function FrameEditor({
 															</Tooltip>
 														</>
 													)}
-													{isBubble && idx > 0 && idx < capacity && (
+													{layoutInfo && bubbleIndexForSlot(layoutInfo.kind, idx) >= 0 && (
 														<Tooltip>
 															<TooltipTrigger asChild>
 																<Button
@@ -1715,7 +1693,7 @@ export function FrameEditor({
 									<div className="min-w-0">
 										<div className="flex items-center gap-1.5">
 											<span className="rounded bg-primary px-1.5 py-0.5 font-mono text-[10px] font-bold text-primary-foreground">
-												{isBubble ? (selectedSlot === 0 ? "Main" : `B${selectedSlot}`) : `#${selectedSlot + 1}`}
+												{layoutInfo ? slotRole(layoutInfo.kind, selectedSlot, "#") : `#${selectedSlot + 1}`}
 											</span>
 											<span className="truncate text-xs font-semibold text-foreground">{selectedLib.filename}</span>
 											<MediaBadge kind={selectedLib.kind} still={Boolean(selectedEntry.still)} compact />
@@ -2093,15 +2071,9 @@ export function FrameEditor({
 								frames={plan.frames}
 								selectedSlot={selectedSlot}
 								selectedSlotLabel={
-									selectedEntry
-										? isBubble
-											? selectedSlot === 0
-												? "Main"
-												: `B${selectedSlot}`
-											: `#${selectedSlot + 1}`
-										: null
+									selectedEntry && layoutInfo ? slotRole(layoutInfo.kind, selectedSlot, "#") : null
 								}
-								isBubble={isBubble}
+								layoutKind={layoutInfo?.kind ?? "full"}
 								libraryItems={items}
 								byId={byId}
 								placement={placement}

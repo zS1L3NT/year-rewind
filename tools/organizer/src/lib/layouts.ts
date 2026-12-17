@@ -5,65 +5,144 @@ export interface LayoutPreset {
 	label: string
 }
 
+export interface LayoutGroup {
+	cells: number
+	bubbles: number
+	presets: LayoutPreset[]
+}
+
+export interface ParsedLayout {
+	base: string
+	cellCount: number
+	bubbles: number
+}
+
 const orient = (m: LibraryItem) => {
 	const r = m.width / m.height
 	return r > 1.15 ? "H" : r < 0.88 ? "V" : "S"
 }
 
-export const PRESETS: Record<number, LayoutPreset[]> = {
+export const BASE_PRESETS: Record<number, LayoutPreset[]> = {
 	1: [{ kind: "full", label: "Full" }],
 	2: [
 		{ kind: "stack-2", label: "Stack" },
-		{ kind: "bubble", label: "Bubble" },
 		{ kind: "cols-2", label: "Columns" }
 	],
 	3: [
 		{ kind: "h-top", label: "Top + 2" },
 		{ kind: "h-bottom", label: "2 + Bottom" },
+		{ kind: "v-left", label: "Left + 2" },
+		{ kind: "v-right", label: "2 + Right" },
 		{ kind: "rows-3", label: "3 Rows" },
-		{ kind: "bubbles-2", label: "2 Bubbles" },
+		{ kind: "cols-3", label: "3 Cols" },
 		{ kind: "sandwich", label: "H / V / H" }
 	],
 	4: [
 		{ kind: "grid-2x2", label: "2×2" },
 		{ kind: "h-top-l", label: "Top + L" },
+		{ kind: "h-top-r", label: "Top + R" },
 		{ kind: "h-bottom-l", label: "L + Bottom" },
-		{ kind: "bubbles-3", label: "3 Bubbles" }
+		{ kind: "rows-4", label: "4 Rows" }
 	],
 	5: [
 		{ kind: "cols-3-2", label: "3 | 2" },
 		{ kind: "cols-2-3", label: "2 | 3" },
-		{ kind: "bubbles-4", label: "4 Bubbles" }
+		{ kind: "h-top-4", label: "Top + 2×2" },
+		{ kind: "h-bottom-4", label: "2×2 + Btm" }
 	],
 	6: [
 		{ kind: "grid-2x3", label: "2×3" },
-		{ kind: "grid-3x2", label: "3×2" },
-		{ kind: "bubbles-5", label: "5 Bubbles" }
+		{ kind: "grid-3x2", label: "3×2" }
 	]
 }
 
-export const bubbleCount = (kind: string): number => {
-	if (kind === "bubble") return 1
-	const match = /^bubbles-(\d+)$/.exec(kind)
-	return match ? Number(match[1]) : 0
+export const MAX_BASE_CELLS = 6
+
+export const baseCellCount = (base: string): number => {
+	if (base === "full") return 1
+	if (base === "stack-2" || base === "cols-2") return 2
+	if (
+		base === "rows-3" ||
+		base === "cols-3" ||
+		base === "sandwich" ||
+		base === "h-top" ||
+		base === "h-bottom" ||
+		base === "v-left" ||
+		base === "v-right"
+	) {
+		return 3
+	}
+	if (base === "grid-2x2" || base === "h-top-l" || base === "h-top-r" || base === "h-bottom-l" || base === "rows-4") return 4
+	if (base === "cols-3-2" || base === "cols-2-3" || base === "h-top-4" || base === "h-bottom-4") return 5
+	return 6
 }
+
+export const parseLayoutKind = (kind: string): ParsedLayout => {
+	if (kind === "bubble") return { base: "full", cellCount: 1, bubbles: 1 }
+	const legacy = /^bubbles-(\d+)$/.exec(kind)
+	if (legacy) return { base: "full", cellCount: 1, bubbles: Number(legacy[1]) }
+	const compound = /^(.+)\+(\d+)b$/.exec(kind)
+	if (compound) {
+		const base = compound[1]
+		return { base, cellCount: baseCellCount(base), bubbles: Number(compound[2]) }
+	}
+	return { base: kind, cellCount: baseCellCount(kind), bubbles: 0 }
+}
+
+export const composeLayoutKind = (base: string, bubbles: number): string => {
+	if (bubbles <= 0) return base
+	if (base === "full") return bubbles === 1 ? "bubble" : `bubbles-${bubbles}`
+	return `${base}+${bubbles}b`
+}
+
+export const bubbleCount = (kind: string): number => parseLayoutKind(kind).bubbles
 
 export const isBubbleLayout = (kind: string) => bubbleCount(kind) > 0
 
-export const presetsForCount = (count: number): LayoutPreset[] => {
-	if (count <= 1) return PRESETS[1]
-	if (count <= 6) return PRESETS[count]
-	return [...PRESETS[6].filter(p => !isBubbleLayout(p.kind)), { kind: `bubbles-${count - 1}`, label: `${count - 1} Bubbles` }]
+export const bubbleIndexForSlot = (kind: string, slotIdx: number): number => {
+	const { cellCount, bubbles } = parseLayoutKind(kind)
+	if (bubbles <= 0 || slotIdx < cellCount || slotIdx >= cellCount + bubbles) return -1
+	return slotIdx - cellCount
 }
 
+export const slotRole = (kind: string, slotIdx: number, cellPrefix = ""): string => {
+	const { cellCount, bubbles } = parseLayoutKind(kind)
+	if (slotIdx < cellCount) {
+		if (cellCount === 1 && bubbles > 0) return "Main"
+		return `${cellPrefix}${slotIdx + 1}`
+	}
+	if (slotIdx < cellCount + bubbles) return `B${slotIdx - cellCount + 1}`
+	return `${cellPrefix}${slotIdx + 1}`
+}
+
+export const layoutGroupsForCount = (count: number): LayoutGroup[] => {
+	if (count <= 1) return [{ cells: 1, bubbles: 0, presets: BASE_PRESETS[1] }]
+	const maxCells = Math.min(count, MAX_BASE_CELLS)
+	const groups: LayoutGroup[] = []
+	for (let cells = maxCells; cells >= 1; cells--) {
+		const bubbles = count - cells
+		const presets = BASE_PRESETS[cells].map(p => ({
+			kind: composeLayoutKind(p.kind, bubbles),
+			label: cells === 1 && bubbles > 0 ? (bubbles === 1 ? "Bubble" : `${bubbles} Bubbles`) : p.label
+		}))
+		groups.push({ cells, bubbles, presets })
+	}
+	return groups
+}
+
+export const presetsForCount = (count: number): LayoutPreset[] => layoutGroupsForCount(count).flatMap(g => g.presets)
+
 export const defaultBubbles = (kind: string): BubbleConfig[] => {
-	const count = bubbleCount(kind)
+	const { base, bubbles: count } = parseLayoutKind(kind)
 	if (count <= 0) return []
-	if (count === 1) return [{ x: 0.72, y: 0.24, size: 0.38 }]
+	if (count === 1) {
+		if (base === "full") return [{ x: 0.72, y: 0.24, size: 0.38 }]
+		return [{ x: 0.5, y: 0.5, size: 0.36 }]
+	}
 	if (count === 2) {
 		return [
-			{ x: 0.28, y: 0.22, size: 0.4 },
-			{ x: 0.72, y: 0.78, size: 0.4 }
+			{ x: 0.28, y: 0.22, size: base === "full" ? 0.4 : 0.34 },
+			{ x: 0.72, y: 0.78, size: base === "full" ? 0.4 : 0.34 }
 		]
 	}
 	if (count === 3) {
@@ -122,29 +201,26 @@ export const autoLayout = (items: FrameItem[], byId: Map<string, LibraryItem>) =
 		return "grid-2x2"
 	}
 	if (n === 5) return "cols-3-2"
-	return "grid-2x3"
+	if (n === 6) return "grid-2x3"
+	return composeLayoutKind("grid-2x3", n - 6)
 }
 
 export const resolveLayout = (frame: Frame, byId: Map<string, LibraryItem>) => {
 	const count = frame.items.filter(x => byId.has(x.id)).length
-	const presets = presetsForCount(count)
+	const groups = layoutGroupsForCount(count)
+	const presets = groups.flatMap(g => g.presets)
 	const saved = frame.layout?.kind
 	const valid = Boolean(saved && presets.some(p => p.kind === saved))
 	const kind = valid && saved ? saved : autoLayout(frame.items, byId)
+	const { base, cellCount } = parseLayoutKind(kind)
 	const defaults = defaultBubbles(kind)
 	const bubbles = defaults.map((d, i) => ({ ...d, ...(frame.layout?.bubbles?.[i] ?? {}) }))
-	return { kind, bubbles, isAuto: !valid, presets }
+	return { kind, base, cellCount, bubbles, isAuto: !valid, presets, groups }
 }
 
 export const layoutCapacity = (kind: string) => {
-	const bubbles = bubbleCount(kind)
-	if (bubbles > 0) return bubbles + 1
-	if (kind === "full") return 1
-	if (kind === "stack-2" || kind === "cols-2") return 2
-	if (kind === "rows-3" || kind === "sandwich" || kind === "h-top" || kind === "h-bottom") return 3
-	if (kind === "grid-2x2" || kind === "h-top-l" || kind === "h-bottom-l") return 4
-	if (kind === "cols-3-2" || kind === "cols-2-3") return 5
-	return 6
+	const { cellCount, bubbles } = parseLayoutKind(kind)
+	return cellCount + bubbles
 }
 
 /**
