@@ -20,6 +20,8 @@ export interface LibraryItem {
 	frameTimes?: number[]
 	/** Orientation edit from Apple Photos relative to the untouched original (only set when rotated or flipped in Photos) */
 	transform?: MediaTransform
+	/** Apple Photos adjustment signature when the imported files include Photos edits */
+	edited?: string
 	original: string
 	motion?: string
 	thumb: string

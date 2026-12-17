@@ -7,6 +7,7 @@ import { existsSync, mkdirSync, readdirSync, renameSync, rmSync, statSync } from
 import { homedir } from "node:os"
 import { extname, join } from "node:path"
 import { readPhotosOrientations, relativeTransform, sipsTransformArgs } from "./orientation"
+import { exportEditedAsset, findAdjustedDerivative, findRenderedFiles, readPhotosEdits } from "./photos-edits"
 import type { LibraryItem, MediaKind, NearbyPhotosResponse, YearPhotoItem, YearPhotosResponse } from "./src/lib/types"
 
 const CORE_DATA_EPOCH = 978307200
@@ -202,6 +203,7 @@ export const resolvePhotoImage = (uuidRaw: string, size: "thumb" | "view", media
 	const uuid = uuidRaw.trim().toUpperCase()
 	if (!UUID_RE.test(uuid)) return null
 	const bucket = uuid[0]
+	const adjDeriv = findAdjustedDerivative(uuid, bucket)
 	const derivSmall = join(PHOTOS_LIB, "resources", "derivatives", "masters", bucket, `${uuid}_4_5005_c.jpeg`)
 	const derivLarge = join(PHOTOS_LIB, "resources", "derivatives", bucket, `${uuid}_1_105_c.jpeg`)
 	const localThumb = join(mediaDir, "previews", uuid, "thumb.jpg")
@@ -209,11 +211,11 @@ export const resolvePhotoImage = (uuidRaw: string, size: "thumb" | "view", media
 
 	const candidates =
 		size === "thumb"
-			? [derivSmall, derivLarge, localThumb, localView]
-			: [derivLarge, localView, derivSmall, localThumb]
+			? [adjDeriv, derivSmall, derivLarge, localThumb, localView]
+			: [adjDeriv, derivLarge, localView, derivSmall, localThumb]
 
 	for (const p of candidates) {
-		if (existsSync(p)) return p
+		if (p && existsSync(p)) return p
 	}
 	return null
 }
@@ -237,6 +239,35 @@ const inflightFullImages = new Map<string, Promise<string | null>>()
 export const resolveFullPhotoImage = async (uuidRaw: string, mediaDir: string): Promise<string | null> => {
 	const uuid = uuidRaw.trim().toUpperCase()
 	if (!UUID_RE.test(uuid)) return null
+
+	const rendered = findRenderedFiles(uuid).image
+	if (rendered) {
+		if (isBrowserImageExt(rendered)) return rendered
+		const mtimeTag = Math.round(statSync(rendered).mtimeMs)
+		const cached = join(PICKER_MEDIA_CACHE, `${uuid}-edit-${mtimeTag}.jpg`)
+		if (existsSync(cached)) return cached
+		let job = inflightFullImages.get(uuid)
+		if (!job) {
+			job = (async () => {
+				mkdirSync(PICKER_MEDIA_CACHE, { recursive: true })
+				const tmp = join(PICKER_MEDIA_CACHE, `${uuid}-edit-${mtimeTag}.tmp.jpg`)
+				const proc = Bun.spawn(
+					["sips", "-s", "format", "jpeg", "-s", "formatOptions", "88", "-Z", "2400", rendered, "--out", tmp],
+					{ stdout: "ignore", stderr: "ignore" }
+				)
+				const code = await proc.exited
+				if (code === 0 && existsSync(tmp)) {
+					await Bun.write(cached, Bun.file(tmp))
+					rmSync(tmp, { force: true })
+					return cached
+				}
+				rmSync(tmp, { force: true })
+				return resolvePhotoImage(uuid, "view", mediaDir)
+			})().finally(() => inflightFullImages.delete(uuid))
+			inflightFullImages.set(uuid, job)
+		}
+		return job
+	}
 
 	const localView = join(mediaDir, "previews", uuid, "view.jpg")
 	if (existsSync(localView)) return localView
@@ -286,17 +317,21 @@ export const resolvePickerVideo = async (uuidRaw: string, mediaDir: string): Pro
 	const uuid = uuidRaw.trim().toUpperCase()
 	if (!UUID_RE.test(uuid)) return null
 
-	const syncedProxy = join(mediaDir, "previews", uuid, "motion.mp4")
-	if (existsSync(syncedProxy)) return syncedProxy
+	const renderedMotion = findRenderedFiles(uuid).motion
+	const editTag = renderedMotion ? `-edit-${Math.round(statSync(renderedMotion).mtimeMs)}` : ""
+	if (!renderedMotion) {
+		const syncedProxy = join(mediaDir, "previews", uuid, "motion.mp4")
+		if (existsSync(syncedProxy)) return syncedProxy
+	}
 
-	const cached = join(PICKER_MEDIA_CACHE, `${uuid}.mp4`)
+	const cached = join(PICKER_MEDIA_CACHE, `${uuid}${editTag}.mp4`)
 	if (existsSync(cached)) return cached
 
 	let job = inflightVideos.get(uuid)
 	if (!job) {
 		job = (async () => {
 			mkdirSync(PICKER_MEDIA_CACHE, { recursive: true })
-			let srcVideo = findLocalOriginal(uuid, true)
+			let srcVideo = renderedMotion ?? findLocalOriginal(uuid, true)
 			let exportTmpDir: string | null = null
 
 			if (!srcVideo) {
@@ -554,10 +589,27 @@ export const importSinglePhoto = async (uuidRaw: string, mediaDir: string, album
 				if (!added.ok) throw new Error(added.error || `Failed to add photo to "${albumName}"`)
 			}
 
+			const edit = readPhotosEdits([uuid]).get(uuid)
 			const origDir = join(mediaDir, "originals", uuid)
 			if (!existsSync(origDir) || readdirSync(origDir).length === 0) {
 				mkdirSync(origDir, { recursive: true })
-				await runCmd(["osascript", "-l", "JavaScript", EXPORT_JXA, "export", JSON.stringify([{ id: `${uuid}/L0/001`, dir: origDir }])])
+				if (edit) {
+					const orientInfo = readPhotosOrientations([uuid]).get(uuid)
+					const orientTransform = orientInfo?.adjustedOrientation
+						? relativeTransform(orientInfo.originalOrientation, orientInfo.adjustedOrientation)
+						: undefined
+					await exportEditedAsset({
+						id: uuid,
+						fullId: `${uuid}/L0/001`,
+						filename: meta.filename,
+						destDir: origDir,
+						edit,
+						orientTransform,
+						exportScript: EXPORT_JXA
+					})
+				} else {
+					await runCmd(["osascript", "-l", "JavaScript", EXPORT_JXA, "export", JSON.stringify([{ id: `${uuid}/L0/001`, dir: origDir }])])
+				}
 			}
 
 			const files = existsSync(origDir) ? readdirSync(origDir) : []
@@ -577,6 +629,7 @@ export const importSinglePhoto = async (uuidRaw: string, mediaDir: string, album
 				height: meta.height,
 				favorite: meta.favorite,
 				kind,
+				...(edit ? { edited: edit.signature } : {}),
 				original: `originals/${uuid}/${original}`,
 				thumb: `previews/${uuid}/thumb.jpg`,
 				view: `previews/${uuid}/view.jpg`

@@ -12,6 +12,7 @@ import {
 	sipsTransformArgs,
 	videoRotationToExif
 } from "./orientation"
+import { exportEditedAsset, readPhotosEdits } from "./photos-edits"
 import type { MediaTransform } from "./src/lib/types"
 
 const { values, positionals } = parseArgs({
@@ -37,6 +38,7 @@ type Item = {
 	fps?: number
 	frameTimes?: number[]
 	transform?: MediaTransform
+	edited?: string
 	original: string
 	motion?: string
 	thumb: string
@@ -60,20 +62,67 @@ console.log(`${meta.length} items in album`)
 // An empty result usually means a renamed album, and syncing it would delete every item.
 if (!meta.length) throw new Error(`"${album}" has no items, so nothing was changed`)
 
+const libraryFile = join(media, "library.json")
+const prevItems: Item[] = existsSync(libraryFile) ? (await Bun.file(libraryFile).json()).items : []
+const before = new Set<string>(prevItems.map(i => i.id))
+const prevTransforms = new Map<string, string>(prevItems.map(i => [i.id, JSON.stringify(i.transform ?? null)]))
+const prevEdited = new Map<string, string | null>(prevItems.map(i => [i.id, i.edited ?? null]))
+
+const allUuids = meta.map(m => key(m.id))
+const photosEdits = readPhotosEdits(allUuids)
+const photosOrientations = readPhotosOrientations(allUuids)
+
+const editedIds = new Set<string>()
+for (const m of meta) {
+	const id = key(m.id)
+	const nextEdit = photosEdits.get(id)?.signature ?? null
+	if (before.has(id) && prevEdited.get(id) !== nextEdit) {
+		editedIds.add(id)
+		rmSync(join(media, "originals", id), { recursive: true, force: true })
+		rmSync(join(media, "previews", id), { recursive: true, force: true })
+	}
+}
+
 const pending = meta.filter(m => {
 	const dir = join(media, "originals", key(m.id))
 	return !existsSync(dir) || readdirSync(dir).length === 0
 })
-if (pending.length) {
-	console.log(`Exporting ${pending.length} originals (iCloud downloads can take a while)...`)
-	for (let i = 0; i < pending.length; i += 20) {
-		const jobs = pending.slice(i, i + 20).map(m => {
+const pendingUnedited = pending.filter(m => !photosEdits.has(key(m.id)))
+const pendingEdited = pending.filter(m => photosEdits.has(key(m.id)))
+
+if (pendingUnedited.length) {
+	console.log(`Exporting ${pendingUnedited.length} originals (iCloud downloads can take a while)...`)
+	for (let i = 0; i < pendingUnedited.length; i += 20) {
+		const jobs = pendingUnedited.slice(i, i + 20).map(m => {
 			const dir = join(media, "originals", key(m.id))
 			mkdirSync(dir, { recursive: true })
 			return { id: m.id, dir }
 		})
 		await run(["osascript", "-l", "JavaScript", script, "export", JSON.stringify(jobs)])
-		console.log(`  ${Math.min(i + 20, pending.length)}/${pending.length}`)
+		console.log(`  ${Math.min(i + 20, pendingUnedited.length)}/${pendingUnedited.length}`)
+	}
+}
+
+if (pendingEdited.length) {
+	console.log(`Exporting ${pendingEdited.length} edited items from Apple Photos...`)
+	for (let i = 0; i < pendingEdited.length; i++) {
+		const m = pendingEdited[i]
+		const id = key(m.id)
+		const edit = photosEdits.get(id)!
+		const orientInfo = photosOrientations.get(id)
+		const orientTransform = orientInfo?.adjustedOrientation
+			? relativeTransform(orientInfo.originalOrientation, orientInfo.adjustedOrientation)
+			: undefined
+		await exportEditedAsset({
+			id,
+			fullId: m.id,
+			filename: m.filename,
+			destDir: join(media, "originals", id),
+			edit,
+			orientTransform,
+			exportScript: script
+		})
+		console.log(`  ${i + 1}/${pendingEdited.length} ${m.filename}`)
 	}
 }
 
@@ -127,12 +176,6 @@ const transcode = (src: string, out: string, transform?: MediaTransform) => {
 	])
 }
 
-const libraryFile = join(media, "library.json")
-const prevItems: Item[] = existsSync(libraryFile) ? (await Bun.file(libraryFile).json()).items : []
-const before = new Set<string>(prevItems.map(i => i.id))
-const prevTransforms = new Map<string, string>(prevItems.map(i => [i.id, JSON.stringify(i.transform ?? null)]))
-const photosOrientations = readPhotosOrientations(meta.map(m => key(m.id)))
-
 console.log("Building previews...")
 let done = 0
 const items: Item[] = []
@@ -149,7 +192,9 @@ await Promise.all(
 			const previews = join(media, "previews", id)
 			mkdirSync(previews, { recursive: true })
 
-			const orientInfo = photosOrientations.get(id)
+			const edit = photosEdits.get(id)
+			// Edited renders already have orientation baked in; only compute relative transform for unedited originals.
+			const orientInfo = edit ? undefined : photosOrientations.get(id)
 			let transform: MediaTransform | undefined
 			if (orientInfo?.adjustedOrientation) {
 				const origOrient =
@@ -169,6 +214,7 @@ await Promise.all(
 				id,
 				kind,
 				...(transform ? { transform } : {}),
+				...(edit ? { edited: edit.signature } : {}),
 				original: `originals/${id}/${original}`,
 				thumb: `previews/${id}/thumb.jpg`,
 				view: `previews/${id}/view.jpg`
@@ -209,6 +255,7 @@ for (const folder of ["originals", "previews"]) {
 	for (const id of readdirSync(join(media, folder))) if (!ids.has(id)) rmSync(join(media, folder, id), { recursive: true })
 }
 let unplaced = 0
+let undoneFrames = 0
 const planFile = join(media, "..", "frames.json")
 if (existsSync(planFile)) {
 	const plan = await Bun.file(planFile).json()
@@ -217,21 +264,39 @@ if (existsSync(planFile)) {
 		unplaced += items.length - kept.length
 		return kept
 	}
-	for (const f of plan.frames) f.items = pruneList(f.items)
+	const unmarkDoneIfEdited = (card: { items?: { id: string }[]; done?: boolean }) => {
+		if (!editedIds.size || !card.done) return
+		if ((card.items ?? []).some(x => editedIds.has(x.id))) {
+			delete card.done
+			undoneFrames++
+		}
+	}
+	for (const f of plan.frames) {
+		f.items = pruneList(f.items)
+		unmarkDoneIfEdited(f)
+	}
 	if (plan.burst) {
 		if (Array.isArray(plan.burst.items)) plan.burst.items = pruneList(plan.burst.items)
 		for (const key of ["frames", "closing"] as const) {
 			if (!Array.isArray(plan.burst[key])) continue
-			for (const card of plan.burst[key]) card.items = pruneList(card.items ?? [])
+			for (const card of plan.burst[key]) {
+				card.items = pruneList(card.items ?? [])
+				unmarkDoneIfEdited(card)
+			}
 			plan.burst[key] = plan.burst[key].filter((card: { items: unknown[] }) => card.items.length > 0)
 		}
 	}
 	const excluded = plan.excluded.filter((id: string) => ids.has(id))
-	if (unplaced || excluded.length !== plan.excluded.length) {
+	if (unplaced || undoneFrames || excluded.length !== plan.excluded.length) {
 		plan.excluded = excluded
 		await Bun.write(planFile, JSON.stringify(plan, null, "\t") + "\n")
 	}
 }
 const added = items.filter(i => !before.has(i.id)).length
 const removed = [...before].filter(id => !ids.has(id)).length
-console.log(`Synced: ${added} added, ${removed} removed${unplaced ? `, ${unplaced} taken out of frames` : ""}`)
+console.log(
+	`Synced: ${added} added, ${removed} removed` +
+		(editedIds.size ? `, ${editedIds.size} updated with edits` : "") +
+		(unplaced ? `, ${unplaced} taken out of frames` : "") +
+		(undoneFrames ? `, ${undoneFrames} frames marked undone` : "")
+)

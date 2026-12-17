@@ -70,7 +70,7 @@ const serve = (base: string, rel: string, req: Request) => {
 	if (!path.startsWith(base) || !existsSync(path) || statSync(path).isDirectory()) return new Response("Not found", { status: 404 })
 	const file = Bun.file(path)
 	const range = req.headers.get("range")?.match(/bytes=(\d*)-(\d*)/)
-	if (!range) return new Response(file, { headers: { "accept-ranges": "bytes" } })
+	if (!range) return new Response(file, { headers: { "accept-ranges": "bytes", "cache-control": "no-cache" } })
 	const start = range[1] ? Number(range[1]) : file.size - Number(range[2])
 	const end = range[1] && range[2] ? Math.min(Number(range[2]), file.size - 1) : file.size - 1
 	return new Response(file.slice(start, end + 1), {
@@ -575,7 +575,7 @@ const server = Bun.serve({
 			return new Response(Bun.file(imgPath), {
 				headers: {
 					"content-type": "image/jpeg",
-					"cache-control": "public, max-age=86400"
+					"cache-control": "no-cache"
 				}
 			})
 		}
@@ -587,7 +587,7 @@ const server = Bun.serve({
 			return new Response(file, {
 				headers: {
 					"content-type": file.type || "image/jpeg",
-					"cache-control": "public, max-age=86400"
+					"cache-control": "no-cache"
 				}
 			})
 		}
@@ -602,7 +602,7 @@ const server = Bun.serve({
 					headers: {
 						"content-type": "video/mp4",
 						"accept-ranges": "bytes",
-						"cache-control": "public, max-age=86400"
+						"cache-control": "no-cache"
 					}
 				})
 			}
@@ -614,7 +614,7 @@ const server = Bun.serve({
 					"content-type": "video/mp4",
 					"content-range": `bytes ${start}-${end}/${file.size}`,
 					"accept-ranges": "bytes",
-					"cache-control": "public, max-age=86400"
+					"cache-control": "no-cache"
 				}
 			})
 		}

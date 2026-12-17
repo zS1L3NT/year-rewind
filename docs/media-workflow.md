@@ -24,18 +24,17 @@ The importer drives the Photos app through JXA (`tools/organizer/export.js`), so
 Re-running it syncs with the album, and the organizer's **Sync with Photos** button runs the same thing:
 
 - New album items are exported and get previews. Existing exports and previews are reused, so a sync with no changes takes seconds.
+- Edits made in Apple Photos (exposure, color, filters, Clean Up, crops, rotations, trims, Live Photo key frames) are applied automatically: adjusted items use Photos' rendered files, and their adjustment signature is stored in `edited` in `library.json`. When a sync detects new, modified, or reverted edits on an existing item, it re-exports that item, rebuilds its previews, and unmarks `done` on any main frame or burst card containing it so you can review the change.
 - Items removed from the album are deleted from `originals/` and `previews/`, and taken out of `frames.json` (frames, `burst` and `excluded`). Their frames stay, minus those items.
 - If the album comes back empty (usually because it was renamed), the sync stops without changing anything.
-- It ends with a summary line such as `Synced: 3 added, 1 removed, 1 taken out of frames`.
-
-Edits made in Photos (crops, filters, trims) are not carried over: the export always uses the original.
+- It ends with a summary line such as `Synced: 3 added, 1 removed, 2 updated with edits, 1 taken out of frames, 2 frames marked undone`.
 
 What it writes in `src/<year>/media/`:
 
 | Path | Contents | In git |
 | --- | --- | --- |
 | `library.json` | One entry per album item (see below) | Yes |
-| `originals/<uuid>/` | Untouched originals. A Live Photo has its image and its `.mov`. | No |
+| `originals/<uuid>/` | Originals (or Photos' rendered edited files when adjusted). A Live Photo has its image and its `.mov`. | No |
 | `previews/<uuid>/thumb.jpg` | 480 px thumbnail | No |
 | `previews/<uuid>/view.jpg` | 1600 px preview | No |
 | `previews/<uuid>/motion.mp4` | H.264 proxy of a video or Live Photo motion, at most 1280 px | No |

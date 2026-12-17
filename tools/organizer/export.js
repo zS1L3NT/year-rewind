@@ -26,10 +26,11 @@ function run(argv) {
 		)
 	}
 
-	if (command === "export") {
+	if (command === "export" || command === "exportEdited") {
 		const jobs = JSON.parse(arg)
+		const usingOriginals = command === "export"
 		for (const job of jobs) {
-			photos.export([photos.mediaItems.byId(job.id)], { to: Path(job.dir), usingOriginals: true })
+			photos.export([photos.mediaItems.byId(job.id)], { to: Path(job.dir), usingOriginals })
 		}
 		return String(jobs.length)
 	}
