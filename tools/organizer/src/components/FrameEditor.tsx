@@ -2259,25 +2259,6 @@ export function FrameEditor({
 							</div>
 						)}
 
-						{/* Frame Notes */}
-						<div className="mt-4 space-y-1.5">
-							<label htmlFor="frame-notes" className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-								{isBurst ? "Burst Notes" : "Frame Notes"}
-							</label>
-							<textarea
-								id="frame-notes"
-								rows={3}
-								value={frameObj?.notes ?? ""}
-								onChange={e => onUpdateText(frameKey, "notes", e.target.value)}
-								placeholder={
-									isBurst
-										? "Notes for later: pace, beat, which shots lead…"
-										: "Notes for later: layout idea, mood, which moment matters, captions…"
-								}
-								className="w-full resize-y rounded-lg border border-border bg-background/80 px-2.5 py-2 text-xs text-foreground placeholder:text-muted-foreground/60 focus:border-primary focus:outline-none"
-							/>
-						</div>
-
 						{/* Nearby Photos from Apple Photos & Library (Main Timeline only) */}
 						{!isBurst && frameObj && (
 							<NearbyPhotosPanel

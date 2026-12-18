@@ -125,7 +125,6 @@ export function BurstOrderView({
 	const activeRailItemRef = useRef<HTMLDivElement>(null)
 	const cardStageWrapRef = useRef<HTMLDivElement>(null)
 	const sliderDraggingRef = useRef(false)
-	const notesDirtyRef = useRef(false)
 	const lastBubbleRef = useRef<{ idx: number; bubble: { x: number; y: number; size: number }; kind: string; all: { x: number; y: number; size: number }[] } | null>(null)
 
 	// Measure Zone 3 card stage so the 3:4 card canvas fits full height cleanly (matching FrameEditor's #studio-canvas)
@@ -1303,30 +1302,6 @@ export function BurstOrderView({
 								})
 							}}
 							onOpenStage={stageMode !== "stage" ? () => setStageMode("stage") : undefined}
-						/>
-					</div>
-
-					{/* Burst Notes (identical to Frame Notes in FrameEditor) */}
-					<div className="mt-4 space-y-1.5">
-						<label htmlFor="burst-notes" className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-							Burst Notes
-						</label>
-						<textarea
-							id="burst-notes"
-							rows={3}
-							value={burst.notes}
-							onChange={e => {
-								const skip = notesDirtyRef.current
-								notesDirtyRef.current = true
-								onMutateBurst(d => {
-									d.notes = e.target.value
-								}, skip)
-							}}
-							onBlur={() => {
-								notesDirtyRef.current = false
-							}}
-							placeholder="Notes for later: burst pace, closing hero picks, pattern ideas…"
-							className="w-full resize-y rounded-lg border border-border bg-background/80 px-2.5 py-2 text-xs text-foreground placeholder:text-muted-foreground/60 focus:border-primary focus:outline-none"
 						/>
 					</div>
 				</div>
