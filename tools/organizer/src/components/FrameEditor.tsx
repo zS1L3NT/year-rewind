@@ -1,10 +1,8 @@
 import {
 	AlertTriangle,
 	AlignCenterHorizontal,
-	ArrowDown,
 	ArrowLeft,
 	ArrowLeftRight,
-	ArrowUp,
 	Calendar,
 	CalendarClock,
 	Check,
@@ -1561,8 +1559,6 @@ export function FrameEditor({
 										const itemPlace = placement.get(x.id)
 										const inBurst = Boolean(itemPlace?.inBurst)
 										const inClosing = Boolean(itemPlace?.inClosing)
-										const inClosingOnly = inClosing && !inBurst
-										const inBurstOrClosing = inBurst || inClosing
 										return (
 											<div
 												key={x.id}
@@ -1647,7 +1643,6 @@ export function FrameEditor({
 														</div>
 														<div className="mt-1 flex flex-wrap items-center gap-1.5 text-[10px] text-muted-foreground tabular-nums">
 															<MediaBadge kind={m.kind} still={Boolean(x.still)} compact />
-															<span>· {m.width > m.height * 1.15 ? "Landscape" : m.height > m.width * 1.15 ? "Portrait" : "Square"}</span>
 															{m.duration && !x.trim && !(m.kind === "live" && x.still) ? <span>· {m.duration.toFixed(2)}s</span> : null}
 															{isHidden && (
 																<span className="rounded border border-warning/40 bg-warning/15 text-warning px-1 py-0.5 text-[9px] font-semibold leading-none">
@@ -1698,121 +1693,6 @@ export function FrameEditor({
 												</button>
 
 												<div className="flex shrink-0 items-center gap-0.5 text-foreground/85">
-													{shownItems.length > 1 && (
-														<>
-															<Tooltip>
-																<TooltipTrigger asChild>
-																	<Button
-																		variant="ghost"
-																		size="icon-xs"
-																		disabled={idx === 0}
-																		onClick={e => {
-																			e.stopPropagation()
-																			clipsFlip.capture(x.id)
-																			onReorderClip(frameKey, idx, idx - 1)
-																			setSelectedSlot(idx - 1)
-																			setLiveAnnouncement(`Moved ${m.filename} to position ${idx}`)
-																		}}
-																		aria-label={`Move ${m.filename} earlier`}
-																	>
-																		<ArrowUp className="h-3 w-3" />
-																	</Button>
-																</TooltipTrigger>
-																<TooltipContent>Move earlier (⌥↑)</TooltipContent>
-															</Tooltip>
-															<Tooltip>
-																<TooltipTrigger asChild>
-																	<Button
-																		variant="ghost"
-																		size="icon-xs"
-																		disabled={idx === shownItems.length - 1}
-																		onClick={e => {
-																			e.stopPropagation()
-																			clipsFlip.capture(x.id)
-																			onReorderClip(frameKey, idx, idx + 1)
-																			setSelectedSlot(idx + 1)
-																			setLiveAnnouncement(`Moved ${m.filename} to position ${idx + 2}`)
-																		}}
-																		aria-label={`Move ${m.filename} later`}
-																	>
-																		<ArrowDown className="h-3 w-3" />
-																	</Button>
-																</TooltipTrigger>
-																<TooltipContent>Move later (⌥↓)</TooltipContent>
-															</Tooltip>
-														</>
-													)}
-													{layoutInfo && bubbleIndexForSlot(layoutInfo.kind, idx) >= 0 && (
-														<Tooltip>
-															<TooltipTrigger asChild>
-																<Button
-																	variant="ghost"
-																	size="xs"
-																	onClick={e => {
-																		e.stopPropagation()
-																		onSwapMain(frameIdx, idx)
-																		setSelectedSlot(0)
-																	}}
-																	className="h-6 px-1.5 text-[10px]"
-																>
-																	Swap
-																</Button>
-															</TooltipTrigger>
-															<TooltipContent>Swap with main backdrop</TooltipContent>
-														</Tooltip>
-													)}
-													<Tooltip>
-														<TooltipTrigger asChild>
-															<Button
-																variant="ghost"
-																size="icon-xs"
-																aria-pressed={inBurstOrClosing}
-																onClick={e => {
-																	e.stopPropagation()
-																	if (inClosingOnly) onUnplace([x.id], "closing")
-																	else if (inBurst) onUnplace([x.id], "burst")
-																	else onDropMediaIntoFrame([x.id], BURST)
-																}}
-																aria-label={
-																	inClosingOnly
-																		? "Remove from Closing Stack"
-																		: inBurst
-																			? "Remove from Burst"
-																			: "Also add to Burst"
-																}
-																className={cn(
-																	inClosingOnly
-																		? "bg-pink-500/15 text-pink-400 hover:bg-pink-500/25 hover:text-pink-300"
-																		: inBurst && "bg-sky-500/15 text-sky-400 hover:bg-sky-500/25 hover:text-sky-300"
-																)}
-															>
-																{inClosingOnly ? <Crown className="h-3 w-3" /> : <Sparkles className="h-3 w-3" />}
-															</Button>
-														</TooltipTrigger>
-														<TooltipContent>
-															{inClosingOnly
-																? "Also in Closing Stack — click to remove from Closing Stack"
-																: inBurst
-																	? "Also in Burst — click to remove from Burst"
-																	: "Also add to Burst"}
-														</TooltipContent>
-													</Tooltip>
-													<Tooltip>
-														<TooltipTrigger asChild>
-															<Button
-																variant="ghost"
-																size="icon-xs"
-																onClick={e => {
-																	e.stopPropagation()
-																	onOpenViewer(x.id, frameKey)
-																}}
-																aria-label="Inspect full screen"
-															>
-																<Maximize2 className="h-3 w-3" />
-															</Button>
-														</TooltipTrigger>
-														<TooltipContent>Full-screen lightbox</TooltipContent>
-													</Tooltip>
 													<Tooltip>
 														<TooltipTrigger asChild>
 															<Button

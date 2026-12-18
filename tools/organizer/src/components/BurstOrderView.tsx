@@ -876,7 +876,6 @@ export function BurstOrderView({
 																	still={m.kind === "live" && x.stillTime === undefined}
 																	compact
 																/>
-																<span>· {m.width > m.height * 1.15 ? "Landscape" : m.height > m.width * 1.15 ? "Portrait" : "Square"}</span>
 																{x.stillTime !== undefined && (
 																	<span className="inline-flex items-center gap-0.5 rounded border border-zinc-700 bg-zinc-800/80 px-1 py-0.5 font-mono text-[9px] leading-none text-zinc-200">
 																		<Film className="h-2.5 w-2.5" />
