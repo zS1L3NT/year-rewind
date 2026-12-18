@@ -3,6 +3,7 @@
 import { existsSync, mkdirSync, renameSync, statSync, unlinkSync } from "node:fs"
 import { extname, join, normalize, resolve } from "node:path"
 import { parseArgs } from "node:util"
+import { planVideoSdrFilter } from "./color"
 import { computeEditorFingerprint, formatExportFilename, formatLocalDateMeta, interpPreviewCacheRel, readLastExport } from "./export-state"
 import {
 	importSinglePhoto,
@@ -195,14 +196,17 @@ const extractStillFrame = async (id: string, rawTime: number): Promise<string | 
 		job = (async () => {
 			mkdirSync(stillsDir, { recursive: true })
 			const inPath = join(media, videoRel)
+			const color = await planVideoSdrFilter(inPath)
+			const vf = [color.vf, "scale='min(1600,iw)':-2"].filter(Boolean).join(",")
 			const tryExtract = async (seekSec: number) => {
 				const proc = Bun.spawn(
 					[
 						"ffmpeg", "-y", "-v", "error",
+						...color.inputArgs,
 						"-ss", seekSec.toFixed(3),
 						"-i", inPath,
 						"-frames:v", "1",
-						"-vf", "scale='min(1600,iw)':-2",
+						"-vf", vf,
 						"-q:v", "2",
 						outPath
 					],
@@ -278,8 +282,6 @@ const buildLiveManifestJs = async () => {
 				shown.map(async (x, slotIdx) => {
 					const m = byId.get(x.id)!
 					const useVideo = Boolean(m.proxy && !x.still)
-					const fx = Math.round((x.focus?.x ?? 0.5) * 100)
-					const fy = Math.round((x.focus?.y ?? 0.5) * 100)
 					const clipTiming = timing.clips.find(c => c.slotIdx === slotIdx)
 					const effectiveSpeed = clipTiming ? Math.round(clipTiming.finalBeatSpeed * 100) / 100 : undefined
 					let interpRel: string | undefined
@@ -293,7 +295,7 @@ const buildLiveManifestJs = async () => {
 						poster: useVideo ? `media/${m.view}` : undefined,
 						thumb: `media/${m.thumb}`,
 						kind: useVideo ? "video" : "photo",
-						position: `${fx}% ${fy}%`,
+						position: formatObjectPosition(x.focus),
 						zoom: x.zoom && x.zoom > 1 ? x.zoom : undefined,
 						exposure: x.exposure && Math.abs(x.exposure) > 0.005 ? x.exposure : undefined,
 						speed: !interpRel && useVideo && effectiveSpeed && effectiveSpeed !== 1 ? effectiveSpeed : undefined,
@@ -324,15 +326,13 @@ const buildLiveManifestJs = async () => {
 		const shown = card.items.filter(x => byId.has(x.id)).slice(0, layoutCapacity(kind))
 		const mapped = shown.map(x => {
 			const m = byId.get(x.id)!
-			const fx = Math.round((x.focus?.x ?? 0.5) * 100)
-			const fy = Math.round((x.focus?.y ?? 0.5) * 100)
 			const src =
 				x.stillTime !== undefined && (m.proxy || m.motion)
 					? `still/${encodeURIComponent(m.id)}?t=${x.stillTime.toFixed(3)}`
 					: `media/${m.view}`
 			return {
 				src,
-				position: `${fx}% ${fy}%`,
+				position: formatObjectPosition(x.focus),
 				zoom: x.zoom && x.zoom > 1 ? x.zoom : undefined,
 				exposure: x.exposure && Math.abs(x.exposure) > 0.005 ? x.exposure : undefined
 			}

@@ -43,8 +43,8 @@ export const resolveText = (value: string | undefined, fallback: string) =>
 	value && value.trim() ? value.trim() : fallback
 
 export const formatObjectPosition = (focus?: { x: number; y: number }, fallback?: { x: number; y: number }) => {
-	const x = Math.round((focus?.x ?? fallback?.x ?? 0.5) * 100)
-	const y = Math.round((focus?.y ?? fallback?.y ?? 0.5) * 100)
+	const x = Number(((focus?.x ?? fallback?.x ?? 0.5) * 100).toFixed(2))
+	const y = Number(((focus?.y ?? fallback?.y ?? 0.5) * 100).toFixed(2))
 	return `${x}% ${y}%`
 }
 

@@ -5,6 +5,7 @@
 import { existsSync, mkdirSync, readdirSync, rmSync } from "node:fs"
 import { join, resolve } from "node:path"
 import { parseArgs } from "node:util"
+import { planVideoSdrFilter, sipsSrgbArgs } from "./color"
 import {
 	ffmpegTransformFilter,
 	readPhotosOrientations,
@@ -159,20 +160,23 @@ const probeVideoRotation = async (file: string) => {
 	return Number.isFinite(deg) ? deg : 0
 }
 const sips = (src: string, out: string, size: number, transform?: MediaTransform) =>
-	run(["sips", "-s", "format", "jpeg", "-s", "formatOptions", "82", "-Z", String(size), ...sipsTransformArgs(transform), src, "--out", out])
-const frame = (src: string, out: string, size: number, transform?: MediaTransform) => {
+	run(["sips", "-s", "format", "jpeg", "-s", "formatOptions", "82", "-Z", String(size), ...sipsSrgbArgs(), ...sipsTransformArgs(transform), src, "--out", out])
+const frame = async (src: string, out: string, size: number, transform?: MediaTransform) => {
+	const color = await planVideoSdrFilter(src)
 	const orient = ffmpegTransformFilter(transform)
-	const vf = [orient, `scale=${size}:${size}:force_original_aspect_ratio=decrease`].filter(Boolean).join(",")
-	return run(["ffmpeg", "-y", "-v", "error", "-i", src, "-frames:v", "1", "-vf", vf, "-q:v", "3", out])
+	const vf = [color.vf, orient, `scale=${size}:${size}:force_original_aspect_ratio=decrease`].filter(Boolean).join(",")
+	return run(["ffmpeg", "-y", "-v", "error", ...color.inputArgs, "-i", src, "-frames:v", "1", "-vf", vf, "-q:v", "3", out])
 }
-// H.264 proxy so any browser can play and scrub it; HEVC originals stay untouched for the final render.
-const transcode = (src: string, out: string, transform?: MediaTransform) => {
+// H.264 SDR BT.709 proxy preserving VFR frame sequence so browser previews match the full SDR export.
+const transcode = async (src: string, out: string, transform?: MediaTransform) => {
+	const color = await planVideoSdrFilter(src)
 	const orient = ffmpegTransformFilter(transform)
-	const vf = [orient, "scale=1280:1280:force_original_aspect_ratio=decrease:force_divisible_by=2", "format=yuv420p"].filter(Boolean).join(",")
+	const vf = [color.vf, orient, "scale=1280:1280:force_original_aspect_ratio=decrease:force_divisible_by=2", "format=yuv420p"].filter(Boolean).join(",")
 	return run([
-		"ffmpeg", "-y", "-v", "error", "-i", src,
-		"-vf", vf,
-		"-c:v", "libx264", "-preset", "veryfast", "-crf", "24", "-c:a", "aac", "-b:a", "128k", "-movflags", "+faststart", out
+		"ffmpeg", "-y", "-v", "error", ...color.inputArgs, "-i", src,
+		"-vf", vf, "-fps_mode", "passthrough",
+		"-c:v", "libx264", "-preset", "veryfast", "-crf", "24", "-pix_fmt", "yuv420p", ...color.outputArgs,
+		"-c:a", "aac", "-b:a", "128k", "-movflags", "+faststart", out
 	])
 }
 

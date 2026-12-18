@@ -2,7 +2,7 @@
 // Usage: bun tools/organizer/export-video.ts [year] [--quality preview|full] [--output path/to/out.mp4]
 import { closeSync, existsSync, mkdirSync, openSync, readFileSync, renameSync, rmSync, unlinkSync, writeFileSync } from "node:fs"
 import { availableParallelism, totalmem } from "node:os"
-import { basename, dirname, extname, join, resolve } from "node:path"
+import { basename, dirname, join, resolve } from "node:path"
 import { parseArgs } from "node:util"
 import {
 	computeEditorFingerprint,
@@ -11,6 +11,7 @@ import {
 	interpPreviewCacheRel,
 	writeLastExport
 } from "./export-state"
+import { planVideoSdrFilter, sipsSrgbArgs } from "./color"
 import { ffmpegTransformFilter, sipsTransformArgs } from "./orientation"
 import {
 	BURST_CLOSING_TARGET,
@@ -272,13 +273,14 @@ const resolveExportSrc = async (
 			await runCmd(interpCmd, gpuLimit)
 			return { src: `assets/frames/${String(frameIdx + 1).padStart(2, "0")}/${outName}`, kind: "video" }
 		}
+		const color = await planVideoSdrFilter(inPath)
 		const encodeTrim = async (stepSec?: number) => {
 			const retime = stepSec ? `setpts=N*${stepSec}/TB` : "setpts=PTS-STARTPTS"
-			const vf = [`trim=end=${end}`, orient, "scale='min(1920,iw)':-2", retime, "fps=60"].filter(Boolean).join(",")
+			const vf = [`trim=end=${end}`, color.vf, orient, "scale='min(1920,iw)':-2", retime, "fps=60"].filter(Boolean).join(",")
 			await runCmd([
-				"ffmpeg", "-y", "-v", "error", "-hwaccel", "auto", "-copyts", "-ss", String(start),
+				"ffmpeg", "-y", "-v", "error", ...color.inputArgs, "-copyts", "-ss", String(start),
 				"-i", inPath, "-vf", vf,
-				"-c:v", "libx264", "-preset", "fast", "-crf", "18", "-pix_fmt", "yuv420p", "-an", outPath
+				"-c:v", "libx264", "-preset", "fast", "-crf", "18", "-pix_fmt", "yuv420p", ...color.outputArgs, "-an", outPath
 			])
 		}
 		await encodeTrim(spread)
@@ -299,12 +301,7 @@ const resolveExportSrc = async (
 	if (!existsSync(inPath)) throw new Error(`Missing original file for ${item.filename}: ${item.original}`)
 	const outName = `s${slotIdx + 1}.jpg`
 	const outPath = join(frameDir, outName)
-	const ext = extname(inPath).toLowerCase()
-	if (!item.transform && (ext === ".jpg" || ext === ".jpeg")) {
-		await Bun.write(outPath, Bun.file(inPath))
-	} else {
-		await runCmd(["sips", "-Z", "2160", "-s", "format", "jpeg", "-s", "formatOptions", "92", ...sipsTransformArgs(item.transform), inPath, "--out", outPath])
-	}
+	await runCmd(["sips", "-Z", "2160", "-s", "format", "jpeg", "-s", "formatOptions", "92", ...sipsSrgbArgs(), ...sipsTransformArgs(item.transform), inPath, "--out", outPath])
 	return { src: `assets/frames/${String(frameIdx + 1).padStart(2, "0")}/${outName}`, kind: "photo" }
 }
 
@@ -352,14 +349,12 @@ const buildFrame = async (i: number) => {
 				i,
 				s
 			)
-			const fx = Math.round((x.focus?.x ?? 0.5) * 100)
-			const fy = Math.round((x.focus?.y ?? 0.5) * 100)
 			return {
 				src: resolved.src,
 				poster: resolved.kind === "video" ? `media/${m.view}` : undefined,
 				thumb: `media/${m.thumb}`,
 				kind: resolved.kind,
-				position: `${fx}% ${fy}%`,
+				position: formatObjectPosition(x.focus),
 				zoom: x.zoom && x.zoom > 1 ? x.zoom : undefined,
 				exposure: x.exposure && Math.abs(x.exposure) > 0.005 ? x.exposure : undefined,
 				speed: quality === "preview" && !resolved.preBaked && finalSpeed !== 1 ? finalSpeed : undefined,
@@ -399,15 +394,17 @@ const resolveStillExportSrc = async (item: LibraryItem, entry: FrameItem, tag: s
 		if (videoRel) {
 			const maxT = item.duration ? Math.max(0, item.duration - 0.04) : Math.max(0, entry.stillTime ?? 0)
 			const seekSec = Math.max(0, Math.min(entry.stillTime ?? 0, maxT))
+			const inVideo = join(mediaDir, videoRel)
+			const color = await planVideoSdrFilter(inVideo)
 			// Proxies already have item.transform baked in; only apply it when reading the untouched motion original.
 			const orient = videoRel === item.motion ? ffmpegTransformFilter(item.transform) : ""
 			const scale = quality === "full" ? "scale='min(2160,iw)':-2" : "scale='min(1600,iw)':-2"
-			const vf = [orient, scale].filter(Boolean).join(",")
+			const vf = [color.vf, orient, scale].filter(Boolean).join(",")
 			await runCmd([
 				"ffmpeg", "-y", "-v", "error",
-				"-hwaccel", "auto",
+				...color.inputArgs,
 				"-ss", seekSec.toFixed(3),
-				"-i", join(mediaDir, videoRel),
+				"-i", inVideo,
 				"-frames:v", "1",
 				"-vf", vf,
 				"-q:v", "2",
@@ -419,12 +416,7 @@ const resolveStillExportSrc = async (item: LibraryItem, entry: FrameItem, tag: s
 	}
 
 	const inPath = join(mediaDir, item.original)
-	const ext = extname(inPath).toLowerCase()
-	if (!item.transform && (ext === ".jpg" || ext === ".jpeg")) {
-		await Bun.write(outPath, Bun.file(inPath))
-	} else {
-		await runCmd(["sips", "-Z", "2160", "-s", "format", "jpeg", "-s", "formatOptions", "92", ...sipsTransformArgs(item.transform), inPath, "--out", outPath])
-	}
+	await runCmd(["sips", "-Z", "2160", "-s", "format", "jpeg", "-s", "formatOptions", "92", ...sipsSrgbArgs(), ...sipsTransformArgs(item.transform), inPath, "--out", outPath])
 	return `assets/burst/${outName}`
 }
 
@@ -439,11 +431,9 @@ const exportStillCard = async (card: BurstCard | undefined, tagPrefix: string, f
 		shown.map(async (x, s) => {
 			const m = byId.get(x.id)!
 			const src = await resolveStillExportSrc(m, x, `${tagPrefix}_s${s + 1}`)
-			const fx = Math.round((x.focus?.x ?? 0.5) * 100)
-			const fy = Math.round((x.focus?.y ?? 0.5) * 100)
 			return {
 				src,
-				position: `${fx}% ${fy}%`,
+				position: formatObjectPosition(x.focus),
 				zoom: x.zoom && x.zoom > 1 ? x.zoom : undefined,
 				exposure: x.exposure && Math.abs(x.exposure) > 0.005 ? x.exposure : undefined
 			}
@@ -507,20 +497,17 @@ const resolveIntroImageSrc = async (item: LibraryItem | undefined, tag: string, 
 	if (item.kind === "video") {
 		const videoRel = item.motion ?? item.proxy
 		if (videoRel) {
+			const inVideo = join(mediaDir, videoRel)
+			const color = await planVideoSdrFilter(inVideo)
 			const orient = videoRel === item.motion ? ffmpegTransformFilter(item.transform) : ""
-			const vf = [orient, "scale='min(1600,iw)':-2"].filter(Boolean).join(",")
-			await runCmd(["ffmpeg", "-y", "-v", "error", "-ss", "0", "-i", join(mediaDir, videoRel), "-frames:v", "1", "-vf", vf, "-q:v", "2", outPath])
+			const vf = [color.vf, orient, "scale='min(1600,iw)':-2"].filter(Boolean).join(",")
+			await runCmd(["ffmpeg", "-y", "-v", "error", ...color.inputArgs, "-ss", "0", "-i", inVideo, "-frames:v", "1", "-vf", vf, "-q:v", "2", outPath])
 			if (existsSync(outPath)) return `assets/intro/${outName}`
 		}
 		return `media/${item.view}`
 	}
 	const inPath = join(mediaDir, item.original)
-	const ext = extname(inPath).toLowerCase()
-	if (!item.transform && (ext === ".jpg" || ext === ".jpeg")) {
-		await Bun.write(outPath, Bun.file(inPath))
-	} else {
-		await runCmd(["sips", "-Z", "1600", "-s", "format", "jpeg", "-s", "formatOptions", "92", ...sipsTransformArgs(item.transform), inPath, "--out", outPath])
-	}
+	await runCmd(["sips", "-Z", "1600", "-s", "format", "jpeg", "-s", "formatOptions", "92", ...sipsSrgbArgs(), ...sipsTransformArgs(item.transform), inPath, "--out", outPath])
 	return `assets/intro/${outName}`
 }
 

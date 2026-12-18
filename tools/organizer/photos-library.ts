@@ -6,6 +6,7 @@ import { Database } from "bun:sqlite"
 import { existsSync, mkdirSync, readdirSync, renameSync, rmSync, statSync } from "node:fs"
 import { homedir } from "node:os"
 import { extname, join } from "node:path"
+import { planVideoSdrFilter, sipsSrgbArgs } from "./color"
 import { readPhotosOrientations, relativeTransform, sipsTransformArgs } from "./orientation"
 import { exportEditedAsset, findAdjustedDerivative, findRenderedFiles, readPhotosEdits } from "./photos-edits"
 import type { LibraryItem, MediaKind, NearbyPhotosResponse, YearPhotoItem, YearPhotosResponse } from "./src/lib/types"
@@ -643,10 +644,13 @@ export const importSinglePhoto = async (uuidRaw: string, mediaDir: string, album
 				item.fps = await probeFps(abs(item.motion))
 				item.frameTimes = await probeFrameTimes(abs(item.motion), item.duration)
 				if (!existsSync(abs(item.proxy))) {
+					const color = await planVideoSdrFilter(abs(item.motion))
+					const vf = [color.vf, "scale=1280:1280:force_original_aspect_ratio=decrease:force_divisible_by=2", "format=yuv420p"].filter(Boolean).join(",")
 					await runCmd([
-						"ffmpeg", "-y", "-v", "error", "-i", abs(item.motion),
-						"-vf", "scale=1280:1280:force_original_aspect_ratio=decrease:force_divisible_by=2,format=yuv420p",
-						"-c:v", "libx264", "-preset", "veryfast", "-crf", "24", "-c:a", "aac", "-b:a", "128k", "-movflags", "+faststart",
+						"ffmpeg", "-y", "-v", "error", ...color.inputArgs, "-i", abs(item.motion),
+						"-vf", vf, "-fps_mode", "passthrough",
+						"-c:v", "libx264", "-preset", "veryfast", "-crf", "24", "-pix_fmt", "yuv420p", ...color.outputArgs,
+						"-c:a", "aac", "-b:a", "128k", "-movflags", "+faststart",
 						abs(item.proxy)
 					])
 				}
@@ -655,13 +659,15 @@ export const importSinglePhoto = async (uuidRaw: string, mediaDir: string, album
 			for (const [rel, size] of [[item.thumb, 480], [item.view, 1600]] as const) {
 				if (existsSync(abs(rel))) continue
 				if (kind === "video") {
+					const color = await planVideoSdrFilter(abs(item.original))
+					const vf = [color.vf, `scale=${size}:${size}:force_original_aspect_ratio=decrease`].filter(Boolean).join(",")
 					await runCmd([
-						"ffmpeg", "-y", "-v", "error", "-i", abs(item.original),
-						"-frames:v", "1", "-vf", `scale=${size}:${size}:force_original_aspect_ratio=decrease`, "-q:v", "3",
+						"ffmpeg", "-y", "-v", "error", ...color.inputArgs, "-i", abs(item.original),
+						"-frames:v", "1", "-vf", vf, "-q:v", "3",
 						abs(rel)
 					])
 				} else {
-					await runCmd(["sips", "-s", "format", "jpeg", "-s", "formatOptions", "82", "-Z", String(size), abs(item.original), "--out", abs(rel)])
+					await runCmd(["sips", "-s", "format", "jpeg", "-s", "formatOptions", "82", "-Z", String(size), ...sipsSrgbArgs(), abs(item.original), "--out", abs(rel)])
 				}
 			}
 
