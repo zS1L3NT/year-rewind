@@ -295,6 +295,7 @@ const buildLiveManifestJs = async () => {
 						kind: useVideo ? "video" : "photo",
 						position: `${fx}% ${fy}%`,
 						zoom: x.zoom && x.zoom > 1 ? x.zoom : undefined,
+						exposure: x.exposure && Math.abs(x.exposure) > 0.005 ? x.exposure : undefined,
 						speed: !interpRel && useVideo && effectiveSpeed && effectiveSpeed !== 1 ? effectiveSpeed : undefined,
 						trimStart: !interpRel && useVideo ? (x.trim?.start ?? 0) : 0
 					}
@@ -332,7 +333,8 @@ const buildLiveManifestJs = async () => {
 			return {
 				src,
 				position: `${fx}% ${fy}%`,
-				zoom: x.zoom && x.zoom > 1 ? x.zoom : undefined
+				zoom: x.zoom && x.zoom > 1 ? x.zoom : undefined,
+				exposure: x.exposure && Math.abs(x.exposure) > 0.005 ? x.exposure : undefined
 			}
 		})
 		return {

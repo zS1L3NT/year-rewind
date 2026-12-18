@@ -4,7 +4,7 @@ import { burstStillUrl } from "@/lib/burst"
 import { computePanOverflow, layoutCapacity, resolveLayout } from "@/lib/layouts"
 import { analyzeFrameTiming } from "@/lib/rewindTiming"
 import type { BubbleConfig, Frame, FrameItem, LibraryItem } from "@/lib/types"
-import { clamp, cn, mediaSrc, round3 } from "@/lib/utils"
+import { clamp, cn, exposureFilter, mediaSrc, round3 } from "@/lib/utils"
 
 interface FrameCanvasProps {
 	frame: Frame
@@ -41,7 +41,8 @@ const mediaStyle = (item: FrameItem): React.CSSProperties => {
 	return {
 		objectPosition: pos,
 		transformOrigin: pos,
-		transform: zoom > 1 ? `scale(${zoom})` : undefined
+		transform: zoom > 1 ? `scale(${zoom})` : undefined,
+		filter: exposureFilter(item.exposure)
 	}
 }
 

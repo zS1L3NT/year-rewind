@@ -792,6 +792,21 @@ export function App() {
 		[mutate]
 	)
 
+	const handleUpdateExposure = useCallback(
+		(idx: number, slotIdx: number, exposure: number | undefined, skipHistory = false) => {
+			mutate(
+				draft => {
+					const item = draft.frames[idx]?.items[slotIdx]
+					if (!item) return
+					if (exposure && Math.abs(exposure) > 0.005) item.exposure = exposure
+					else delete item.exposure
+				},
+				{ skipHistory }
+			)
+		},
+		[mutate]
+	)
+
 	// Single undo step for resetting both focus and zoom on one clip.
 	const handleResetClipFraming = useCallback(
 		(idx: number, slotIdx: number) => {
@@ -1491,6 +1506,7 @@ export function App() {
 								onSetLayout={handleSetLayout}
 								onUpdateFocus={handleUpdateFocus}
 								onUpdateZoom={handleUpdateZoom}
+								onUpdateExposure={handleUpdateExposure}
 								onResetClipFraming={handleResetClipFraming}
 								onUpdateBubble={handleUpdateBubble}
 								onSwapMain={handleSwapMain}

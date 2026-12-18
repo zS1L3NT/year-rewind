@@ -9,3 +9,5 @@ export const round2 = (v: number) => Math.round(v * 100) / 100
 export const pad = (n: number) => String(n).padStart(2, "0")
 export const clock = (s: number) => `${Math.floor(s / 60)}:${pad(Math.round(s % 60))}`
 export const mediaSrc = (rel: string) => `/media/${rel.split("/").map(encodeURIComponent).join("/")}`
+export const exposureFilter = (ev?: number) => (ev && Math.abs(ev) > 0.005 ? `brightness(${(2 ** (ev / 2.2)).toFixed(3)})` : undefined)
+export const formatExposure = (ev = 0) => `${ev > 0 ? "+" : ""}${ev.toFixed(2)} EV`

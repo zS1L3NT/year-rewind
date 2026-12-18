@@ -35,6 +35,7 @@ import {
 	RotateCcw,
 	Scissors,
 	Sparkles,
+	SunMedium,
 	Trash2,
 	Undo2,
 	X,
@@ -77,7 +78,7 @@ import {
 import { smoothSeek } from "@/lib/seek"
 import { BURST, CLOSING, type BubbleConfig, type Frame, type FrameItem, type FrameKey, type ItemPlacement, type LibraryItem, type NormalizedBurst, type Plan, type UnplaceScope } from "@/lib/types"
 import { useFlipSort } from "@/lib/useFlipSort"
-import { clamp, cn, mediaSrc, pad, round2 } from "@/lib/utils"
+import { clamp, cn, formatExposure, mediaSrc, pad, round2 } from "@/lib/utils"
 import { BurstOrderView } from "./BurstOrderView"
 import type { BurstSelection } from "./BurstStagePreview"
 import { clampBubble, FrameCanvas } from "./FrameCanvas"
@@ -120,6 +121,7 @@ interface FrameEditorProps {
 	onSetLayout: (idx: number, kind: string) => void
 	onUpdateFocus: (idx: number, slotIdx: number, focus: { x: number; y: number } | undefined) => void
 	onUpdateZoom: (idx: number, slotIdx: number, zoom: number | undefined, skipHistory?: boolean) => void
+	onUpdateExposure: (idx: number, slotIdx: number, exposure: number | undefined, skipHistory?: boolean) => void
 	onResetClipFraming: (idx: number, slotIdx: number) => void
 	onUpdateBubble: (idx: number, bubbleIdx: number, bubble: BubbleConfig, kind: string, allBubbles: BubbleConfig[], skipHistory?: boolean) => void
 	onSwapMain: (idx: number, slotIdx: number) => void
@@ -175,6 +177,7 @@ export function FrameEditor({
 	onSetLayout,
 	onUpdateFocus,
 	onUpdateZoom,
+	onUpdateExposure,
 	onResetClipFraming,
 	onUpdateBubble,
 	onSwapMain,
@@ -1684,6 +1687,12 @@ export function FrameEditor({
 																	{Math.round(x.zoom * 100)}%
 																</span>
 															)}
+															{x.exposure && Math.abs(x.exposure) > 0.005 && (
+																<span className="inline-flex items-center gap-0.5 rounded border px-1 py-0.5 font-mono text-[9px] leading-none border-zinc-700 bg-zinc-800/80 text-zinc-200">
+																	<SunMedium className="h-2.5 w-2.5" />
+																	{formatExposure(x.exposure)}
+																</span>
+															)}
 														</div>
 													</div>
 												</button>
@@ -2191,6 +2200,59 @@ export function FrameEditor({
 													</div>
 												</div>
 											</div>
+										</div>
+									)
+								})()}
+
+								{/* Exposure — available for both videos and photos */}
+								{(() => {
+									const exposure = selectedEntry.exposure ?? 0
+									const exposureModified = Math.abs(exposure) > 0.005
+									return (
+										<div className="mt-3 space-y-2 border-t border-border/70 pt-3">
+											<div className="flex min-h-5 items-center justify-between gap-2">
+												<span className="flex items-center gap-1.5 text-[11px] font-semibold text-foreground">
+													<SunMedium className="h-3.5 w-3.5 text-muted-foreground" />
+													Exposure
+												</span>
+												<div className="flex items-center gap-1.5">
+													<button
+														type="button"
+														disabled={!exposureModified}
+														tabIndex={exposureModified ? 0 : -1}
+														aria-hidden={!exposureModified}
+														onClick={() => onUpdateExposure(frameIdx, selectedSlot, undefined)}
+														title="Reset exposure"
+														className={cn(
+															"inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[10px] text-muted-foreground transition-opacity duration-150 hover:bg-accent hover:text-foreground cursor-pointer",
+															exposureModified ? "opacity-100" : "pointer-events-none opacity-0"
+														)}
+													>
+														<RotateCcw className="h-2.5 w-2.5" />
+														Reset
+													</button>
+													<span className="font-mono text-[11px] text-foreground tabular-nums">
+														{formatExposure(exposure)}
+													</span>
+												</div>
+											</div>
+											<Slider
+												centered
+												aria-label="Clip exposure"
+												min={-2}
+												max={2}
+												step={0.05}
+												value={[exposure]}
+												onValueChange={([v]) => {
+													const skip = sliderDraggingRef.current
+													sliderDraggingRef.current = true
+													const next = Math.abs(v) < 0.025 ? undefined : round2(v)
+													onUpdateExposure(frameIdx, selectedSlot, next, skip)
+												}}
+												onValueCommit={() => {
+													sliderDraggingRef.current = false
+												}}
+											/>
 										</div>
 									)
 								})()}

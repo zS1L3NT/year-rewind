@@ -1251,6 +1251,7 @@
           parts.push(`transform-origin:${item.position}`);
         }
         if (item.zoom && item.zoom > 1) parts.push(`transform:scale(${item.zoom})`);
+        if (item.exposure && Math.abs(item.exposure) > 0.005) parts.push(`filter:brightness(${(2 ** (item.exposure / 2.2)).toFixed(3)})`);
         const styleAttr = parts.length ? ` style="${parts.join(";")}"` : "";
         const isVideo = item.kind === "video" || /\.(mp4|mov)$/i.test(item.src);
         if (isVideo) {

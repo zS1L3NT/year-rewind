@@ -20,6 +20,7 @@ import {
 	Sparkles,
 	Split,
 	Square,
+	SunMedium,
 	Trash2,
 	X,
 	ZoomIn
@@ -41,7 +42,7 @@ import { bubbleIndexForSlot, defaultBubbles, isBubbleLayout, resolveLayout, slot
 import { OUTRO_BEATS, RAPID_BEATS } from "@/lib/rewindTiming"
 import type { BurstCard, BurstPatternId, BurstPlacement, Frame, ItemPlacement, LibraryItem, NormalizedBurst } from "@/lib/types"
 import { useFlipSort } from "@/lib/useFlipSort"
-import { cn, pad, round2 } from "@/lib/utils"
+import { cn, formatExposure, pad, round2 } from "@/lib/utils"
 import { BurstPatternPanel, type BurstSelection, BurstStageCanvas } from "./BurstStagePreview"
 import { clampBubble, FrameCanvas } from "./FrameCanvas"
 import { LayoutPicker } from "./LayoutPicker"
@@ -889,6 +890,12 @@ export function BurstOrderView({
 																		{Math.round(x.zoom * 100)}%
 																	</span>
 																)}
+																{x.exposure && Math.abs(x.exposure) > 0.005 && (
+																	<span className="inline-flex items-center gap-0.5 rounded border border-zinc-700 bg-zinc-800/80 px-1 py-0.5 font-mono text-[9px] leading-none text-zinc-200">
+																		<SunMedium className="h-2.5 w-2.5" />
+																		{formatExposure(x.exposure)}
+																	</span>
+																)}
 																{mainFrameIdx !== undefined && (
 																	<span
 																		title={`Also in Frame ${pad(mainFrameIdx + 1)}`}
@@ -1199,6 +1206,68 @@ export function BurstOrderView({
 									/>
 								</div>
 							)}
+
+							{/* Exposure */}
+							{(() => {
+								const exposure = activeEntry.exposure ?? 0
+								const exposureModified = Math.abs(exposure) > 0.005
+								return (
+									<div className="mt-3 space-y-2 border-t border-border/70 pt-3">
+										<div className="flex min-h-5 items-center justify-between gap-2">
+											<span className="flex items-center gap-1.5 text-[11px] font-semibold text-foreground">
+												<SunMedium className="h-3.5 w-3.5 text-muted-foreground" />
+												Exposure
+											</span>
+											<div className="flex items-center gap-1.5">
+												<button
+													type="button"
+													disabled={!exposureModified}
+													tabIndex={exposureModified ? 0 : -1}
+													aria-hidden={!exposureModified}
+													onClick={() =>
+														updateSelectedCard(card => {
+															const item = card.items[selectedSlot]
+															if (item) delete item.exposure
+														})
+													}
+													title="Reset exposure"
+													className={cn(
+														"inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[10px] text-muted-foreground transition-opacity duration-150 hover:bg-accent hover:text-foreground cursor-pointer",
+														exposureModified ? "opacity-100" : "pointer-events-none opacity-0"
+													)}
+												>
+													<RotateCcw className="h-2.5 w-2.5" />
+													Reset
+												</button>
+												<span className="font-mono text-[11px] text-foreground tabular-nums">
+													{formatExposure(exposure)}
+												</span>
+											</div>
+										</div>
+										<Slider
+											centered
+											aria-label="Image exposure"
+											min={-2}
+											max={2}
+											step={0.05}
+											value={[exposure]}
+											onValueChange={([v]) => {
+												const skip = sliderDraggingRef.current
+												sliderDraggingRef.current = true
+												updateSelectedCard(card => {
+													const item = card.items[selectedSlot]
+													if (!item) return
+													if (Math.abs(v) < 0.025) delete item.exposure
+													else item.exposure = round2(v)
+												}, skip)
+											}}
+											onValueCommit={() => {
+												sliderDraggingRef.current = false
+											}}
+										/>
+									</div>
+								)
+							})()}
 						</div>
 					)}
 

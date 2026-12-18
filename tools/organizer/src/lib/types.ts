@@ -45,6 +45,8 @@ export interface FrameItem {
 	id: string
 	focus?: { x: number; y: number }
 	zoom?: number
+	/** Exposure adjustment in EV stops (-2 to +2; omitted when 0) */
+	exposure?: number
 	trim?: { start: number; end: number }
 	still?: boolean
 	/** Synthesize in-between images with AI frame interpolation so the clip fills every video frame of its beat */

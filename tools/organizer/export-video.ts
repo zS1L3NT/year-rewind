@@ -318,6 +318,7 @@ const mainFrames = new Array<{
 		kind: "photo" | "video"
 		position?: string
 		zoom?: number
+		exposure?: number
 		speed?: number
 		trimStart?: number
 	}[]
@@ -360,6 +361,7 @@ const buildFrame = async (i: number) => {
 				kind: resolved.kind,
 				position: `${fx}% ${fy}%`,
 				zoom: x.zoom && x.zoom > 1 ? x.zoom : undefined,
+				exposure: x.exposure && Math.abs(x.exposure) > 0.005 ? x.exposure : undefined,
 				speed: quality === "preview" && !resolved.preBaked && finalSpeed !== 1 ? finalSpeed : undefined,
 				trimStart: quality === "preview" && !resolved.preBaked && resolved.kind === "video" ? (x.trim?.start ?? 0) : 0
 			}
@@ -442,7 +444,8 @@ const exportStillCard = async (card: BurstCard | undefined, tagPrefix: string, f
 			return {
 				src,
 				position: `${fx}% ${fy}%`,
-				zoom: x.zoom && x.zoom > 1 ? x.zoom : undefined
+				zoom: x.zoom && x.zoom > 1 ? x.zoom : undefined,
+				exposure: x.exposure && Math.abs(x.exposure) > 0.005 ? x.exposure : undefined
 			}
 		})
 	)
