@@ -334,7 +334,7 @@ const buildFrame = async (i: number) => {
 	const shown = f.items.filter(x => byId.has(x.id)).slice(0, layoutCapacity(kind))
 	const timing = analyzeFrameTiming(f, byId, i)
 	const firstLib = shown[0] ? byId.get(shown[0].id) : undefined
-	const { date, capturedAt } = formatDate(firstLib?.date)
+	const { date, capturedAt } = formatDate(f.date ?? firstLib?.date)
 
 	const mappedItems = await Promise.all(
 		shown.map(async (x, s) => {

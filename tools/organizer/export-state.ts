@@ -2,6 +2,7 @@
 import { createHash } from "node:crypto"
 import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
+import { formatFullDate, toLocalDateKey } from "./src/lib/frameDates"
 import type { LibraryItem } from "./src/lib/types"
 
 export interface LastExportMeta {
@@ -19,12 +20,11 @@ export const formatExportFilename = (year: string, date = new Date()) =>
 	`${year}_rewind_${date.getFullYear()}${pad2(date.getMonth() + 1)}${pad2(date.getDate())}_${pad2(date.getHours())}${pad2(date.getMinutes())}${pad2(date.getSeconds())}.mp4`
 
 export const formatLocalDateMeta = (iso: string | undefined, year: string) => {
-	if (!iso) return { date: year, capturedAt: `${year}-06-15` }
-	const d = new Date(iso)
-	if (Number.isNaN(d.getTime())) return { date: year, capturedAt: `${year}-06-15` }
+	const key = toLocalDateKey(iso)
+	if (!key) return { date: year, capturedAt: `${year}-06-15` }
 	return {
-		date: d.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }),
-		capturedAt: `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`
+		date: formatFullDate(key, year),
+		capturedAt: key
 	}
 }
 

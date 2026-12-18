@@ -8,6 +8,7 @@ interface LiquidGlassChromeProps {
 	activeIndex: number
 	byId: Map<string, LibraryItem>
 	canvasWidth?: number
+	year?: string
 	yearShort?: string
 	playing?: boolean
 }
@@ -24,7 +25,8 @@ export function LiquidGlassChrome({
 	activeIndex,
 	byId,
 	canvasWidth,
-	yearShort = "'26",
+	year = "2026",
+	yearShort,
 	playing = false
 }: LiquidGlassChromeProps) {
 	const hostRef = useRef<HTMLDivElement>(null)
@@ -55,7 +57,8 @@ export function LiquidGlassChrome({
 	const frame = frames[activeIndex]
 	if (!frame) return null
 
-	const { dateLabel, yearProgress } = frameDateMeta(frame, byId, activeIndex)
+	const { dateLabel, yearProgress } = frameDateMeta(frame, byId, activeIndex, year)
+	const resolvedYearShort = yearShort ?? `'${year.slice(-2)}`
 	const title = frame.title?.trim() || "Singapore"
 
 	// Mirror src/2026/index.html's exact GPU filmstrip geometry:
@@ -172,7 +175,7 @@ export function LiquidGlassChrome({
 						<div style={{ fontSize: 17, fontWeight: 500, color: "rgba(255,255,255,0.72)", marginTop: 2 }}>{dateLabel}</div>
 					</div>
 					<div style={{ fontSize: 21, fontWeight: 600, letterSpacing: "-0.03em", opacity: 0.88, width: 42, textAlign: "right" }}>
-						{yearShort}
+						{resolvedYearShort}
 					</div>
 				</div>
 

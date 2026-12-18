@@ -272,7 +272,7 @@ const buildLiveManifestJs = async () => {
 			const shown = f.items.filter(x => byId.has(x.id)).slice(0, layoutCapacity(kind))
 			const timing = analyzeFrameTiming(f, byId, frameIdx)
 			const firstLib = shown[0] ? byId.get(shown[0].id) : undefined
-			const { date, capturedAt } = formatDate(firstLib?.date)
+			const { date, capturedAt } = formatDate(f.date ?? firstLib?.date)
 
 			const items = await Promise.all(
 				shown.map(async (x, slotIdx) => {

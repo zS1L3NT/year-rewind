@@ -709,6 +709,18 @@ export function App() {
 		[mutate]
 	)
 
+	const handleSetFrameDate = useCallback(
+		(idx: number, date: string | undefined) => {
+			mutate(draft => {
+				const frame = draft.frames[idx]
+				if (!frame) return
+				if (date) frame.date = date
+				else delete frame.date
+			})
+		},
+		[mutate]
+	)
+
 	const handleUpdateText = useCallback(
 		(key: FrameKey, field: "title" | "notes", value: string) => {
 			const skip = textDirtyRef.current
@@ -1475,6 +1487,7 @@ export function App() {
 								onFrameOp={handleFrameOp}
 								onReorderFrame={handleReorderFrame}
 								onUpdateText={handleUpdateText}
+								onSetFrameDate={handleSetFrameDate}
 								onSetLayout={handleSetLayout}
 								onUpdateFocus={handleUpdateFocus}
 								onUpdateZoom={handleUpdateZoom}

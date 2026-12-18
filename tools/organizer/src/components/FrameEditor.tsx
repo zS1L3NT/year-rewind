@@ -5,6 +5,8 @@ import {
 	ArrowLeft,
 	ArrowLeftRight,
 	ArrowUp,
+	Calendar,
+	CalendarClock,
 	Check,
 	CheckCircle2,
 	ChevronDown,
@@ -59,6 +61,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { Slider } from "@/components/ui/slider"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { allBurstItems, BURST_CLOSING_TARGET, BURST_MAIN_TARGET, normalizeBurst } from "@/lib/burst"
+import { analyzeTimelineDates, formatFullDate, formatOutlierReason, formatShortDate } from "@/lib/frameDates"
 import { bubbleIndexForSlot, layoutCapacity, resolveLayout, slotRole } from "@/lib/layouts"
 import {
 	analyzeFrameTiming,
@@ -113,6 +116,7 @@ interface FrameEditorProps {
 	onFrameOp: (op: "earlier" | "later" | "insert" | "delete", idx: number) => void
 	onReorderFrame: (fromIdx: number, toIdx: number) => void
 	onUpdateText: (key: FrameKey, field: "title" | "notes", value: string) => void
+	onSetFrameDate: (idx: number, date: string | undefined) => void
 	onSetLayout: (idx: number, kind: string) => void
 	onUpdateFocus: (idx: number, slotIdx: number, focus: { x: number; y: number } | undefined) => void
 	onUpdateZoom: (idx: number, slotIdx: number, zoom: number | undefined, skipHistory?: boolean) => void
@@ -167,6 +171,7 @@ export function FrameEditor({
 	onFrameOp,
 	onReorderFrame,
 	onUpdateText,
+	onSetFrameDate,
 	onSetLayout,
 	onUpdateFocus,
 	onUpdateZoom,
@@ -244,6 +249,12 @@ export function FrameEditor({
 		() => plan.frames.map((f, i) => analyzeFrameTiming(f, byId, i).hasJudder),
 		[plan.frames, byId]
 	)
+	const timelineTarget = plan.target ?? MAIN_BEATS.length
+	const dateAnalysis = useMemo(
+		() => analyzeTimelineDates(plan.frames, byId, timelineTarget, year),
+		[plan.frames, byId, timelineTarget, year]
+	)
+	const activeDateInfo = !isBurst && frameIdx >= 0 ? dateAnalysis.frames[frameIdx] : undefined
 	const frameObj: Frame | null = !isBurst ? (plan.frames[frameIdx] ?? null) : null
 	const selectedBurstCard =
 		isBurst && burstSelection
@@ -959,6 +970,132 @@ export function FrameEditor({
 					/>
 				)}
 
+				{/* Frame Date Picker (for multi-date frames & custom overlay date overrides) */}
+				{!isBurst && frameObj && activeDateInfo && (
+					<Popover>
+						<PopoverTrigger asChild>
+							<Button
+								variant="ghost"
+								size="sm"
+								title={
+									activeDateInfo.outOfOrder
+										? formatOutlierReason(activeDateInfo)
+										: activeDateInfo.isCustom
+											? "Custom overlay date — click to change or reset"
+											: activeDateInfo.hasMultipleDates
+												? `Frame clips span ${activeDateInfo.itemDates.length} dates — click to pick overlay date`
+												: "Overlay date — click to override"
+								}
+								className={cn(
+									"shrink-0 border font-mono text-xs tabular-nums",
+									activeDateInfo.outOfOrder
+										? "border-amber-400/50 bg-amber-500/15 text-amber-300 hover:bg-amber-500/25 hover:text-amber-200"
+										: activeDateInfo.isCustom
+											? "border-sky-400/45 bg-sky-500/15 text-sky-300 hover:bg-sky-500/25 hover:text-sky-200"
+											: "border-border bg-secondary/60 text-muted-foreground hover:text-foreground"
+								)}
+							>
+								{activeDateInfo.outOfOrder ? <CalendarClock className="h-3.5 w-3.5" /> : <Calendar className="h-3.5 w-3.5" />}
+								<span>{formatFullDate(activeDateInfo.dateKey, year)}</span>
+								{activeDateInfo.hasMultipleDates && (
+									<span className="rounded bg-white/10 px-1 py-0.2 text-[10px] font-semibold">
+										{activeDateInfo.itemDates.length}
+									</span>
+								)}
+							</Button>
+						</PopoverTrigger>
+						<PopoverContent align="start" className="w-72 space-y-3 p-3">
+							<div className="flex items-center justify-between gap-2">
+								<div>
+									<div className="text-xs font-semibold text-foreground">Overlay & Scrubber Date</div>
+									<div className="text-[11px] text-muted-foreground">
+										{activeDateInfo.isCustom ? "Custom date override" : "Auto from first clip"}
+									</div>
+								</div>
+								{activeDateInfo.isCustom && (
+									<Button
+										variant="ghost"
+										size="sm"
+										onClick={() => onSetFrameDate(frameIdx, undefined)}
+										className="h-7 px-2 text-[11px] text-muted-foreground hover:text-foreground"
+									>
+										<RotateCcw className="h-3 w-3" />
+										Reset
+									</Button>
+								)}
+							</div>
+
+							{activeDateInfo.outOfOrder && (
+								<div className="flex items-start gap-1.5 rounded-lg border border-amber-400/35 bg-amber-500/10 p-2 text-[11px] text-amber-200">
+									<CalendarClock className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-300" />
+									<span>{formatOutlierReason(activeDateInfo)}</span>
+								</div>
+							)}
+
+							{activeDateInfo.itemDates.length > 0 && (
+								<div className="space-y-1.5">
+									<div className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+										From items in this frame
+									</div>
+									<div className="flex flex-wrap gap-1.5">
+										{activeDateInfo.itemDates.map(d => {
+											const isActive = activeDateInfo.dateKey === d
+											const isAuto = activeDateInfo.autoDateKey === d
+											const fitsWindow =
+												(!activeDateInfo.prevInOrder || d >= activeDateInfo.prevInOrder.dateKey) &&
+												(!activeDateInfo.nextInOrder || d <= activeDateInfo.nextInOrder.dateKey)
+											return (
+												<button
+													key={d}
+													type="button"
+													aria-pressed={isActive}
+													onClick={() => onSetFrameDate(frameIdx, isAuto ? undefined : d)}
+													title={
+														isAuto
+															? `${formatFullDate(d, year)} (first clip default)`
+															: `${formatFullDate(d, year)}${activeDateInfo.outOfOrder && fitsWindow ? " — fits timeline order" : ""}`
+													}
+													className={cn(
+														"pressable inline-flex items-center gap-1 rounded-md border px-2 py-1 font-mono text-[11px] tabular-nums cursor-pointer",
+														isActive
+															? "border-primary bg-primary/15 text-primary"
+															: activeDateInfo.outOfOrder && fitsWindow
+																? "border-emerald-400/45 bg-emerald-500/10 text-emerald-300 hover:bg-emerald-500/20"
+																: "border-border bg-secondary/60 text-foreground hover:border-zinc-500"
+													)}
+												>
+													<span>{formatShortDate(d)}</span>
+													{isAuto && <span className="text-[9px] opacity-60">auto</span>}
+													{!isActive && activeDateInfo.outOfOrder && fitsWindow && (
+														<Check className="h-3 w-3 text-emerald-400" />
+													)}
+												</button>
+											)
+										})}
+									</div>
+								</div>
+							)}
+
+							<div className="space-y-1.5">
+								<label htmlFor="frame-date-input" className="block text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+									Custom date
+								</label>
+								<input
+									id="frame-date-input"
+									type="date"
+									value={activeDateInfo.dateKey ?? ""}
+									onChange={e => {
+										const v = e.target.value
+										if (!v) onSetFrameDate(frameIdx, undefined)
+										else onSetFrameDate(frameIdx, v === activeDateInfo.autoDateKey ? undefined : v)
+									}}
+									className="w-full rounded-md border border-border bg-background px-2.5 py-1.5 font-mono text-xs text-foreground [color-scheme:dark] focus:border-primary focus:outline-none"
+								/>
+							</div>
+						</PopoverContent>
+					</Popover>
+				)}
+
 				{/* Done Checkmark Toggle (Main Timeline & Burst Studio) */}
 				{((!isBurst && frameObj) || (isBurst && selectedBurstCard)) && (() => {
 					const isDone = Boolean(isBurst ? selectedBurstCard?.done : frameObj?.done)
@@ -1223,8 +1360,24 @@ export function FrameEditor({
 														</span>
 														{f.done && <CheckCircle2 className="h-3 w-3 shrink-0 text-emerald-400" />}
 														{conflict && <AlertTriangle className="h-3 w-3 shrink-0 text-warning" />}
+														{dateAnalysis.frames[i]?.outOfOrder && (
+															<span title={formatOutlierReason(dateAnalysis.frames[i])} className="inline-flex">
+																<CalendarClock className="h-3 w-3 shrink-0 text-amber-400" />
+															</span>
+														)}
 													</span>
-													<span className="text-[10px] text-muted-foreground tabular-nums">{f.items.length}</span>
+													<span
+														className={cn(
+															"font-mono text-[10px] tabular-nums",
+															dateAnalysis.frames[i]?.outOfOrder
+																? "font-semibold text-amber-300"
+																: dateAnalysis.frames[i]?.isCustom
+																	? "text-sky-300"
+																	: "text-muted-foreground"
+														)}
+													>
+														{formatShortDate(dateAnalysis.frames[i]?.dateKey) || f.items.length}
+													</span>
 												</div>
 												<div className="truncate text-[11px] text-muted-foreground">{f.title || "Untitled"}</div>
 											</div>
@@ -2160,6 +2313,7 @@ export function FrameEditor({
 												activeIndex={frameIdx}
 												byId={byId}
 												canvasWidth={fittedCanvasWidth}
+												year={year}
 												playing={playing}
 											/>
 										)}

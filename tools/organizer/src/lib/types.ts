@@ -60,6 +60,8 @@ export interface Frame {
 	notes: string
 	items: FrameItem[]
 	layout?: FrameLayout
+	/** Optional local calendar date override ("YYYY-MM-DD") for the top overlay and Year Scrubber */
+	date?: string
 	done?: boolean
 	[key: string]: unknown
 }

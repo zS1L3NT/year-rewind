@@ -1,4 +1,4 @@
-import { AlertTriangle, CheckCircle2, Crown, Film, MapPin, Sparkles, User } from "lucide-react"
+import { AlertTriangle, CalendarClock, CheckCircle2, Crown, Film, MapPin, Sparkles, User } from "lucide-react"
 import { useMemo, useState } from "react"
 import {
 	BURST_CARD_H,
@@ -10,6 +10,7 @@ import {
 	normalizeBurst,
 	sortBurstCardsByDate
 } from "@/lib/burst"
+import { analyzeTimelineDates, formatOutlierReason, formatShortDate } from "@/lib/frameDates"
 import {
 	DEFAULT_AVATAR_FOCUS,
 	DEFAULT_AVATAR_ZOOM,
@@ -74,6 +75,7 @@ export function FrameBoard({
 	const [dragBurst, setDragBurst] = useState<DragBurstPayload | null>(null)
 	const [burstDropHint, setBurstDropHint] = useState<BurstDropHint | null>(null)
 	const [burstDropGroup, setBurstDropGroup] = useState<"main" | "closing" | null>(null)
+	const [showDateCurve, setShowDateCurve] = useState(false)
 
 	const target = plan.target ?? MAIN_BEATS.length
 	const burst = useMemo(() => normalizeBurst(plan.burst), [plan.burst])
@@ -81,6 +83,10 @@ export function FrameBoard({
 	const judderByFrame = useMemo(
 		() => plan.frames.map((f, i) => analyzeFrameTiming(f, byId, i).hasJudder),
 		[plan.frames, byId]
+	)
+	const dateAnalysis = useMemo(
+		() => analyzeTimelineDates(plan.frames, byId, target, year),
+		[plan.frames, byId, target, year]
 	)
 	const filledCount = plan.frames.filter(f => f.items.length > 0).length
 	const doneCount = plan.frames.filter(f => f.done).length
@@ -481,14 +487,123 @@ export function FrameBoard({
 						{filledCount}/{plan.frames.length} frames
 						{doneCount > 0 ? ` · ${doneCount} done` : ""}
 					</span>
+					<button
+						type="button"
+						aria-pressed={showDateCurve}
+						onClick={() => setShowDateCurve(v => !v)}
+						title={
+							dateAnalysis.outlierIndices.length > 0
+								? `${dateAnalysis.outlierIndices.length} frame${dateAnalysis.outlierIndices.length === 1 ? "" : "s"} out of date order — click to ${showDateCurve ? "hide" : "inspect"} date curve`
+								: `All frame dates are in order — click to ${showDateCurve ? "hide" : "inspect"} date curve`
+						}
+						className={cn(
+							"pressable inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-medium transition-colors cursor-pointer",
+							dateAnalysis.outlierIndices.length > 0
+								? "border-amber-400/45 bg-amber-500/15 text-amber-300 hover:bg-amber-500/25"
+								: "border-border/70 bg-secondary/50 text-muted-foreground hover:text-foreground",
+							showDateCurve && "ring-1 ring-amber-400/40"
+						)}
+					>
+						<CalendarClock className="h-3 w-3" />
+						<span className="tabular-nums">
+							{dateAnalysis.outlierIndices.length > 0
+								? `${dateAnalysis.outlierIndices.length} date ${dateAnalysis.outlierIndices.length === 1 ? "jump" : "jumps"}`
+								: "Dates in order"}
+						</span>
+					</button>
 					<span className="ml-auto font-mono text-[11px] text-muted-foreground tabular-nums">{MAIN_BEATS[0].toFixed(1)}s – {RAPID_BEATS[0].toFixed(1)}s</span>
 				</div>
+
+				{showDateCurve && (() => {
+					const activeCount = Math.min(plan.frames.length, target)
+					const points = dateAnalysis.frames.slice(0, activeCount)
+					const svgPoints = points
+						.map((info, idx) => {
+							if (info.yearProgress === null) return null
+							const x = activeCount > 1 ? (idx / (activeCount - 1)) * 100 : 50
+							const y = 8 + info.yearProgress * 84
+							return `${x.toFixed(2)},${y.toFixed(2)}`
+						})
+						.filter(Boolean)
+						.join(" ")
+					return (
+						<div className="mb-3 rounded-xl border border-border/70 bg-background/60 px-3 py-2">
+							<div className="mb-1.5 flex items-center justify-between text-[10px] text-muted-foreground">
+								<span>Timeline date curve (Jan → Dec) · click any point to open frame</span>
+								{dateAnalysis.outlierIndices.length > 0 && (
+									<span className="flex flex-wrap items-center gap-1">
+										{dateAnalysis.outlierIndices.map(idx => (
+											<button
+												key={idx}
+												type="button"
+												onClick={() => onOpenFrame(idx)}
+												title={formatOutlierReason(dateAnalysis.frames[idx])}
+												className="pressable rounded bg-amber-500/15 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-amber-300 hover:bg-amber-500/25 cursor-pointer tabular-nums"
+											>
+												#{pad(idx + 1)} {formatShortDate(dateAnalysis.frames[idx].dateKey)}
+											</button>
+										))}
+									</span>
+								)}
+							</div>
+							<div className="flex items-stretch gap-2">
+								<div className="flex flex-col justify-between py-0.5 font-mono text-[9px] text-muted-foreground/80">
+									<span>JAN</span>
+									<span>DEC</span>
+								</div>
+								<div className="relative h-14 flex-1">
+									<svg viewBox="0 0 100 100" preserveAspectRatio="none" className="pointer-events-none absolute inset-0 h-full w-full">
+										<polyline
+											fill="none"
+											stroke="rgba(255,255,255,0.22)"
+											strokeWidth="1.5"
+											vectorEffect="non-scaling-stroke"
+											points={svgPoints}
+										/>
+									</svg>
+									<div className="relative flex h-full w-full items-stretch">
+										{points.map((info, idx) => {
+											const f = plan.frames[idx]
+											const topPct = info.yearProgress !== null ? 8 + info.yearProgress * 84 : 50
+											const label = `#${pad(idx + 1)}${f?.title ? ` · ${f.title}` : ""} · ${formatShortDate(info.dateKey) || "No date"}${info.outOfOrder ? ` — ${formatOutlierReason(info)}` : ""}`
+											return (
+												<button
+													key={idx}
+													type="button"
+													title={label}
+													onClick={() => onOpenFrame(idx)}
+													className="group/pt relative flex-1 cursor-pointer hover:bg-white/5"
+												>
+													{info.yearProgress !== null && (
+														<span
+															style={{ top: `${topPct}%` }}
+															className={cn(
+																"absolute left-1/2 -translate-x-1/2 -translate-y-1/2 rounded-full transition-transform group-hover/pt:scale-150",
+																info.outOfOrder
+																	? "h-2.5 w-2.5 bg-amber-400 ring-2 ring-amber-400/35"
+																	: info.isCustom
+																		? "h-2 w-2 bg-sky-400"
+																		: "h-1.5 w-1.5 bg-white/75"
+															)}
+														/>
+													)}
+												</button>
+											)
+										})}
+									</div>
+								</div>
+							</div>
+						</div>
+					)
+				})()}
 
 				<div className="grid grid-cols-[repeat(auto-fill,minmax(122px,1fr))] gap-3">
 					{plan.frames.map((frame, i) => {
 						const isNext = i === nextEmptyFrame && frame.items.length === 0
 						const isTarget = frameDropTarget?.idx === i
 						const hasJudder = judderByFrame[i]
+						const dateInfo = dateAnalysis.frames[i]
+						const shortDate = formatShortDate(dateInfo?.dateKey)
 						return (
 							<div key={i} className="contents">
 								{i === target && (
@@ -593,13 +708,25 @@ export function FrameBoard({
 												<CheckCircle2 className="h-3.5 w-3.5" />
 											</span>
 										)}
-										{hasJudder && (
-											<span
-												title="A clip in this frame stutters at its trim length"
-												className="pointer-events-none absolute left-1.5 top-1.5 z-[6] flex h-5 w-5 items-center justify-center rounded-full bg-warning text-white shadow-md"
-											>
-												<AlertTriangle className="h-3 w-3" />
-											</span>
+										{(hasJudder || dateInfo?.outOfOrder) && (
+											<div className="pointer-events-none absolute left-1.5 top-1.5 z-[6] flex items-center gap-1">
+												{hasJudder && (
+													<span
+														title="A clip in this frame stutters at its trim length"
+														className="flex h-5 w-5 items-center justify-center rounded-full bg-warning text-white shadow-md"
+													>
+														<AlertTriangle className="h-3 w-3" />
+													</span>
+												)}
+												{dateInfo?.outOfOrder && (
+													<span
+														title={formatOutlierReason(dateInfo)}
+														className="flex h-5 w-5 items-center justify-center rounded-full bg-amber-400 text-black shadow-md"
+													>
+														<CalendarClock className="h-3 w-3" />
+													</span>
+												)}
+											</div>
 										)}
 									</div>
 
@@ -610,6 +737,28 @@ export function FrameBoard({
 											<span className="font-mono text-[11px] font-semibold text-primary tabular-nums">{frame.items.length}</span>
 										)}
 									</div>
+									{shortDate && (
+										<div className="mt-0.5 flex items-center justify-between gap-1 px-0.5 text-[10px]">
+											<span
+												title={dateInfo.outOfOrder ? formatOutlierReason(dateInfo) : undefined}
+												className={cn(
+													"font-mono tabular-nums",
+													dateInfo.outOfOrder
+														? "font-semibold text-amber-300"
+														: dateInfo.isCustom
+															? "text-sky-300"
+															: "text-muted-foreground/75"
+												)}
+											>
+												{shortDate}
+											</span>
+											{dateInfo.hasMultipleDates && (
+												<span className="font-mono text-[9px] text-muted-foreground/70 tabular-nums">
+													{dateInfo.itemDates.length} dates
+												</span>
+											)}
+										</div>
+									)}
 								</div>
 							</div>
 						)

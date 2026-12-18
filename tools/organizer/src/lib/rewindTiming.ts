@@ -1,3 +1,4 @@
+import { formatFullDate, resolveFrameDateKey, yearProgressForDateKey } from "./frameDates"
 import type { Frame, FrameItem, LibraryItem } from "./types"
 import { round2 } from "./utils"
 
@@ -199,21 +200,11 @@ export const analyzeFrameTiming = (frame: Frame, byId: Map<string, LibraryItem>,
 	return { beat, clips, hasJudder: clips.some(c => c.cadence && !c.cadence.clean) }
 }
 
-export const frameDateMeta = (frame: Frame, byId: Map<string, LibraryItem>, fallbackIdx: number) => {
-	const first = frame.items.map(x => byId.get(x.id)).find(Boolean)
-	if (!first?.date) {
-		return {
-			dateLabel: "2026",
-			yearProgress: Math.min(1, Math.max(0, fallbackIdx / Math.max(1, MAIN_BEATS.length - 1)))
-		}
+export const frameDateMeta = (frame: Frame, byId: Map<string, LibraryItem>, fallbackIdx: number, year = "2026") => {
+	const fallback = Math.min(1, Math.max(0, fallbackIdx / Math.max(1, MAIN_BEATS.length - 1)))
+	const dateKey = resolveFrameDateKey(frame, byId)
+	return {
+		dateLabel: formatFullDate(dateKey, year),
+		yearProgress: yearProgressForDateKey(dateKey, year, fallback)
 	}
-	const d = new Date(first.date)
-	const dateLabel = Number.isNaN(d.getTime())
-		? "2026"
-		: d.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })
-	const start = Date.UTC(d.getFullYear(), 0, 1)
-	const end = Date.UTC(d.getFullYear() + 1, 0, 1)
-	const current = Date.UTC(d.getFullYear(), d.getMonth(), d.getDate())
-	const yearProgress = Number.isNaN(d.getTime()) ? 0 : Math.max(0, Math.min(1, (current - start) / (end - start - 86400000)))
-	return { dateLabel, yearProgress }
 }

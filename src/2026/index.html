@@ -1217,15 +1217,21 @@
       const SPECTRUM = window.AUDIO_SPECTRUM || { fps: 60, bands: 6, frames: [[20, 20, 20, 20, 20, 20]] };
 
       // ===== 2. DERIVED TIMELINE DATA =====
-      // Compute Year Scrubber position from real calendar date (dayOfYear / 365) so busy months
-      // move slower and sparse months jump naturally once real EXIF capturedAt dates are supplied.
+      // Compute Year Scrubber position from real calendar date anchored to the rewind year so
+      // busy months move slower, sparse months jump naturally, and Dec 31 of the prior year clamps to JAN.
+      const REWIND_YEAR = 2026;
       function yearProgressFromDate(isoDate, fallback) {
         if (!isoDate) return fallback;
-        const d = new Date(isoDate);
-        if (Number.isNaN(d.getTime())) return fallback;
-        const start = Date.UTC(d.getUTCFullYear(), 0, 1);
-        const end = Date.UTC(d.getUTCFullYear() + 1, 0, 1);
-        const current = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate());
+        const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(isoDate);
+        const current = m
+          ? Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]))
+          : (() => {
+              const d = new Date(isoDate);
+              return Number.isNaN(d.getTime()) ? NaN : Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate());
+            })();
+        if (Number.isNaN(current)) return fallback;
+        const start = Date.UTC(REWIND_YEAR, 0, 1);
+        const end = Date.UTC(REWIND_YEAR + 1, 0, 1);
         return Math.max(0, Math.min(1, (current - start) / (end - start - 86400000)));
       }
 
