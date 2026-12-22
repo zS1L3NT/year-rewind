@@ -66,6 +66,7 @@ if (!meta.length) throw new Error(`"${album}" has no items, so nothing was chang
 const libraryFile = join(media, "library.json")
 const prevItems: Item[] = existsSync(libraryFile) ? (await Bun.file(libraryFile).json()).items : []
 const before = new Set<string>(prevItems.map(i => i.id))
+const prevNames = new Map<string, string>(prevItems.map(i => [i.id, i.filename]))
 const prevTransforms = new Map<string, string>(prevItems.map(i => [i.id, JSON.stringify(i.transform ?? null)]))
 const prevEdited = new Map<string, string | null>(prevItems.map(i => [i.id, i.edited ?? null]))
 
@@ -260,13 +261,31 @@ for (const folder of ["originals", "previews"]) {
 }
 let unplaced = 0
 let undoneFrames = 0
+let warnedFrames = 0
 const planFile = join(media, "..", "frames.json")
 if (existsSync(planFile)) {
 	const plan = await Bun.file(planFile).json()
 	const pruneList = (items: { id: string }[]) => {
-		const kept = items.filter(x => ids.has(x.id))
-		unplaced += items.length - kept.length
-		return kept
+		const kept: { id: string }[] = []
+		const removedNames: string[] = []
+		for (const x of items) {
+			if (ids.has(x.id)) kept.push(x)
+			else removedNames.push(prevNames.get(x.id) ?? x.id)
+		}
+		unplaced += removedNames.length
+		return { kept, removedNames }
+	}
+	const applyRemoval = (card: { items?: { id: string }[]; done?: boolean; removedMedia?: string[] }) => {
+		const { kept, removedNames } = pruneList(card.items ?? [])
+		card.items = kept
+		if (!removedNames.length) return
+		if (card.done) {
+			delete card.done
+			undoneFrames++
+		}
+		const merged = [...new Set([...(card.removedMedia ?? []), ...removedNames])]
+		card.removedMedia = merged
+		warnedFrames++
 	}
 	const unmarkDoneIfEdited = (card: { items?: { id: string }[]; done?: boolean }) => {
 		if (!editedIds.size || !card.done) return
@@ -276,22 +295,22 @@ if (existsSync(planFile)) {
 		}
 	}
 	for (const f of plan.frames) {
-		f.items = pruneList(f.items)
+		applyRemoval(f)
 		unmarkDoneIfEdited(f)
 	}
 	if (plan.burst) {
-		if (Array.isArray(plan.burst.items)) plan.burst.items = pruneList(plan.burst.items)
+		if (Array.isArray(plan.burst.items)) plan.burst.items = pruneList(plan.burst.items).kept
 		for (const key of ["frames", "closing"] as const) {
 			if (!Array.isArray(plan.burst[key])) continue
 			for (const card of plan.burst[key]) {
-				card.items = pruneList(card.items ?? [])
+				applyRemoval(card)
 				unmarkDoneIfEdited(card)
 			}
 			plan.burst[key] = plan.burst[key].filter((card: { items: unknown[] }) => card.items.length > 0)
 		}
 	}
 	const excluded = plan.excluded.filter((id: string) => ids.has(id))
-	if (unplaced || undoneFrames || excluded.length !== plan.excluded.length) {
+	if (unplaced || undoneFrames || warnedFrames || excluded.length !== plan.excluded.length) {
 		plan.excluded = excluded
 		await Bun.write(planFile, JSON.stringify(plan, null, "\t") + "\n")
 	}

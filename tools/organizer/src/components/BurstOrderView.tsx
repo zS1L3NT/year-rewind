@@ -508,6 +508,11 @@ export function BurstOrderView({
 								{group === "closing" ? `C${idx + 1}` : pad(idx + 1)}
 							</span>
 							{card.done && <CheckCircle2 className="h-3 w-3 shrink-0 text-emerald-400" />}
+							{card.removedMedia?.length ? (
+								<span title={`Media deleted from Apple Photos: ${card.removedMedia.join(", ")}`} className="inline-flex">
+									<Trash2 className="h-3 w-3 shrink-0 text-red-400" />
+								</span>
+							) : null}
 							{hasStillTime && <Film className="h-2.5 w-2.5 shrink-0 text-sky-300" />}
 							{group === "main" && card.placement && <MapPin className="h-2.5 w-2.5 shrink-0 text-primary" />}
 						</span>
@@ -706,6 +711,30 @@ export function BurstOrderView({
 							</div>
 						)
 					)}
+
+					{/* Deleted-media warning when Apple Photos sync or library removal stripped items */}
+					{selectedCard && selectedCard.removedMedia?.length ? (
+						<div
+							role="alert"
+							className="mt-3 flex items-start gap-2 rounded-lg border border-red-400/45 bg-red-500/12 px-2.5 py-2 text-[11px] text-red-100"
+						>
+							<Trash2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-red-400" />
+							<div className="min-w-0 flex-1 space-y-1">
+								<div className="font-semibold text-red-200">Media deleted from Apple Photos</div>
+								<p className="text-red-200/85">
+									Removed from this card: <span className="font-mono">{selectedCard.removedMedia.join(", ")}</span>. Card was unmarked as done so you can review it.
+								</p>
+							</div>
+							<Button
+								variant="ghost"
+								size="xs"
+								onClick={() => updateSelectedCard(card => { delete card.removedMedia })}
+								className="shrink-0 text-red-200 hover:bg-red-500/20 hover:text-white"
+							>
+								Dismiss
+							</Button>
+						</div>
+					) : null}
 
 					{/* Images in Card (collapsible, mirrors FrameEditor's Clips in Frame list!) */}
 					{selectedCard && selection && (

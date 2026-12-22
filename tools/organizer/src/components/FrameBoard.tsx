@@ -1,4 +1,4 @@
-import { AlertTriangle, CalendarClock, CheckCircle2, Crown, Film, MapPin, Sparkles, User } from "lucide-react"
+import { AlertTriangle, CalendarClock, CheckCircle2, Crown, Film, MapPin, Sparkles, Trash2, User } from "lucide-react"
 import { useMemo, useState } from "react"
 import {
 	BURST_CARD_H,
@@ -90,6 +90,10 @@ export function FrameBoard({
 	)
 	const filledCount = plan.frames.filter(f => f.items.length > 0).length
 	const doneCount = plan.frames.filter(f => f.done).length
+	const deletedMediaIndices = useMemo(
+		() => plan.frames.reduce<number[]>((acc, f, i) => (f.removedMedia?.length ? [...acc, i] : acc), []),
+		[plan.frames]
+	)
 	const burstDoneCount = burst.frames.filter(c => c.done).length
 	const closingDoneCount = burst.closing.filter(c => c.done).length
 
@@ -323,7 +327,8 @@ export function FrameBoard({
 				<div
 					className={cn(
 						"relative aspect-[580/760] w-full overflow-hidden rounded-lg bg-black ring-1 ring-white/10 transition-transform duration-150 group-hover:ring-white/25",
-						card.done && "ring-emerald-400/50"
+						card.done && "ring-emerald-400/50",
+						!card.done && card.removedMedia?.length && "ring-red-400/75"
 					)}
 				>
 					<FrameCanvas frame={burstCardAsFrame(card)} byId={byId} stillOnly aspectRatio={CARD_ASPECT} />
@@ -342,6 +347,14 @@ export function FrameBoard({
 					)}
 
 					<div className="pointer-events-none absolute right-1.5 top-1.5 z-[6] flex items-center gap-1">
+						{card.removedMedia?.length ? (
+							<span
+								title={`Media deleted from Apple Photos: ${card.removedMedia.join(", ")}`}
+								className="flex h-5 w-5 items-center justify-center rounded-full bg-red-500 text-white shadow-md"
+							>
+								<Trash2 className="h-3 w-3" />
+							</span>
+						) : null}
 						{hasCustomStill && (
 							<span className="flex h-4 w-4 items-center justify-center rounded bg-black/80 text-sky-300 shadow">
 								<Film className="h-2.5 w-2.5" />
@@ -487,6 +500,19 @@ export function FrameBoard({
 						{filledCount}/{plan.frames.length} frames
 						{doneCount > 0 ? ` · ${doneCount} done` : ""}
 					</span>
+					{deletedMediaIndices.length > 0 && (
+						<button
+							type="button"
+							onClick={() => onOpenFrame(deletedMediaIndices[0])}
+							title={`Media was deleted from ${deletedMediaIndices.map(i => `#${pad(i + 1)}`).join(", ")} — click to inspect`}
+							className="pressable inline-flex items-center gap-1 rounded-full border border-red-400/50 bg-red-500/15 px-2 py-0.5 text-[11px] font-medium text-red-300 transition-colors hover:bg-red-500/25 cursor-pointer"
+						>
+							<Trash2 className="h-3 w-3" />
+							<span className="tabular-nums">
+								{deletedMediaIndices.length} media deleted
+							</span>
+						</button>
+					)}
 					<button
 						type="button"
 						aria-pressed={showDateCurve}
@@ -696,7 +722,8 @@ export function FrameBoard({
 											"relative aspect-[9/16] w-full overflow-hidden rounded-lg bg-black ring-1 ring-white/10 transition-transform duration-150 group-hover:ring-white/25",
 											frame.items.length === 0 && "bg-background ring-0 border border-dashed border-border",
 											isNext && "border-primary bg-primary/10",
-											frame.done && "ring-emerald-400/50"
+											frame.done && "ring-emerald-400/50",
+											!frame.done && frame.removedMedia?.length && "ring-red-400/75"
 										)}
 									>
 										<FrameCanvas frame={frame} byId={byId} />
@@ -708,8 +735,16 @@ export function FrameBoard({
 												<CheckCircle2 className="h-3.5 w-3.5" />
 											</span>
 										)}
-										{(hasJudder || dateInfo?.outOfOrder) && (
+										{(hasJudder || dateInfo?.outOfOrder || Boolean(frame.removedMedia?.length)) && (
 											<div className="pointer-events-none absolute left-1.5 top-1.5 z-[6] flex items-center gap-1">
+												{frame.removedMedia?.length ? (
+													<span
+														title={`Media deleted from Apple Photos: ${frame.removedMedia.join(", ")}`}
+														className="flex h-5 w-5 items-center justify-center rounded-full bg-red-500 text-white shadow-md"
+													>
+														<Trash2 className="h-3 w-3" />
+													</span>
+												) : null}
 												{hasJudder && (
 													<span
 														title="A clip in this frame stutters at its trim length"

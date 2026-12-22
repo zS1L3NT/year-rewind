@@ -62,11 +62,11 @@ const DEFAULT_PANES: PaneWidths = {
 	boardLibrary: 460
 }
 
-const isBlankFrame = (f: Frame) => !f.items.length && !f.title && !f.notes && !f.layout
+const isBlankFrame = (f: Frame) => !f.items.length && !f.title && !f.notes && !f.layout && !f.removedMedia?.length
 const namedSection = (k: FrameKey) =>
 	k === BURST ? "the burst" : k === CLOSING ? "Closing Stack" : `Frame ${pad(k + 1)}`
 const frameContentKey = (f: Frame) => {
-	const { done: _, ...rest } = f
+	const { done: _, removedMedia: _r, ...rest } = f
 	return JSON.stringify(rest)
 }
 
@@ -1018,7 +1018,24 @@ export function App() {
 					const f = draft.frames[idx]
 					if (!f) return
 					if (f.done) delete f.done
-					else f.done = true
+					else {
+						f.done = true
+						delete f.removedMedia
+					}
+				},
+				{ preserveFrameDone: true }
+			)
+		},
+		[mutate]
+	)
+
+	const handleDismissRemovedMedia = useCallback(
+		(idx: number) => {
+			mutate(
+				draft => {
+					const f = draft.frames[idx]
+					if (!f) return
+					delete f.removedMedia
 				},
 				{ preserveFrameDone: true }
 			)
@@ -1053,6 +1070,8 @@ export function App() {
 					throw new Error(msg)
 				}
 				const removedSet = new Set(data.removed ?? uniqueIds)
+				const removedNameById = new Map<string, string>()
+				for (const id of removedSet) removedNameById.set(id, byId.get(id)?.filename ?? id)
 				setItems(prev => prev.filter(x => !removedSet.has(x.id)))
 				setSelected(prev => {
 					const next = new Set(prev)
@@ -1062,8 +1081,27 @@ export function App() {
 				setViewerId(cur => (cur && removedSet.has(cur) ? null : cur))
 				mutate(
 					draft => {
-						detachFromMain(draft, [...removedSet])
-						detachFromBurst(draft, [...removedSet])
+						for (const f of draft.frames) {
+							const hit = f.items.filter(x => removedSet.has(x.id)).map(x => removedNameById.get(x.id) ?? x.id)
+							if (!hit.length) continue
+							f.items = f.items.filter(x => !removedSet.has(x.id))
+							delete f.done
+							f.removedMedia = [...new Set([...(f.removedMedia ?? []), ...hit])]
+						}
+						const norm = normalizeBurst(draft.burst)
+						for (const list of [norm.frames, norm.closing]) {
+							for (const card of list) {
+								const hit = card.items.filter(x => removedSet.has(x.id)).map(x => removedNameById.get(x.id) ?? x.id)
+								if (!hit.length) continue
+								card.items = card.items.filter(x => !removedSet.has(x.id))
+								delete card.done
+								if (card.items.length === 1) delete card.layout
+								if (card.items.length > 0) card.removedMedia = [...new Set([...(card.removedMedia ?? []), ...hit])]
+							}
+						}
+						norm.frames = norm.frames.filter(c => c.items.length > 0)
+						norm.closing = norm.closing.filter(c => c.items.length > 0)
+						draft.burst = norm
 						detachFromExcluded(draft, [...removedSet])
 						if (draft.intro) {
 							if (draft.intro.avatar?.itemId && removedSet.has(draft.intro.avatar.itemId)) delete draft.intro.avatar.itemId
@@ -1100,7 +1138,7 @@ export function App() {
 				setRemovingFromLibrary(false)
 			}
 		},
-		[removingFromLibrary, mutate, year]
+		[removingFromLibrary, mutate, year, byId]
 	)
 
 	const handleSync = useCallback(async () => {
@@ -1522,6 +1560,7 @@ export function App() {
 								onSetStill={handleSetStill}
 								onSetInterpolate={handleSetInterpolate}
 								onToggleDone={handleToggleDone}
+								onDismissRemovedMedia={handleDismissRemovedMedia}
 								onOpenViewer={(id, from) => {
 									setViewerFrame(from)
 									setViewerId(id)

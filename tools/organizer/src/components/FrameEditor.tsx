@@ -135,6 +135,7 @@ interface FrameEditorProps {
 	onSetStill: (itemId: string, still: boolean) => void
 	onSetInterpolate: (itemId: string, interpolate: boolean) => void
 	onToggleDone: (idx: number) => void
+	onDismissRemovedMedia: (idx: number) => void
 	onOpenViewer: (itemId: string, fromFrame: FrameKey) => void
 	onOpenWatchRewind: (opts?: { frameIdx?: number; startTime?: number }) => void
 	onOpenExport: () => void
@@ -191,6 +192,7 @@ export function FrameEditor({
 	onSetStill,
 	onSetInterpolate,
 	onToggleDone,
+	onDismissRemovedMedia,
 	onOpenViewer,
 	onOpenWatchRewind,
 	onOpenExport
@@ -268,7 +270,10 @@ export function FrameEditor({
 			const card = (group === "main" ? draft.frames : draft.closing)[idx]
 			if (!card) return
 			if (card.done) delete card.done
-			else card.done = true
+			else {
+				card.done = true
+				delete card.removedMedia
+			}
 		})
 	}
 	const sectionItems = isBurst ? allBurstItems(plan.burst) : (frameObj?.items ?? [])
@@ -1360,6 +1365,11 @@ export function FrameEditor({
 															{pad(i + 1)}
 														</span>
 														{f.done && <CheckCircle2 className="h-3 w-3 shrink-0 text-emerald-400" />}
+														{f.removedMedia?.length ? (
+															<span title={`Media deleted from Apple Photos: ${f.removedMedia.join(", ")}`} className="inline-flex">
+																<Trash2 className="h-3 w-3 shrink-0 text-red-400" />
+															</span>
+														) : null}
 														{conflict && <AlertTriangle className="h-3 w-3 shrink-0 text-warning" />}
 														{dateAnalysis.frames[i]?.outOfOrder && (
 															<span title={formatOutlierReason(dateAnalysis.frames[i])} className="inline-flex">
@@ -1475,6 +1485,30 @@ export function FrameEditor({
 								onSelect={kind => onSetLayout(frameIdx, kind)}
 							/>
 						)}
+
+						{/* Deleted-media warning when Apple Photos sync or library removal stripped items */}
+						{!isBurst && frameObj && frameObj.removedMedia?.length ? (
+							<div
+								role="alert"
+								className="mt-3 flex items-start gap-2 rounded-lg border border-red-400/45 bg-red-500/12 px-2.5 py-2 text-[11px] text-red-100"
+							>
+								<Trash2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-red-400" />
+								<div className="min-w-0 flex-1 space-y-1">
+									<div className="font-semibold text-red-200">Media deleted from Apple Photos</div>
+									<p className="text-red-200/85">
+										Removed from this frame: <span className="font-mono">{frameObj.removedMedia.join(", ")}</span>. Frame was unmarked as done so you can review it.
+									</p>
+								</div>
+								<Button
+									variant="ghost"
+									size="xs"
+									onClick={() => onDismissRemovedMedia(frameIdx)}
+									className="shrink-0 text-red-200 hover:bg-red-500/20 hover:text-white"
+								>
+									Dismiss
+								</Button>
+							</div>
+						) : null}
 
 						{/* Over-capacity warning when >6 clips are in a frame */}
 						<div className={cn("collapse-panel", hiddenCount > 0 ? "mt-4" : "mt-0")} data-open={hiddenCount > 0} aria-hidden={hiddenCount <= 0}>

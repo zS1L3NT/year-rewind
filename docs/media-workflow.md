@@ -25,7 +25,7 @@ Re-running it syncs with the album, and the organizer's **Sync with Photos** but
 
 - New album items are exported and get previews. Existing exports and previews are reused, so a sync with no changes takes seconds.
 - Edits made in Apple Photos (exposure, color, filters, Clean Up, crops, rotations, trims, Live Photo key frames) are applied automatically: adjusted items use Photos' rendered files, and their adjustment signature is stored in `edited` in `library.json`. When a sync detects new, modified, or reverted edits on an existing item, it re-exports that item, rebuilds its previews, and unmarks `done` on any main frame or burst card containing it so you can review the change.
-- Items removed from the album are deleted from `originals/` and `previews/`, and taken out of `frames.json` (frames, `burst` and `excluded`). Their frames stay, minus those items.
+- Items removed from the album are deleted from `originals/` and `previews/`, and taken out of `frames.json` (frames, `burst` and `excluded`). Any affected main frame or remaining burst card is unmarked `done` and records the removed filenames in `removedMedia` so the organizer warns you until you dismiss it or mark the frame done again.
 - If the album comes back empty (usually because it was renamed), the sync stops without changing anything.
 - It ends with a summary line such as `Synced: 3 added, 1 removed, 2 updated with edits, 1 taken out of frames, 2 frames marked undone`.
 

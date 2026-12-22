@@ -65,6 +65,8 @@ export interface Frame {
 	/** Optional local calendar date override ("YYYY-MM-DD") for the top overlay and Year Scrubber */
 	date?: string
 	done?: boolean
+	/** Filenames of media removed from this frame during sync/library removal; cleared when dismissed or marked done */
+	removedMedia?: string[]
 	[key: string]: unknown
 }
 
@@ -96,6 +98,8 @@ export interface BurstCard {
 	/** Custom position/rotation/scale override on the 9:16 stage (main burst cards only) */
 	placement?: BurstPlacement
 	done?: boolean
+	/** Filenames of media removed from this card during sync/library removal; cleared when dismissed or marked done */
+	removedMedia?: string[]
 }
 
 export interface BurstSection {
