@@ -108,6 +108,7 @@ const readPhotosInRange = (startSec: number, endSec: number, albumName: string) 
 			for (const r of rows) albumAssetPks.add(r.pk)
 		}
 
+		// ZBUNDLESCOPE 0 is the user's own library; other scopes hold shared collections and albums.
 		const assetRows = db
 			.query(
 				`SELECT
@@ -128,6 +129,7 @@ const readPhotosInRange = (startSec: number, endSec: number, albumName: string) 
 				WHERE a.ZTRASHEDSTATE = 0
 					AND a.ZHIDDEN = 0
 					AND a.ZVISIBILITYSTATE = 0
+					AND a.ZBUNDLESCOPE = 0
 					AND a.ZDATECREATED >= ?
 					AND a.ZDATECREATED < ?
 				ORDER BY a.ZDATECREATED ASC, a.Z_PK ASC`
