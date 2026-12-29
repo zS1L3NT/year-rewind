@@ -127,7 +127,8 @@ export function App() {
 	const [anchor, setAnchor] = useState<string | null>(null)
 	const [viewerId, setViewerId] = useState<string | null>(null)
 	const [viewerFrame, setViewerFrame] = useState<FrameKey | null>(null)
-	const [watchRewindOpen, setWatchRewindOpen] = useState(false)
+	const [watchVersion, setWatchVersion] = useState("")
+	const watchRewindOpen = Boolean(watchVersion)
 	const [watchStartIdx, setWatchStartIdx] = useState(0)
 	const [watchStartTime, setWatchStartTime] = useState<number | undefined>(undefined)
 	const [exportOpen, setExportOpen] = useState(false)
@@ -276,6 +277,17 @@ export function App() {
 		})
 		return savingRef.current
 	}, [load])
+
+	const requireSavedPlan = useCallback(async () => {
+		const requested = planRef.current
+		await flush()
+		if (saveTimerRef.current || requested !== planRef.current) throw new Error("The edit could not be confirmed. Check the save status and try again.")
+		return versionRef.current
+	}, [flush])
+
+	const watchRewind = () => {
+		void requireSavedPlan().then(setWatchVersion).catch(error => toast.error(error.message))
+	}
 
 	const scheduleSave = useCallback(() => {
 		setSaveStatus("Saving…")
@@ -1143,8 +1155,8 @@ export function App() {
 
 	const handleSync = useCallback(async () => {
 		setSyncing(true)
-		await flush()
 		try {
+			await requireSavedPlan()
 			const res = await fetch("/api/sync", { method: "POST" })
 			let last = ""
 			const reader = res.body?.pipeThrough(new TextDecoderStream()).getReader()
@@ -1167,7 +1179,7 @@ export function App() {
 		} finally {
 			setSyncing(false)
 		}
-	}, [flush, load])
+	}, [requireSavedPlan, load])
 
 	const handleSelectClick = useCallback(
 		(id: string, e: React.MouseEvent, visibleOrder: string[]) => {
@@ -1461,7 +1473,7 @@ export function App() {
 						onOpenWatchIntro={() => {
 							setWatchStartIdx(0)
 							setWatchStartTime(0)
-							setWatchRewindOpen(true)
+							watchRewind()
 						}}
 						onOpenExport={() => setExportOpen(true)}
 					/>
@@ -1568,7 +1580,7 @@ export function App() {
 								onOpenWatchRewind={opts => {
 									setWatchStartIdx(opts?.frameIdx ?? 0)
 									setWatchStartTime(opts?.startTime)
-									setWatchRewindOpen(true)
+									watchRewind()
 								}}
 								onOpenExport={() => setExportOpen(true)}
 							/>
@@ -1853,7 +1865,7 @@ export function App() {
 										onClick={() => {
 											setWatchStartIdx(0)
 											setWatchStartTime(undefined)
-											setWatchRewindOpen(true)
+											watchRewind()
 										}}
 									>
 										<Film className="h-3.5 w-3.5 text-primary" />
@@ -2073,10 +2085,11 @@ export function App() {
 
 				<RewindPreviewModal
 					open={watchRewindOpen}
+					version={watchVersion}
 					year={year}
 					startFrameIdx={watchStartIdx}
 					startTime={watchStartTime}
-					onClose={() => setWatchRewindOpen(false)}
+					onClose={() => setWatchVersion("")}
 					onJumpToFrame={key => setActiveFrame(key)}
 				/>
 
@@ -2086,9 +2099,8 @@ export function App() {
 					frameCount={plan.frames.length}
 					targetCount={targetCount}
 					onClose={() => setExportOpen(false)}
-					onFlushSave={async () => {
-						await flush()
-					}}
+					onFlushSave={requireSavedPlan}
+					plan={plan}
 				/>
 
 				<Toaster />

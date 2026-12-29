@@ -1,10 +1,12 @@
 import { ImageOff } from "lucide-react"
 import { memo, useEffect, useRef, useState } from "react"
-import { burstStillUrl } from "@/lib/burst"
-import { computePanOverflow, layoutCapacity, resolveLayout } from "@/lib/layouts"
+import { BURST_ASPECT, burstStillUrl, CLOSING_ASPECT } from "@/lib/burst"
+import { clampBubble, computePanOverflow, layoutCapacity, resolveLayout } from "@/lib/layouts"
 import { analyzeFrameTiming } from "@/lib/rewindTiming"
 import type { BubbleConfig, Frame, FrameItem, LibraryItem } from "@/lib/types"
 import { clamp, cn, exposureFilter, mediaSrc, round3 } from "@/lib/utils"
+
+export { clampBubble }
 
 interface FrameCanvasProps {
 	frame: Frame
@@ -43,17 +45,6 @@ const mediaStyle = (item: FrameItem): React.CSSProperties => {
 		transformOrigin: pos,
 		transform: zoom > 1 ? `scale(${zoom})` : undefined,
 		filter: exposureFilter(item.exposure)
-	}
-}
-
-export const clampBubble = (b: BubbleConfig, aspectRatio = 9 / 16): BubbleConfig => {
-	const size = clamp(round3(b.size), 0.22, 0.56)
-	const rX = size / 2
-	const rY = (size * aspectRatio) / 2
-	return {
-		size,
-		x: round3(clamp(b.x, rX, 1 - rX)),
-		y: round3(clamp(b.y, rY, 1 - rY))
 	}
 }
 
@@ -215,6 +206,7 @@ function FrameCanvasInner({
 			}
 			const onTime = () => {
 				if (v.paused || end <= start) return
+				if (beatControlled && v.hasAttribute("data-interp")) return
 				if (beatControlled) {
 					// In beat mode, hold on the final frame until the master beat loop restarts all clips together.
 					if (v.currentTime >= end - 0.02) {
@@ -434,7 +426,7 @@ function FrameCanvasInner({
 						key={interp.src}
 						data-slot={slotIdx}
 						data-interp
-						src={mediaSrc(interp.src)}
+						src={interp.src}
 						data-start={0}
 						data-end={interp.duration}
 						data-speed={1}
@@ -720,7 +712,7 @@ function FrameCanvasInner({
 		<div
 			ref={containerRef}
 			onPointerDown={handlePointerDown}
-			style={{ ["--gap" as string]: interactive ? "3px" : "2px" }}
+			style={{ containerType: "inline-size", ["--gap" as string]: aspectRatio === BURST_ASPECT ? "calc(400cqw / 560)" : aspectRatio === CLOSING_ASPECT ? "calc(600cqw / 932)" : "calc(600cqw / 1080)" }}
 			className="relative h-full w-full touch-none select-none overflow-hidden bg-black"
 		>
 			{renderBaseGrid()}

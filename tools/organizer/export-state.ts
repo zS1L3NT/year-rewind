@@ -1,12 +1,15 @@
 // Shared export metadata, timestamped output naming, and editor state fingerprinting.
 import { createHash } from "node:crypto"
-import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs"
+import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import { formatFullDate, toLocalDateKey } from "./src/lib/frameDates"
+import { sourceStamp } from "./render-media"
+import { RENDER_FPS, REWIND_TOTAL_DURATION } from "./src/lib/rewindTiming"
 import type { LibraryItem } from "./src/lib/types"
 
 export interface LastExportMeta {
 	filename: string
+	fileStamp: number[]
 	quality: "preview" | "full"
 	fingerprint: string
 	exportedAt: number
@@ -28,23 +31,25 @@ export const formatLocalDateMeta = (iso: string | undefined, year: string) => {
 	}
 }
 
-// Content/config-aware cache path for interpolated preview clips so re-imports, transforms, or script updates never reuse stale files.
-export const interpPreviewCacheRel = (item: LibraryItem, mediaDir: string, start: number, end: number, frames: number) => {
-	const hash = createHash("sha256")
-	const srcPath = item.proxy ? join(mediaDir, item.proxy) : ""
-	if (srcPath && existsSync(srcPath)) {
-		const st = statSync(srcPath)
-		hash.update(`${st.size}:${Math.trunc(st.mtimeMs)}`)
+interface Stream {
+	codec_type: string
+	width?: number
+	height?: number
+	nb_frames?: string
+	avg_frame_rate?: string
+	duration?: string
+}
+
+export const verifyRender = ({ streams }: { streams: Stream[] }) => {
+	const video = streams.find(s => s.codec_type === "video")
+	const audio = streams.find(s => s.codec_type === "audio")
+	const expected = Math.ceil(REWIND_TOTAL_DURATION * RENDER_FPS)
+	const [num, den] = (video?.avg_frame_rate ?? "").split("/").map(Number)
+	const validDuration = (stream?: Stream) => Math.abs(Number(stream?.duration) - REWIND_TOTAL_DURATION) <= 1 / RENDER_FPS
+	if (video?.width !== 1080 || video.height !== 1920 || num / den !== RENDER_FPS ||
+		Number(video.nb_frames) !== expected || !validDuration(video) || !validDuration(audio)) {
+		throw new Error(`Expected 1080×1920, ${expected} frames at ${RENDER_FPS} fps with synchronized audio. Got ${JSON.stringify(streams)}`)
 	}
-	hash.update("\0")
-	hash.update(JSON.stringify(item.transform ?? null))
-	hash.update("\0")
-	hash.update(JSON.stringify(item.frameTimes ?? item.fps ?? null))
-	hash.update("\0")
-	const scriptPath = join(import.meta.dir, "interpolate.py")
-	if (existsSync(scriptPath)) hash.update(readFileSync(scriptPath))
-	const tag = hash.digest("hex").slice(0, 10)
-	return `previews/${item.id}/interp-${start}-${end}-${frames}-${tag}.mp4`
 }
 
 // Hashes all inputs that determine the rendered rewind (plan, library, avatar, composition, audio, and export code).
@@ -54,29 +59,32 @@ export const computeEditorFingerprint = (
 ) => {
 	const hash = createHash("sha256")
 	const organizerDir = import.meta.dir
-	const inputs: [string, string, Uint8Array | undefined][] = [
-		["frames.json", join(projectDir, "frames.json"), snapshot?.framesBytes],
-		["media/library.json", join(projectDir, "media", "library.json"), snapshot?.libraryBytes],
-		["assets/avatar.jpg", join(projectDir, "assets", "avatar.jpg"), undefined],
-		["assets/audio.mp3", join(projectDir, "assets", "audio.mp3"), undefined],
-		["index.html", join(projectDir, "index.html"), undefined],
-		["spectrum_6band.js", join(projectDir, "spectrum_6band.js"), undefined],
-		["tools/export-video.ts", join(organizerDir, "export-video.ts"), undefined],
-		["tools/orientation.ts", join(organizerDir, "orientation.ts"), undefined],
-		["tools/interpolate.py", join(organizerDir, "interpolate.py"), undefined],
-		["tools/rewindTiming.ts", join(organizerDir, "src", "lib", "rewindTiming.ts"), undefined],
-		["tools/burst.ts", join(organizerDir, "src", "lib", "burst.ts"), undefined],
-		["tools/layouts.ts", join(organizerDir, "src", "lib", "layouts.ts"), undefined]
-	]
-	for (const [key, file, override] of inputs) {
+	const libraryBytes = snapshot?.libraryBytes ?? readFileSync(join(projectDir, "media", "library.json"))
+	const { items } = JSON.parse(new TextDecoder().decode(libraryBytes)) as { items: LibraryItem[] }
+	for (const item of items) {
+		for (const rel of new Set([item.original, item.motion])) {
+			if (!rel) continue
+			const path = join(projectDir, "media", rel)
+			hash.update(JSON.stringify([rel, existsSync(path) ? sourceStamp(path) : null]))
+		}
+	}
+	const add = (key: string, path: string, override?: Uint8Array) => {
 		hash.update(key)
 		hash.update("\0")
-		if (override) {
-			hash.update(override)
-		} else if (existsSync(file)) {
-			hash.update(readFileSync(file))
-		}
+		if (override) hash.update(override)
+		else if (existsSync(path)) hash.update(readFileSync(path))
 		hash.update("\0")
+	}
+	add("frames.json", join(projectDir, "frames.json"), snapshot?.framesBytes)
+	add("media/library.json", join(projectDir, "media", "library.json"), libraryBytes)
+	for (const rel of ["assets/avatar.jpg", "assets/audio.mp3", "index.html", "spectrum_6band.js", "hyperframes.json"]) {
+		add(rel, join(projectDir, rel))
+	}
+	for (const rel of [
+		"export-video.ts", "export-state.ts", "manifest.ts", "render-media.ts", "color.ts", "orientation.ts", "interpolate.py",
+		"src/lib/intro.ts", "src/lib/frameDates.ts", "src/lib/utils.ts", "src/lib/rewindTiming.ts", "src/lib/burst.ts", "src/lib/layouts.ts"
+	]) {
+		add(rel, join(organizerDir, rel))
 	}
 	return hash.digest("hex")
 }
@@ -88,6 +96,7 @@ export const readLastExport = (outDir: string): LastExportMeta | null => {
 		const data = JSON.parse(readFileSync(metaPath, "utf8")) as Partial<LastExportMeta>
 		if (
 			typeof data.filename === "string" &&
+			Array.isArray(data.fileStamp) &&
 			(data.quality === "preview" || data.quality === "full") &&
 			typeof data.fingerprint === "string" &&
 			typeof data.exportedAt === "number"
@@ -102,5 +111,13 @@ export const readLastExport = (outDir: string): LastExportMeta | null => {
 
 export const writeLastExport = (outDir: string, meta: LastExportMeta) => {
 	mkdirSync(outDir, { recursive: true })
-	writeFileSync(join(outDir, LAST_EXPORT_FILE), JSON.stringify(meta, null, "\t") + "\n")
+	const tmp = join(outDir, `${LAST_EXPORT_FILE}.${process.pid}.tmp`)
+	writeFileSync(tmp, JSON.stringify(meta, null, "\t") + "\n")
+	renameSync(tmp, join(outDir, LAST_EXPORT_FILE))
+}
+
+export const isCurrentExport = (project: string, outDir: string, meta: LastExportMeta) => {
+	const file = join(outDir, meta.filename)
+	return existsSync(file) && JSON.stringify(sourceStamp(file)) === JSON.stringify(meta.fileStamp) &&
+		meta.fingerprint === computeEditorFingerprint(project)
 }

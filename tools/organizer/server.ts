@@ -1,10 +1,11 @@
 // Local organizer UI for sorting src/<year>/media into src/<year>/frames.json.
 // Usage: bun tools/organizer/server.ts [year] [--port 4180]
-import { existsSync, mkdirSync, renameSync, statSync, unlinkSync } from "node:fs"
+import { existsSync, mkdirSync, readFileSync, renameSync, statSync, unlinkSync, writeFileSync } from "node:fs"
 import { extname, join, normalize, resolve } from "node:path"
 import { parseArgs } from "node:util"
-import { planVideoSdrFilter } from "./color"
-import { computeEditorFingerprint, formatExportFilename, formatLocalDateMeta, interpPreviewCacheRel, readLastExport } from "./export-state"
+import { buildManifest } from "./manifest"
+import { createRenderMedia } from "./render-media"
+import { computeEditorFingerprint, formatExportFilename, isCurrentExport, readLastExport } from "./export-state"
 import {
 	importSinglePhoto,
 	readNearbyPhotos,
@@ -15,29 +16,8 @@ import {
 	resolvePickerVideo,
 	updateAlbumMembership
 } from "./photos-library"
-import {
-	BURST_CLOSING_TARGET,
-	BURST_MAIN_TARGET,
-	burstCardAsFrame,
-	normalizeBurst,
-	resolveAllBurstPlacements
-} from "./src/lib/burst"
-import {
-	DEFAULT_AVATAR_FOCUS,
-	DEFAULT_AVATAR_ZOOM,
-	formatObjectPosition,
-	getAvatarConfig,
-	getIntroCard,
-	getIntroDefaults,
-	HIGHLIGHT_GRID_INDICES,
-	RECENT_DAY_GRID_INDICES,
-	resolveIntroCardItem,
-	resolveText,
-	SECOND_ALBUM_GRID_INDEX
-} from "./src/lib/intro"
-import { layoutCapacity, resolveLayout } from "./src/lib/layouts"
-import { analyzeFrameTiming, frameTimesIn, MAIN_BEATS } from "./src/lib/rewindTiming"
-import type { BurstCard, Frame, IntroCardConfig, LibraryItem, Plan } from "./src/lib/types"
+import { MAIN_BEATS } from "./src/lib/rewindTiming"
+import type { LibraryItem, Plan } from "./src/lib/types"
 
 const { values, positionals } = parseArgs({
 	args: Bun.argv.slice(2),
@@ -63,7 +43,8 @@ if (!existsSync(planFile)) {
 }
 
 // mtime acts as a version so the UI never overwrites edits an agent made to frames.json on disk.
-const version = () => String(statSync(planFile).mtimeMs)
+const version = () => statSync(planFile, { bigint: true }).mtimeNs.toString()
+const renderMedia = createRenderMedia(project)
 
 // Serves a file inside base, with Range support so videos can seek.
 const serve = (base: string, rel: string, req: Request) => {
@@ -134,10 +115,10 @@ const appendExportLogs = (text: string) => {
 	if (errLine) exportJob.error = errLine.replace("EXPORT_ERROR:", "").trim()
 }
 
-const startExportJob = (quality: "preview" | "full") => {
+const startExportJob = (quality: "preview" | "full", fingerprint: string) => {
 	const filename = formatExportFilename(year)
 	const outPath = join(outDir, filename)
-	const args = [process.execPath, join(import.meta.dir, "export-video.ts"), year, "--quality", quality, "--output", outPath]
+	const args = [process.execPath, join(import.meta.dir, "export-video.ts"), year, "--quality", quality, "--output", outPath, "--fingerprint", fingerprint]
 	const proc = Bun.spawn(args, { stdout: "pipe", stderr: "pipe" })
 	exportJob.running = true
 	exportJob.quality = quality
@@ -162,7 +143,7 @@ const startExportJob = (quality: "preview" | "full") => {
 	})()
 }
 
-// On-demand still-frame extraction from video/Live Photo proxies, cached in previews/<id>/stills/ (gitignored).
+// On-demand stills and beat clips use the same original-derived assets as the final render.
 let libraryCache: { mtime: number; byId: Map<string, LibraryItem> } | null = null
 const getLibraryById = async () => {
 	const libPath = join(media, "library.json")
@@ -174,272 +155,28 @@ const getLibraryById = async () => {
 	return byId
 }
 
-const inflightStills = new Map<string, Promise<string | null>>()
-
-const extractStillFrame = async (id: string, rawTime: number): Promise<string | null> => {
-	const byId = await getLibraryById()
-	const item = byId.get(id)
-	if (!item) return null
-	const videoRel = item.proxy ?? item.motion
-	if (!videoRel) return join(media, item.view)
-
-	const maxT = item.duration ? Math.max(0, item.duration - 0.04) : Math.max(0, rawTime)
-	const t = Math.max(0, Math.min(rawTime, maxT))
-	const ms = Math.round(t * 1000)
-	const stillsDir = join(media, "previews", id, "stills")
-	const outPath = join(stillsDir, `t_${ms}.jpg`)
-	if (existsSync(outPath)) return outPath
-
-	const key = `${id}:${ms}`
-	let job = inflightStills.get(key)
-	if (!job) {
-		job = (async () => {
-			mkdirSync(stillsDir, { recursive: true })
-			const inPath = join(media, videoRel)
-			const color = await planVideoSdrFilter(inPath)
-			const vf = [color.vf, "scale='min(1600,iw)':-2"].filter(Boolean).join(",")
-			const tryExtract = async (seekSec: number) => {
-				const proc = Bun.spawn(
-					[
-						"ffmpeg", "-y", "-v", "error",
-						...color.inputArgs,
-						"-ss", seekSec.toFixed(3),
-						"-i", inPath,
-						"-frames:v", "1",
-						"-vf", vf,
-						"-q:v", "2",
-						outPath
-					],
-					{ stdout: "ignore", stderr: "ignore" }
-				)
-				await proc.exited
-				return existsSync(outPath) && statSync(outPath).size > 0
-			}
-			if (await tryExtract(t)) return outPath
-			if (t > 0.15 && (await tryExtract(Math.max(0, t - 0.15)))) return outPath
-			return join(media, item.view)
-		})().finally(() => inflightStills.delete(key))
-		inflightStills.set(key, job)
-	}
-	return job
-}
-
 const serveStill = async (idRaw: string, req: Request) => {
-	const id = decodeURIComponent(idRaw)
-	if (!id || id.includes("/") || id.includes("..")) return new Response("Bad id", { status: 400 })
-	const t = Number(new URL(req.url).searchParams.get("t")) || 0
-	const outPath = await extractStillFrame(id, t)
-	if (!outPath || !existsSync(outPath)) return new Response("Not found", { status: 404 })
-	return new Response(Bun.file(outPath), {
-		headers: {
-			"content-type": "image/jpeg",
-			"cache-control": "public, max-age=31536000, immutable"
-		}
-	})
+	const item = (await getLibraryById()).get(decodeURIComponent(idRaw))
+	if (!item) return new Response("Not found", { status: 404 })
+	const time = Number(new URL(req.url).searchParams.get("t")) || 0
+	return serve(project, await renderMedia.still(item, 2160, time), req)
 }
 
-// Interpolated previews are rendered from the proxy once per trim and beat, then served from previews/<id>/.
-const interpolating = new Map<string, Promise<string>>()
-const interpolatePreview = (item: LibraryItem, start: number, end: number, frames: number) => {
-	const rel = interpPreviewCacheRel(item, media, start, end, frames)
-	const out = join(media, rel)
-	if (existsSync(out)) return Promise.resolve(rel)
-	if (!interpolating.has(rel)) {
-		const run = (async () => {
-			const tmp = `${out}.${process.pid}.part.mp4`
-			const times = JSON.stringify(frameTimesIn(item, start, end))
-			const proc = Bun.spawn(["uv", "run", "-q", "--script", join(import.meta.dir, "interpolate.py"), join(media, item.proxy!), String(start), String(end), String(frames), times, tmp, "--max-width", "1280"], { stdout: "pipe", stderr: "pipe" })
-			const [code, , stderr] = await Promise.all([proc.exited, new Response(proc.stdout).text(), new Response(proc.stderr).text()])
-			if (code !== 0) throw new Error(stderr.trim().split("\n").pop() || "interpolation failed")
-			renameSync(tmp, out)
-			return rel
-		})().finally(() => interpolating.delete(rel))
-		interpolating.set(rel, run)
-	}
-	return interpolating.get(rel)!
-}
-
-// Generates live window.REWIND_DATA in-memory from current frames.json + library.json
-// so /rewind-preview/ renders the EXACT src/<year>/index.html with your real edited frames.
-const buildLiveManifestJs = async () => {
-	const library = (await Bun.file(join(media, "library.json")).json()) as { items: LibraryItem[] }
-	const plan = (await Bun.file(planFile).json()) as Plan
-	const byId = new Map(library.items.map(i => [i.id, i]))
-	const targetCount = plan.target ?? MAIN_BEATS.length
-	const activeFrames = plan.frames.slice(0, targetCount)
-
-	const formatDate = (iso?: string) => formatLocalDateMeta(iso, year)
-
-	const mainFrames = await Promise.all(
-		activeFrames.map(async (f: Frame, frameIdx: number) => {
-			const { kind, bubbles } = resolveLayout(f, byId)
-			const shown = f.items.filter(x => byId.has(x.id)).slice(0, layoutCapacity(kind))
-			const timing = analyzeFrameTiming(f, byId, frameIdx)
-			const firstLib = shown[0] ? byId.get(shown[0].id) : undefined
-			const { date, capturedAt } = formatDate(f.date ?? firstLib?.date)
-
-			const items = await Promise.all(
-				shown.map(async (x, slotIdx) => {
-					const m = byId.get(x.id)!
-					const useVideo = Boolean(m.proxy && !x.still)
-					const clipTiming = timing.clips.find(c => c.slotIdx === slotIdx)
-					const effectiveSpeed = clipTiming ? Math.round(clipTiming.finalBeatSpeed * 100) / 100 : undefined
-					let interpRel: string | undefined
-					if (useVideo && clipTiming?.cadence?.interpolated) {
-						try {
-							interpRel = await interpolatePreview(m, x.trim?.start ?? 0, x.trim?.end ?? m.duration ?? 0, clipTiming.cadence.beatFrames)
-						} catch {}
-					}
-					return {
-						src: `media/${interpRel ?? (useVideo ? m.proxy : m.view)}`,
-						poster: useVideo ? `media/${m.view}` : undefined,
-						thumb: `media/${m.thumb}`,
-						kind: useVideo ? "video" : "photo",
-						position: formatObjectPosition(x.focus),
-						zoom: x.zoom && x.zoom > 1 ? x.zoom : undefined,
-						exposure: x.exposure && Math.abs(x.exposure) > 0.005 ? x.exposure : undefined,
-						speed: !interpRel && useVideo && effectiveSpeed && effectiveSpeed !== 1 ? effectiveSpeed : undefined,
-						trimStart: !interpRel && useVideo ? (x.trim?.start ?? 0) : 0
-					}
-				})
-			)
-
-			return {
-				type: kind,
-				bubbles: bubbles.length ? bubbles : undefined,
-				items: items.length ? items : [{ src: "assets/placeholders/p02.jpg", kind: "photo" }],
-				loc: f.title?.trim() || "Singapore",
-				date,
-				capturedAt,
-				thumb: firstLib ? `media/${firstLib.thumb}` : undefined
-			}
-		})
-	)
-
-	const burst = normalizeBurst(plan.burst)
-	const mapStillCard = (card: BurstCard | undefined, fallbackSrc: string) => {
-		if (!card || !card.items.length) {
-			return { type: "full", bubbles: undefined, items: [{ src: fallbackSrc }] }
-		}
-		const asFrame = burstCardAsFrame(card)
-		const { kind, bubbles } = resolveLayout(asFrame, byId)
-		const shown = card.items.filter(x => byId.has(x.id)).slice(0, layoutCapacity(kind))
-		const mapped = shown.map(x => {
-			const m = byId.get(x.id)!
-			const src =
-				x.stillTime !== undefined && (m.proxy || m.motion)
-					? `still/${encodeURIComponent(m.id)}?t=${x.stillTime.toFixed(3)}`
-					: `media/${m.view}`
-			return {
-				src,
-				position: formatObjectPosition(x.focus),
-				zoom: x.zoom && x.zoom > 1 ? x.zoom : undefined,
-				exposure: x.exposure && Math.abs(x.exposure) > 0.005 ? x.exposure : undefined
-			}
-		})
-		return {
-			type: kind,
-			bubbles: bubbles.length ? bubbles : undefined,
-			items: mapped.length ? mapped : [{ src: fallbackSrc }]
-		}
-	}
-
-	const validBurstCards = burst.frames.filter(c => c.items.some(x => byId.has(x.id)))
-	const resolvedPlacements = resolveAllBurstPlacements({ ...burst, frames: validBurstCards })
-	const burstFrames = Array.from({ length: BURST_MAIN_TARGET }, (_, i) => {
-		const card = validBurstCards.length ? validBurstCards[Math.min(i, validBurstCards.length - 1)] : undefined
-		const fallbackLib = library.items[i % Math.max(1, library.items.length)]
-		const fallbackSrc = fallbackLib ? `media/${fallbackLib.view}` : "assets/placeholders/p02.jpg"
-		return {
-			...mapStillCard(card, fallbackSrc),
-			placement: resolvedPlacements[i]
-		}
-	})
-
-	const validClosingCards = burst.closing.filter(c => c.items.some(x => byId.has(x.id)))
-	const closingFrames = Array.from({ length: BURST_CLOSING_TARGET }, (_, i) => {
-		const card = validClosingCards.length
-			? validClosingCards[i % validClosingCards.length]
-			: validBurstCards.length
-				? validBurstCards[(validBurstCards.length - BURST_CLOSING_TARGET + i + validBurstCards.length) % validBurstCards.length]
-				: undefined
-		const fallbackLib = library.items[i % Math.max(1, library.items.length)]
-		const fallbackSrc = fallbackLib ? `media/${fallbackLib.view}` : "assets/placeholders/p15.jpg"
-		return mapStillCard(card, fallbackSrc)
-	})
-
-	const gridItems = library.items.slice(0, 90)
-	const libraryGrid = Array.from({ length: 90 }, (_, i) => {
-		const m = gridItems[i % Math.max(1, gridItems.length)]
-		return m ? `media/${m.thumb}` : "assets/placeholders/p02.jpg"
-	})
-
-	const firstFrameItem = mainFrames[0]?.items[0]
-	const heroThumb = firstFrameItem?.poster ?? (firstFrameItem?.kind === "photo" ? firstFrameItem.src : mainFrames[0]?.thumb) ?? "assets/placeholders/p01.jpg"
-	const heroVideo = firstFrameItem?.kind === "video" ? firstFrameItem.src : ""
-	const defaults = getIntroDefaults(year, library.items.length)
-	const introCfg = plan.intro
-	const avatarCfg = getAvatarConfig(introCfg)
-	const avatarFile = join(assetsDir, "avatar.jpg")
-	const avatarLibItem = avatarCfg.itemId ? byId.get(avatarCfg.itemId) : undefined
-	const avatarSrc = avatarLibItem
-		? `media/${avatarLibItem.view}`
-		: existsSync(avatarFile)
-			? `assets/avatar.jpg?v=${Math.round(statSync(avatarFile).mtimeMs)}`
-			: heroThumb
-	const handle = resolveText(introCfg?.handle, defaults.handle)
-
-	const mapIntroCard = (card: IntroCardConfig | undefined, fallbackTitle: string, fallbackGridIdx: number) => {
-		const libItem = resolveIntroCardItem(card, byId, library.items, fallbackGridIdx)
-		const src = libItem ? `media/${libItem.view}` : heroThumb
-		return {
-			title: resolveText(card?.title, fallbackTitle),
-			src,
-			position: card?.focus ? formatObjectPosition(card.focus) : undefined,
-			zoom: card?.zoom && card.zoom > 1 ? card.zoom : undefined
-		}
-	}
-
-	const data = {
-		year,
-		yearShort: `'${year.slice(-2)}`,
-		handle,
-		handleUpper: handle.toUpperCase(),
-		audioSrc: "assets/audio.mp3",
-		intro: {
-			coverTitle: resolveText(introCfg?.coverTitle, defaults.coverTitle),
-			coverSubtitle: resolveText(introCfg?.coverSubtitle, defaults.coverSubtitle),
-			libraryTitle: resolveText(introCfg?.libraryTitle, defaults.libraryTitle),
-			librarySubtitle: resolveText(introCfg?.librarySubtitle, defaults.librarySubtitle),
-			collectionsTitle: resolveText(introCfg?.collectionsTitle, defaults.collectionsTitle),
-			albumsHeading: resolveText(introCfg?.albumsHeading, defaults.albumsHeading),
-			highlightsHeading: resolveText(introCfg?.highlightsHeading, defaults.highlightsHeading),
-			recentDaysHeading: resolveText(introCfg?.recentDaysHeading, defaults.recentDaysHeading),
-			avatarSrc,
-			avatarPosition: formatObjectPosition(avatarCfg.focus, DEFAULT_AVATAR_FOCUS),
-			avatarZoom: avatarCfg.zoom ?? DEFAULT_AVATAR_ZOOM,
-			heroAlbumTitle: resolveText(introCfg?.heroAlbumTitle, defaults.heroAlbumTitle),
-			heroVideoSrc: heroVideo,
-			introThumbSrc: heroThumb,
-			secondAlbum: mapIntroCard(getIntroCard(introCfg, "secondAlbum"), defaults.secondAlbumTitle, SECOND_ALBUM_GRID_INDEX),
-			highlights: defaults.highlightTitles.map((t, i) =>
-				mapIntroCard(getIntroCard(introCfg, "highlights", i), t, HIGHLIGHT_GRID_INDICES[i])
-			),
-			recentDays: defaults.recentDayTitles.map((t, i) =>
-				mapIntroCard(getIntroCard(introCfg, "recentDays", i), t, RECENT_DAY_GRID_INDICES[i])
-			),
-			libraryGrid
-		},
-		mainFrames,
-		burstFrames,
-		closingFrames
-	}
-	return `(() => { window.REWIND_DATA = ${JSON.stringify(data)}; })();\n`
+const buildLiveManifestJs = async (url: URL) => {
+	const expected = url.searchParams.get("version")
+	if (expected && expected !== version()) throw new Error("The plan changed. Reopen Watch Rewind.")
+	const library = JSON.parse(readFileSync(join(media, "library.json"), "utf8")) as { items: LibraryItem[] }
+	const plan = JSON.parse(readFileSync(planFile, "utf8")) as Plan
+	const intro = url.searchParams.has("intro")
+	const fingerprint = intro ? undefined : computeEditorFingerprint(project)
+	const data = await buildManifest(project, year, plan, library, renderMedia, intro ? "intro" : "full")
+	if (fingerprint && fingerprint !== computeEditorFingerprint(project)) throw new Error("Inputs changed. Reopen Watch Rewind.")
+	return `window.REWIND_DATA = ${JSON.stringify(data)};\n`
 }
 
 const server = Bun.serve({
 	port: Number(values.port),
-	idleTimeout: 255,
+	idleTimeout: 0,
 	async fetch(req) {
 		const { pathname } = new URL(req.url)
 
@@ -449,7 +186,7 @@ const server = Bun.serve({
 			return Response.json({
 				year,
 				library: await Bun.file(join(media, "library.json")).json(),
-				plan: await Bun.file(planFile).json(),
+				plan: JSON.parse(readFileSync(planFile, "utf8")),
 				version: version(),
 				hasCustomAvatar,
 				avatarVersion: hasCustomAvatar ? String(Math.round(statSync(avatarPath).mtimeMs)) : null
@@ -494,12 +231,12 @@ const server = Bun.serve({
 			const { plan, version: base } = await req.json()
 			if (base !== version()) return Response.json({ error: "frames.json changed on disk" }, { status: 409 })
 			const tmp = `${planFile}.tmp`
-			await Bun.write(tmp, JSON.stringify(plan, null, "\t") + "\n")
+			writeFileSync(tmp, JSON.stringify(plan, null, "\t") + "\n")
 			renameSync(tmp, planFile)
 			return Response.json({ version: version() })
 		}
 		if (pathname === "/api/sync" && req.method === "POST") {
-			if (syncing) return new Response("Sync failed: a sync is already running\n", { status: 409 })
+			if (syncing || exportJob.running) return new Response("Sync failed: a sync or export is already running\n", { status: 409 })
 			return new Response(await sync(), { headers: { "content-type": "text/plain; charset=utf-8" } })
 		}
 		if (pathname === "/api/photos-picker" && req.method === "GET") {
@@ -621,13 +358,11 @@ const server = Bun.serve({
 			})
 		}
 		if (pathname === "/api/export" && req.method === "POST") {
-			if (exportJob.running) return Response.json({ error: "An export is already running" }, { status: 409 })
-			let quality: "preview" | "full" = "preview"
-			try {
-				const body = (await req.json()) as { quality?: string }
-				if (body.quality === "full") quality = "full"
-			} catch {}
-			startExportJob(quality)
+			const { quality, version: base } = await req.json()
+			if (exportJob.running || syncing) return Response.json({ error: "An export or sync is running" }, { status: 409 })
+			if (base !== version()) return Response.json({ error: "The plan changed. Reload before exporting." }, { status: 409 })
+			if (quality !== "full" && quality !== "preview") return Response.json({ error: "Invalid quality" }, { status: 400 })
+			startExportJob(quality, computeEditorFingerprint(project))
 			return Response.json({ started: true, quality }, { status: 202 })
 		}
 		if (pathname === "/api/export-cancel" && req.method === "POST") {
@@ -640,8 +375,9 @@ const server = Bun.serve({
 		if (pathname === "/api/export-status") {
 			const last = readLastExport(outDir)
 			const lastFile = last ? join(outDir, last.filename) : null
-			const upToDate = Boolean(last && lastFile && existsSync(lastFile) && last.fingerprint === computeEditorFingerprint(project))
+			const upToDate = Boolean(!exportJob.running && !exportJob.error && last && isCurrentExport(project, outDir, last))
 			return Response.json({
+				version: version(),
 				exporting: exportJob.running,
 				quality: exportJob.quality,
 				logs: exportJob.logs,
@@ -656,12 +392,14 @@ const server = Bun.serve({
 			})
 		}
 		if (pathname === "/api/interpolate-preview" && req.method === "POST") {
-			const { id, start, end, frames } = (await req.json()) as { id: string; start: number; end: number; frames: number }
-			const library = (await Bun.file(join(media, "library.json")).json()) as { items: LibraryItem[] }
-			const item = library.items.find(x => x.id === id)
-			if (!item?.proxy) return Response.json({ error: "No motion to interpolate" }, { status: 404 })
+			const { id, start, end, frames, interpolate = true } = await req.json()
+			const item = (await getLibraryById()).get(id)
+			if (!item?.motion) return Response.json({ error: "Missing motion" }, { status: 404 })
+			if (!Number.isFinite(start) || !Number.isFinite(end) || start < 0 || end <= start || end > (item.duration ?? 0) + 0.01 ||
+				!Number.isInteger(frames) || frames < 1 || frames > 60) return Response.json({ error: "Invalid trim or beat" }, { status: 400 })
 			try {
-				return Response.json({ src: await interpolatePreview(item, start, end, frames) })
+				const src = await renderMedia.clip(item, start, end, frames, interpolate)
+				return Response.json({ src: `/rewind-preview/${src}` })
 			} catch (e) {
 				return Response.json({ error: (e as Error).message }, { status: 500 })
 			}
@@ -673,22 +411,30 @@ const server = Bun.serve({
 			const htmlPath = join(project, "index.html")
 			if (!existsSync(htmlPath)) return new Response("No index.html found for this year", { status: 404 })
 			const raw = await Bun.file(htmlPath).text()
-			const patched = raw.replace("<head>", "<head>\n    <script>window.__timelines = window.__timelines || {};</script>")
+			const params = new URL(req.url).searchParams
+			const query = params.has("intro") ? "?intro" : `?version=${encodeURIComponent(params.get("version") ?? version())}`
+			const patched = raw.replace('src="manifest.js"', `src="manifest.js${query}"`).replace("<head>", "<head>\n    <script>window.__timelines = window.__timelines || {};</script>")
 			return new Response(patched, { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" } })
 		}
 		if (pathname === "/rewind-preview/manifest.js") {
-			return new Response(await buildLiveManifestJs(), {
+			const script = await buildLiveManifestJs(new URL(req.url)).catch(error => `window.previewError = ${JSON.stringify(error.message)}`)
+			return new Response(script, {
 				headers: { "content-type": "application/javascript; charset=utf-8", "cache-control": "no-store" }
 			})
-		}
-		if (pathname.startsWith("/rewind-preview/still/")) {
-			return serveStill(pathname.slice(22), req)
 		}
 		if (pathname.startsWith("/rewind-preview/")) {
 			return serve(project, pathname.slice(16), req)
 		}
 		if (pathname.startsWith("/rewind-assets/")) return serve(assetsDir, pathname.slice(15), req)
-		if (pathname.startsWith("/out/")) return serve(outDir, pathname.slice(5), req)
+		if (pathname.startsWith("/out/")) {
+			if (new URL(req.url).searchParams.has("download")) {
+				const last = readLastExport(outDir)
+				if (!last || decodeURIComponent(pathname.slice(5)) !== last.filename || !isCurrentExport(project, outDir, last)) {
+					return new Response("This export is out of date. Export the current edits again.", { status: 409 })
+				}
+			}
+			return serve(outDir, pathname.slice(5), req)
+		}
 		if (pathname.startsWith("/media/")) return serve(media, pathname.slice(7), req)
 		return serve(pub, pathname === "/" ? "index.html" : pathname.slice(1), req)
 	}

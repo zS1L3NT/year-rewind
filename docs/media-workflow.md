@@ -12,6 +12,16 @@ How a year's photos and videos get from Apple Photos into the rewind's frames. T
 
 Steps 0 to 2, and the clip part of step 3, have tooling. Cropping and step 4 are done by an AI agent working from `frames.json`, with no dedicated scripts yet.
 
+## Preview and final export
+
+Use **Watch Rewind** to review the saved composition. **Play Burst** opens the same player at the selected beat. The draggable stage shows placement guides. **Real Timing** in the frame editor plays the prepared beat clips. Trimming, the Original comparison, and the photo editing controls use smaller previews.
+
+**Full Quality** is the default. It uses the same manifest builder and prepared media as Watch Rewind, including the library grid, filmstrip, custom stills, and interpolated motion. Fast Preview uses smaller stills. The first full preview can take several minutes. Later previews reuse files in `src/<year>/assets/compiled/` until the source or processing settings change. Empty burst and closing slots add no card. A missing referenced item or an overfilled layout stops export.
+
+From the repository root, run `bun tools/organizer/export-video.ts 2026 --quality full`. Running `npm run render` inside `src/2026` also rebuilds from the saved plan. Direct HyperFrames commands use the last generated manifest and can miss later edits.
+
+The exporter checks the input version before rendering and again before publishing. A changed project, an incomplete audio stream, or an incorrect video size, rate, or frame count prevents publication. Only a verified MP4 matching the current inputs and selected quality appears in the export dialog.
+
 ## Step 0: Import From Apple Photos
 
 ```bash
@@ -162,7 +172,7 @@ Clipping and the still-or-live choice are made in the organizer's viewer (see th
 - For a Live Photo, `"still": true` means use the image and ignore the motion (and any `trim`). Without it, a Live Photo uses its motion.
 - `crop` is a fraction of the original's width and height, so it does not depend on the preview size.
 - To inspect media, read the frame's `notes`, run `ffprobe` on the originals, and pull stills with `ffmpeg -ss <seconds> -i <file> -frames:v 1 <out>.jpg`.
-- Rendered cuts go to `src/<year>/assets/frames/<NN>/` with `ffmpeg`, from `original` and `motion` and never from the proxies.
+- Rendered cuts go to `src/<year>/assets/compiled/` with `ffmpeg`, from `original` and `motion` and never from the proxies.
 
 ### Even Trim Lengths
 
@@ -189,7 +199,7 @@ A trim with fewer images than its beat has video frames (38 on a 0.64 s beat at 
 
 - `tools/organizer/interpolate.py` does the work. It runs through `uv run --script`, uses the ncnn/Vulkan build of RIFE (MoltenVK on macOS, any Vulkan GPU elsewhere), and downloads the model into `tools/organizer/.cache/` on first use. A full-resolution clip takes a few seconds.
 - RIFE 4.25 was picked for faces in a December 2026 benchmark on an RTX 3060 against RIFE 4.26, FILM and GIMM-VFI, using the 2026 selfie clips. It matched GIMM-VFI's face quality at about 13 times the speed. On fast camera moves it softens a face, where FILM tore and melted faces.
-- In the frame view, turning it on renders a one-beat preview from the proxy (cached as `previews/<uuid>/interp-<start>-<end>-<frames>.mp4`), and the stage plays it. **AI | Original** switches back to the plain clip for comparison.
+- In the frame view, turning it on prepares the same one-beat clip from the original that the export uses. **AI | Original** switches back to the plain clip for comparison.
 - The flag stays on the item if the trim later gains enough images, but it is ignored until the trim falls below the beat's frame count again.
 
 ## Step 4: Compose Frames (AI)

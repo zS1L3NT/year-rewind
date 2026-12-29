@@ -5,7 +5,7 @@
   "scripts": {
     "dev": "npx --yes hyperframes@0.10.21 preview",
     "check": "npx --yes hyperframes@0.10.21 check",
-    "render": "npx --yes hyperframes@0.10.21 render",
+    "render": "bun ../../tools/organizer/export-video.ts 2026 --quality full",
     "share": "npx --yes hyperframes@0.10.21 share"
   }
 }

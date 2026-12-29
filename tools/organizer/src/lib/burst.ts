@@ -8,6 +8,9 @@ export const BURST_CLOSING_TARGET = 4
 /** Native 1080×1920 burst card dimensions in src/<year>/index.html */
 export const BURST_CARD_W = 580
 export const BURST_CARD_H = 760
+// Image area inside the card's padding and border at the composition's native resolution.
+export const BURST_ASPECT = 560 / 740
+export const CLOSING_ASPECT = 932 / 1220
 export const STAGE_W = 1080
 export const STAGE_H = 1920
 

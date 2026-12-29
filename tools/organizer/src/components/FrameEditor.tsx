@@ -141,8 +141,8 @@ interface FrameEditorProps {
 	onOpenExport: () => void
 }
 
-/** One interpolation preview per item, trim and beat length */
-const interpKey = (x: FrameItem, m: LibraryItem, frames: number) => `${x.id}:${x.trim?.start ?? 0}:${x.trim?.end ?? m.duration ?? 0}:${frames}`
+/** Keep plain and interpolated beat cuts separate */
+const interpKey = (x: FrameItem, m: LibraryItem, frames: number) => `${x.id}:${x.trim?.start ?? 0}:${x.trim?.end ?? m.duration ?? 0}:${frames}:${Boolean(x.interpolate)}:${m.edited ?? ""}`
 
 export function FrameEditor({
 	plan,
@@ -308,7 +308,7 @@ export function FrameEditor({
 		setBubblePanMode(false)
 	}, [frameKey])
 
-	// Interpolated clips render a one-beat preview from the proxy on the server; the stage plays it unless Original is picked.
+	// Play Beat uses the export clip. Keep the proxy available for trimming and Original comparison.
 	const [interpPreviews, setInterpPreviews] = useState<Record<string, { src?: string; error?: string }>>({})
 	const [showOriginal, setShowOriginal] = useState(false)
 	const requestedPreviews = useRef(new Set<string>())
@@ -317,16 +317,16 @@ export function FrameEditor({
 		return analyzeFrameTiming(frameObj, byId, frameIdx).clips.flatMap(c => {
 			const x = frameObj.items.find(i => i.id === c.id)
 			const m = byId.get(c.id)
-			if (!c.cadence?.interpolated || !x || !m) return []
+			if (!c.cadence || (!beatMode && !c.cadence.interpolated) || !x || !m) return []
 			const end = x.trim?.end ?? m.duration ?? 0
-			return [{ id: c.id, key: interpKey(x, m, c.cadence.beatFrames), start: x.trim?.start ?? 0, end, frames: c.cadence.beatFrames }]
+			return [{ id: c.id, key: interpKey(x, m, c.cadence.beatFrames), start: x.trim?.start ?? 0, end, frames: c.cadence.beatFrames, interpolate: Boolean(c.cadence.interpolated) }]
 		})
-	}, [isBurst, frameObj, byId, frameIdx])
+	}, [isBurst, frameObj, byId, frameIdx, beatMode])
 	useEffect(() => {
-		for (const { id, key, start, end, frames } of interpClips) {
+		for (const { id, key, start, end, frames, interpolate } of interpClips) {
 			if (requestedPreviews.current.has(key)) continue
 			requestedPreviews.current.add(key)
-			fetch("/api/interpolate-preview", { method: "POST", body: JSON.stringify({ id, start, end, frames }) })
+			fetch("/api/interpolate-preview", { method: "POST", body: JSON.stringify({ id, start, end, frames, interpolate }) })
 				.then(r => r.json() as Promise<{ src?: string; error?: string }>)
 				.catch((e): { src?: string; error?: string } => ({ error: String(e) }))
 				.then(r => {
@@ -336,8 +336,9 @@ export function FrameEditor({
 		}
 	}, [interpClips])
 	const stageInterp = useMemo(() => {
-		if (showOriginal || liveTrim) return undefined
+		if (liveTrim) return undefined
 		const ready = interpClips.flatMap(c => {
+			if (showOriginal && c.interpolate) return []
 			const src = interpPreviews[c.key]?.src
 			return src ? [[c.id, { src, duration: c.frames / 60 }] as const] : []
 		})
@@ -451,6 +452,7 @@ export function FrameEditor({
 	const hasMotion = timing.clips.length > 0
 	const currentBeatWindow = timing.beat
 	const activeBeatMode = beatMode && currentBeatWindow.inTarget
+	const pendingBeat = activeBeatMode && interpClips.find(c => !(showOriginal && c.interpolate) && !interpPreviews[c.key]?.src)
 	const fullFrameDuration = Math.max(0, ...timing.clips.map(c => stageInterp?.get(c.id)?.duration ?? c.rawDur))
 	// When Beat Timing toggle is ON, the Master Frame Scrubber shows the exact real beat duration (e.g. 0.37s)
 	// with every clip sped up on its own (data-speed) so its whole trim plays inside the beat.
@@ -459,7 +461,7 @@ export function FrameEditor({
 	// Sync master scrubber & optional song audio during playback.
 	useEffect(() => {
 		const audio = songAudioRef.current
-		if (!playing) {
+		if (!playing || pendingBeat) {
 			audio?.pause()
 			return
 		}
@@ -473,7 +475,7 @@ export function FrameEditor({
 				const end = Number(v.dataset.end) || v.duration || 0
 				const speed = Number(v.dataset.speed) || 1
 				const clipDur = Math.max(0.05, end - start)
-				const localOffset = Math.min(clipDur - 0.02, initOffset * speed)
+				const localOffset = Math.min(clipDur - 0.008, initOffset * speed)
 				if (v.readyState >= 1) v.currentTime = start + localOffset
 			})
 			audio.play().catch(() => {})
@@ -512,7 +514,7 @@ export function FrameEditor({
 		}
 		raf = requestAnimationFrame(tick)
 		return () => cancelAnimationFrame(raf)
-	}, [hasMotion, playing, activeBeatMode, activeStageVideo, currentBeatWindow.start, currentBeatWindow.duration])
+	}, [hasMotion, playing, Boolean(pendingBeat), activeBeatMode, activeStageVideo, currentBeatWindow.start, currentBeatWindow.duration])
 
 	// Seek all moving videos on the 9:16 stage to a shared elapsed wall-clock offset T in [0, timelineDuration].
 	const seekAllStageVideos = (elapsed: number, excludeSlot?: number) => {
@@ -524,7 +526,7 @@ export function FrameEditor({
 			const end = Number(v.dataset.end) || v.duration || 0
 			const speed = Number(v.dataset.speed) || 1
 			const clipDur = Math.max(0.05, end - start)
-			const localOffset = Math.min(clipDur - 0.02, Math.max(0, elapsed * speed))
+			const localOffset = Math.min(clipDur - 0.008, Math.max(0, elapsed * speed))
 			smoothSeek(v, start + localOffset)
 		})
 	}
@@ -1441,6 +1443,7 @@ export function FrameEditor({
 				{/* Burst Mode: unified 3-zone Studio (Left Rail | Inspector | Full-Height Stage) */}
 				{isBurst ? (
 					<BurstOrderView
+						onPlayBurst={startTime => onOpenWatchRewind({ startTime })}
 						mode={isClosing ? "closing" : "main"}
 						burst={normalizedBurst}
 						year={year}
@@ -1959,7 +1962,7 @@ export function FrameEditor({
 												title={selectedLib.kind === "live" ? "Live Trim" : "Trim"}
 												compact
 												enableShortcuts={!effectiveModalOpen}
-												playing={playing}
+												playing={playing && !pendingBeat}
 												disableAutoLoop={activeBeatMode}
 												evenLengths={evens.map(t => t.length)}
 												onDragRange={setLiveTrim}
@@ -2253,7 +2256,7 @@ export function FrameEditor({
 											frame={frameObj}
 											byId={byId}
 											interactive
-											playing={playing}
+											playing={playing && !pendingBeat}
 											beatControlled={activeBeatMode}
 											frameIdx={frameIdx}
 											bubblePanMode={bubblePanMode}
@@ -2271,7 +2274,7 @@ export function FrameEditor({
 												byId={byId}
 												canvasWidth={fittedCanvasWidth}
 												year={year}
-												playing={playing}
+												playing={playing && !pendingBeat}
 											/>
 										)}
 									</div>
@@ -2351,12 +2354,13 @@ export function FrameEditor({
 												<TooltipTrigger asChild>
 													<Button
 														variant={playing ? "default" : "ghost"}
+														disabled={Boolean(pendingBeat)}
 														size="xs"
 														onClick={() => setPlaying(p => !p)}
 														className="rounded-full px-2.5"
 													>
 														{playing ? <Pause className="h-3 w-3 fill-current" /> : <Play className="h-3 w-3 fill-current" />}
-														<span>{playing ? "Pause" : activeBeatMode ? "Play Beat" : "Play Clips"}</span>
+														<span>{pendingBeat ? interpPreviews[pendingBeat.key]?.error ? "Beat failed" : "Preparing beat…" : playing ? "Pause" : activeBeatMode ? "Play Beat" : "Play Clips"}</span>
 														<span className="ml-0.5 text-[10px] opacity-65">K</span>
 													</Button>
 												</TooltipTrigger>

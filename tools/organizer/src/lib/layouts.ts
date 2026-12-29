@@ -1,3 +1,4 @@
+import { clamp, round3 } from "./utils"
 import type { BubbleConfig, Frame, FrameItem, LibraryItem } from "./types"
 
 export interface LayoutPreset {
@@ -242,5 +243,16 @@ export const computePanOverflow = (cellW: number, cellH: number, mediaW: number,
 	return {
 		overflowX: Math.max(0, renderedW - cellW),
 		overflowY: Math.max(0, renderedH - cellH)
+	}
+}
+
+export const clampBubble = (b: BubbleConfig, aspectRatio = 9 / 16): BubbleConfig => {
+	const size = clamp(round3(b.size), 0.22, 0.56)
+	const rX = size / 2
+	const rY = (size * aspectRatio) / 2
+	return {
+		size,
+		x: round3(clamp(b.x, rX, 1 - rX)),
+		y: round3(clamp(b.y, rY, 1 - rY))
 	}
 }

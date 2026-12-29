@@ -3,18 +3,21 @@ import { CheckCircle2, Download, Loader2, Play, Sparkles, Square, X } from "luci
 import { useEffect, useRef, useState } from "react"
 import { Button } from "@/components/ui/button"
 import { MAIN_BEATS } from "@/lib/rewindTiming"
+import type { Plan } from "@/lib/types"
 import { cn } from "@/lib/utils"
 
 interface ExportModalProps {
+	plan: Plan
 	open: boolean
 	year: string
 	frameCount: number
 	targetCount: number
 	onClose: () => void
-	onFlushSave: () => Promise<void>
+	onFlushSave: () => Promise<string>
 }
 
 interface ExportStatus {
+	version: string
 	exporting: boolean
 	quality?: "preview" | "full"
 	logs?: string[]
@@ -28,13 +31,16 @@ interface ExportStatus {
 	mtimeMs: number | null
 }
 
-export function ExportModal({ open, year, frameCount, targetCount, onClose, onFlushSave }: ExportModalProps) {
-	const [quality, setQuality] = useState<"preview" | "full">("preview")
+export function ExportModal({ plan, open, year, frameCount, targetCount, onClose, onFlushSave }: ExportModalProps) {
+	const [quality, setQuality] = useState<"preview" | "full">("full")
 	const [running, setRunning] = useState(false)
+	const [starting, setStarting] = useState(false)
+	const [connected, setConnected] = useState(false)
 	const [logs, setLogs] = useState<string[]>([])
 	const [error, setError] = useState<string | null>(null)
 	const [status, setStatus] = useState<ExportStatus | null>(null)
 	const [videoNonce, setVideoNonce] = useState(0)
+	const savedVersion = useRef("")
 	const wasRunningRef = useRef(false)
 	const logBoxRef = useRef<HTMLDivElement>(null)
 
@@ -42,16 +48,22 @@ export function ExportModal({ open, year, frameCount, targetCount, onClose, onFl
 		try {
 			const res = await fetch("/api/export-status")
 			const data = (await res.json()) as ExportStatus
-			setStatus(data)
+			setConnected(Boolean(data.version))
+			setStatus(data.version === savedVersion.current ? data : null)
 			setRunning(data.exporting)
 			if (data.logs) setLogs(data.logs)
-			if (data.error !== undefined) setError(data.error)
+			if (!data.version) setError("Restart the organizer server to load the updated exporter.")
+			else if (data.version !== savedVersion.current) setError("The plan changed. Review the latest edits before exporting.")
+			else if (data.error !== undefined) setError(data.error)
 			if (data.exporting && data.quality) setQuality(data.quality)
 			if (wasRunningRef.current && !data.exporting && !data.error) {
 				setVideoNonce(n => n + 1)
 			}
 			wasRunningRef.current = data.exporting
-		} catch {}
+		} catch {
+			setConnected(false)
+			setError("Could not verify export status.")
+		}
 	}
 
 	useEffect(() => {
@@ -60,21 +72,25 @@ export function ExportModal({ open, year, frameCount, targetCount, onClose, onFl
 		setStatus(null)
 		void (async () => {
 			try {
-				await onFlushSave()
-			} catch {}
-			if (!cancelled) await refreshStatus()
+				const version = await onFlushSave()
+				if (cancelled) return
+				savedVersion.current = version
+				await refreshStatus()
+			} catch (error) {
+				if (!cancelled) setError(String(error))
+			}
 		})()
 		return () => {
 			cancelled = true
 		}
-	}, [open])
+	}, [open, plan])
 
 	// Poll /api/export-status while an export is running in the background so long renders never time out.
 	useEffect(() => {
-		if (!open || !running) return
+		if (!open || !running || starting) return
 		const id = window.setInterval(refreshStatus, 500)
 		return () => window.clearInterval(id)
-	}, [open, running])
+	}, [open, running, starting])
 
 	useEffect(() => {
 		const el = logBoxRef.current
@@ -83,15 +99,17 @@ export function ExportModal({ open, year, frameCount, targetCount, onClose, onFl
 
 	const startExport = async () => {
 		setError(null)
+		setStatus(null)
 		setLogs(["Starting export…"])
+		setStarting(true)
 		setRunning(true)
 		wasRunningRef.current = true
 		try {
-			await onFlushSave()
+			savedVersion.current = await onFlushSave()
 			const res = await fetch("/api/export", {
 				method: "POST",
 				headers: { "content-type": "application/json" },
-				body: JSON.stringify({ quality })
+				body: JSON.stringify({ quality, version: savedVersion.current })
 			})
 			if (!res.ok) {
 				const data = (await res.json().catch(() => ({}))) as { error?: string }
@@ -105,6 +123,8 @@ export function ExportModal({ open, year, frameCount, targetCount, onClose, onFl
 			setError(e instanceof Error ? e.message : "Export failed")
 			setRunning(false)
 			wasRunningRef.current = false
+		} finally {
+			setStarting(false)
 		}
 	}
 
@@ -156,7 +176,7 @@ export function ExportModal({ open, year, frameCount, targetCount, onClose, onFl
 							>
 								<div className="text-xs font-semibold text-foreground">Fast Preview</div>
 								<div className="mt-1 text-[11px] text-muted-foreground">
-									Uses prebuilt H.264 proxies & 1600px previews. Best for checking pacing, layouts, crops, and audio sync quickly.
+									Uses preview photos and the same timed clips as Full Quality. Best for checking pacing, layouts, crops, and audio sync quickly.
 								</div>
 							</button>
 							<button
@@ -184,13 +204,13 @@ export function ExportModal({ open, year, frameCount, targetCount, onClose, onFl
 								</code>
 							</div>
 							<div className="flex items-center gap-2">
-								{running && (
+								{running && !starting && (
 									<Button variant="secondary" size="sm" onClick={cancelExport}>
 										<Square className="h-3 w-3 fill-current" />
 										<span>Cancel</span>
 									</Button>
 								)}
-								<Button variant="default" size="sm" disabled={running} onClick={startExport}>
+								<Button variant="default" size="sm" disabled={running || !connected} onClick={startExport}>
 									{running ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Play className="h-3.5 w-3.5 fill-current" />}
 									<span>{running ? "Rendering…" : "Render MP4"}</span>
 								</Button>
@@ -218,7 +238,7 @@ export function ExportModal({ open, year, frameCount, targetCount, onClose, onFl
 						)}
 
 						{/* Embedded Rendered Video Player + Download (only when editor has not changed since last export) */}
-						{status?.exists && status.upToDate && status.url && status.filename && !running && (
+						{!error && status?.exists && status.exportedQuality === quality && status.upToDate && status.url && status.filename && !running && (
 							<div className="space-y-2.5 rounded-xl border border-border bg-card/60 p-3">
 								<div className="flex items-center justify-between gap-2">
 									<div className="flex items-center gap-1.5 text-xs font-medium text-emerald-400">
@@ -236,7 +256,7 @@ export function ExportModal({ open, year, frameCount, targetCount, onClose, onFl
 										)}
 									</div>
 									<Button asChild variant="secondary" size="xs">
-										<a href={`${status.url}?v=${videoNonce}`} download={status.filename}>
+										<a href={`${status.url}?download&v=${videoNonce}`} download={status.filename}>
 											<Download className="h-3 w-3" />
 											Download MP4
 										</a>

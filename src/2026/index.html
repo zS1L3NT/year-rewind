@@ -1162,16 +1162,17 @@
       const beat = (n) => at(143.4371 + (n * 60) / 94);
 
       // Frame 1 = the crash into the next line (zooms in), Frames 2..85 = beats 1..84.
-      const MAIN_BEATS = [at(143.13), ...Array.from({ length: 84 }, (_, n) => beat(n + 1))];
+      const timing = window.REWIND_DATA.timing;
+      const MAIN_BEATS = timing?.main ?? [at(143.13), ...Array.from({ length: 84 }, (_, n) => beat(n + 1))];
 
       // Frames 113..116 (the 4 closing frames) land one per beat on beats 113..116, starting on the big stop hit at
       // 3:35.56; the last one holds for 5 beats, then the video ends.
       const closing = (i) => beat(113 + i);
-      const OUTRO_BEATS = [0, 1, 2, 3].map(closing);
-      const TOTAL = closing(8);
+      const OUTRO_BEATS = timing?.closing ?? [0, 1, 2, 3].map(closing);
+      const TOTAL = timing?.duration ?? closing(8);
 
       // The band re-enters on beat 85: burst shots 1..112 at 4 per beat, up to the closing frames on beat 113.
-      const RAPID_BEATS = Array.from({ length: 112 }, (_, q) => beat(85 + q / 4));
+      const RAPID_BEATS = timing?.burst ?? Array.from({ length: 112 }, (_, q) => beat(85 + q / 4));
 
       const CUES = {
         tabPress: at(142.1),    // Thumb touches Collections tab just ahead of the 2:22.17 beat
@@ -1483,7 +1484,7 @@
 
       // Still-image card renderer for Act 3 burst cards and Act 4 closing frames (supports single or multi-image layouts).
       function buildStillCardHtml(card) {
-        if (!card) return "";
+        if (!card || card.empty) return "";
         const items = Array.isArray(card.items) && card.items.length ? card.items : [{ src: card.src }];
         const normalized = {
           type: card.type || "full",
@@ -1508,6 +1509,7 @@
           : { ...fallbackSpot, scale: 1 };
         const el = document.createElement("div");
         el.className = "big-card";
+        if (card?.empty) el.style.visibility = "hidden";
         el.style.left = `${spot.x}px`;
         el.style.top = `${spot.y}px`;
         el.style.zIndex = String(45 + i);
@@ -1522,6 +1524,7 @@
         const card = DATA.closingFrames[i % DATA.closingFrames.length];
         const el = document.createElement("div");
         el.className = "closing-frame";
+        if (card?.empty) el.style.visibility = "hidden";
         el.style.zIndex = String(72 + i);
         el.innerHTML = `<div class="closing-frame-inner">${buildStillCardHtml(card)}<div class="closing-scrim"></div></div>`;
         closingLayer.appendChild(el);

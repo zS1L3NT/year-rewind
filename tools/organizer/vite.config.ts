@@ -18,7 +18,10 @@ export default defineConfig({
 		port: 5180,
 		proxy: {
 			"/api": "http://localhost:4180",
-			"/media": "http://localhost:4180"
+			"/media": "http://localhost:4180",
+			"/rewind-preview": "http://localhost:4180",
+			"/rewind-assets": "http://localhost:4180",
+			"/out": "http://localhost:4180"
 		}
 	}
 })

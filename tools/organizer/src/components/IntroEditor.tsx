@@ -771,7 +771,7 @@ export function IntroEditor({
 					>
 						<iframe
 							ref={iframeRef}
-							src="/rewind-preview/"
+							src="/rewind-preview/?intro"
 							title="Intro live preview"
 							style={{
 								width: STAGE_W,

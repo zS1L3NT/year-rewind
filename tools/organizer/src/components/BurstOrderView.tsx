@@ -30,8 +30,8 @@ import { Button } from "@/components/ui/button"
 import { Slider } from "@/components/ui/slider"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import {
-	BURST_CARD_H,
-	BURST_CARD_W,
+	BURST_ASPECT,
+	CLOSING_ASPECT,
 	BURST_CLOSING_TARGET,
 	BURST_MAIN_TARGET,
 	burstCardAsFrame,
@@ -66,6 +66,7 @@ interface BurstOrderViewProps {
 	modalOverlayOpen: boolean
 	onRailWidthChange: (w: number) => void
 	onInspectorWidthChange: (w: number) => void
+	onPlayBurst: (startTime: number) => void
 	onJumpToMainTimeline: () => void
 	onJumpToBurst: () => void
 	onJumpToClosing: () => void
@@ -79,8 +80,6 @@ interface BurstOrderViewProps {
 type StageMode = "card" | "stage"
 type DragCardPayload = { group: "main" | "closing"; idx: number }
 type DropHint = { group: "main" | "closing"; idx: number; mode: "before" | "after" | "pair" }
-
-const CARD_ASPECT = BURST_CARD_W / BURST_CARD_H
 
 export function BurstOrderView({
 	mode,
@@ -98,6 +97,7 @@ export function BurstOrderView({
 	modalOverlayOpen,
 	onRailWidthChange,
 	onInspectorWidthChange,
+	onPlayBurst,
 	onJumpToMainTimeline,
 	onJumpToBurst,
 	onJumpToClosing,
@@ -409,12 +409,13 @@ export function BurstOrderView({
 			(selectedCardItems.some(x => x.focus || (x.zoom && x.zoom > 1)) || Boolean(selectedCard.layout?.bubbles))
 	)
 
+	const cardAspect = selection?.group === "closing" ? CLOSING_ASPECT : BURST_ASPECT
 	const fittedCardStyle: React.CSSProperties | undefined = (() => {
 		if (cardStageSize.w <= 0 || cardStageSize.h <= 0) return undefined
-		const widthLimited = cardStageSize.w / cardStageSize.h < CARD_ASPECT
+		const widthLimited = (cardStageSize.w - 18) / (cardStageSize.h - 18) < cardAspect
 		return widthLimited
-			? { width: Math.max(160, Math.floor(cardStageSize.w)), aspectRatio: `${BURST_CARD_W} / ${BURST_CARD_H}` }
-			: { height: Math.max(220, Math.floor(cardStageSize.h)), aspectRatio: `${BURST_CARD_W} / ${BURST_CARD_H}` }
+			? { width: Math.max(160, Math.floor(cardStageSize.w) - 18), aspectRatio: cardAspect, boxSizing: "content-box" }
+			: { height: Math.max(220, Math.floor(cardStageSize.h) - 18), aspectRatio: cardAspect, boxSizing: "content-box" }
 	})()
 
 	const beatInfo = (() => {
@@ -494,7 +495,7 @@ export function BurstOrderView({
 					<div className="pointer-events-none absolute -bottom-[3px] inset-x-1 z-20 h-0.5 rounded-full bg-primary shadow-[0_0_8px_rgba(255,159,10,0.85)]" />
 				)}
 				<div className="relative h-12 w-9 shrink-0 overflow-hidden rounded-[4px] bg-black ring-1 ring-white/10">
-					<FrameCanvas frame={burstCardAsFrame(card)} byId={byId} stillOnly aspectRatio={CARD_ASPECT} />
+					<FrameCanvas frame={burstCardAsFrame(card)} byId={byId} stillOnly aspectRatio={group === "closing" ? CLOSING_ASPECT : BURST_ASPECT} />
 				</div>
 				<div className="min-w-0 flex-1">
 					<div className="flex items-center justify-between gap-1">
@@ -1136,7 +1137,7 @@ export function BurstOrderView({
 												onValueChange={([v]) => {
 													const skip = sliderDraggingRef.current
 													sliderDraggingRef.current = true
-													const next = clampBubble({ ...displayBubble.bubble, size: v / 100 }, CARD_ASPECT)
+													const next = clampBubble({ ...displayBubble.bubble, size: v / 100 }, cardAspect)
 													updateSelectedCard(card => {
 														card.layout = {
 															...(card.layout ?? {}),
@@ -1182,7 +1183,7 @@ export function BurstOrderView({
 												<button
 													type="button"
 													onClick={() => {
-														const next = clampBubble({ ...displayBubble.bubble, x: 0.5 }, CARD_ASPECT)
+														const next = clampBubble({ ...displayBubble.bubble, x: 0.5 }, cardAspect)
 														updateSelectedCard(card => {
 															card.layout = {
 																...(card.layout ?? {}),
@@ -1411,7 +1412,7 @@ export function BurstOrderView({
 											byId={byId}
 											interactive
 											stillOnly
-											aspectRatio={CARD_ASPECT}
+											aspectRatio={cardAspect}
 											bubblePanMode={bubblePanMode}
 											scrubbingSlot={activeSlotUsesScrubVideo ? selectedSlot : null}
 											scrubTime={activeEntry?.stillTime ?? 0}
@@ -1515,6 +1516,7 @@ export function BurstOrderView({
 				) : (
 					/* Stage Mode 2: Full-Height 9:16 Burst Pattern & Placement Stage */
 					<BurstStageCanvas
+						onPlayBurst={onPlayBurst}
 						burst={burst}
 						year={year}
 						byId={byId}

@@ -1,8 +1,8 @@
 import { AlertTriangle, CalendarClock, CheckCircle2, Crown, Film, MapPin, Sparkles, Trash2, User } from "lucide-react"
 import { useMemo, useState } from "react"
 import {
-	BURST_CARD_H,
-	BURST_CARD_W,
+	BURST_ASPECT,
+	CLOSING_ASPECT,
 	BURST_CLOSING_TARGET,
 	BURST_MAIN_TARGET,
 	burstCardAsFrame,
@@ -50,8 +50,6 @@ interface FrameBoardProps {
 
 type DragBurstPayload = { group: "main" | "closing"; idx: number }
 type BurstDropHint = { group: "main" | "closing"; idx: number; mode: "before" | "after" | "pair" }
-
-const CARD_ASPECT = BURST_CARD_W / BURST_CARD_H
 
 export function FrameBoard({
 	plan,
@@ -325,13 +323,14 @@ export function FrameBoard({
 				)}
 
 				<div
+					style={{ aspectRatio: group === "closing" ? CLOSING_ASPECT : BURST_ASPECT }}
 					className={cn(
-						"relative aspect-[580/760] w-full overflow-hidden rounded-lg bg-black ring-1 ring-white/10 transition-transform duration-150 group-hover:ring-white/25",
+						"relative w-full overflow-hidden rounded-lg bg-black ring-1 ring-white/10 transition-transform duration-150 group-hover:ring-white/25",
 						card.done && "ring-emerald-400/50",
 						!card.done && card.removedMedia?.length && "ring-red-400/75"
 					)}
 				>
-					<FrameCanvas frame={burstCardAsFrame(card)} byId={byId} stillOnly aspectRatio={CARD_ASPECT} />
+					<FrameCanvas frame={burstCardAsFrame(card)} byId={byId} stillOnly aspectRatio={group === "closing" ? CLOSING_ASPECT : BURST_ASPECT} />
 
 					{isPair && (
 						<div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center bg-black/55 backdrop-blur-[2px]">

@@ -8,6 +8,7 @@ import { BURST, CLOSING, type FrameKey } from "@/lib/types"
 import { clamp, pad } from "@/lib/utils"
 
 interface RewindPreviewModalProps {
+	version: string
 	open: boolean
 	year: string
 	startFrameIdx?: number
@@ -18,6 +19,7 @@ interface RewindPreviewModalProps {
 }
 
 interface RewindIframeWindow extends Window {
+	previewError?: string
 	__timelines?: {
 		main?: {
 			seek: (t: number, suppressEvents?: boolean) => void
@@ -105,7 +107,7 @@ const preloadVideo = async (video: HTMLVideoElement, initialT: number, signal: A
 	const dur = Number(video.dataset.duration) || 0.4
 	const srcStart = Number(video.dataset.srcStart) || 0
 	const speed = clamp(Number(video.dataset.speed) || 1, 0.25, 16)
-	const active = initialT >= start - 0.02 && initialT <= start + dur + 0.02
+	const active = initialT >= start && initialT < start + dur
 	const target = active ? srcStart + Math.max(0, initialT - start) * speed : srcStart
 	if (video.readyState >= 1) {
 		const maxTime = video.duration > 0.02 ? video.duration - 0.01 : video.duration || target
@@ -181,10 +183,10 @@ const preloadPreviewMedia = async (
 /**
  * Plays the REAL src/<year>/index.html 1080×1920 HyperFrames composition live in an iframe,
  * driven directly by /rewind-assets/audio.mp3 via __timelines.main.seek(t).
- * 100% pixel-identical to the exported video (Act 1 Apple Photos intro, Act 2 Liquid Glass + 6-band spectrum
+ * Uses the full export manifest (Act 1 Apple Photos intro, Act 2 Liquid Glass + 6-band spectrum
  * + vertical portrait filmstrip + animated year rail, Act 3 burst, Act 4 4-frame closing stack).
  */
-export function RewindPreviewModal({ open, year, startFrameIdx = 0, startTime, onClose, onJumpToFrame }: RewindPreviewModalProps) {
+export function RewindPreviewModal({ version, open, year, startFrameIdx = 0, startTime, onClose, onJumpToFrame }: RewindPreviewModalProps) {
 	const iframeRef = useRef<HTMLIFrameElement>(null)
 	const stageWrapRef = useRef<HTMLDivElement>(null)
 	const audioRef = useRef<HTMLAudioElement | null>(null)
@@ -260,13 +262,13 @@ export function RewindPreviewModal({ open, year, startFrameIdx = 0, startTime, o
 		let anyPlaying = false
 		for (const { el: v, start, dur, srcStart, speed } of cache.list) {
 			if (Math.abs(v.playbackRate - speed) > 0.01) v.playbackRate = speed
-			const active = t >= start - 0.02 && t <= start + dur + 0.02
-			const upcoming = t >= start - UPCOMING_LOOKAHEAD_SEC && t < start - 0.02
+			const active = t >= start && t < start + dur
+			const upcoming = t >= start - UPCOMING_LOOKAHEAD_SEC && t < start
 			if (active) {
 				const target = srcStart + Math.max(0, t - start) * speed
 				if (!isPlaying) {
 					smoothSeek(v, target)
-				} else if (!v.seeking && Math.abs(v.currentTime - target) > 0.18 * speed) {
+				} else if (!v.seeking && Math.abs(v.currentTime - target) > (2 / 60) * speed) {
 					smoothSeek(v, target)
 				}
 				v.style.opacity = v.readyState >= 2 ? "1" : "0"
@@ -276,7 +278,7 @@ export function RewindPreviewModal({ open, year, startFrameIdx = 0, startTime, o
 			} else if (upcoming) {
 				if (!v.paused) v.pause()
 				v.style.opacity = v.readyState >= 2 ? "1" : "0"
-				if (v.readyState >= 1 && !v.seeking && Math.abs(v.currentTime - srcStart) > 0.08) {
+				if (v.readyState >= 1 && !v.seeking && Math.abs(v.currentTime - srcStart) > 0.004) {
 					smoothSeek(v, srcStart)
 				}
 			} else {
@@ -290,15 +292,14 @@ export function RewindPreviewModal({ open, year, startFrameIdx = 0, startTime, o
 	// Detect as soon as __timelines.main is registered in the iframe (and report clearly if it fails to initialize).
 	useEffect(() => {
 		if (!open || iframeReady) return
-		const startedAt = Date.now()
 		const id = setInterval(() => {
 			const win = iframeRef.current?.contentWindow as RewindIframeWindow | null
 			if (win?.__timelines?.main) {
 				setIframeReady(true)
 				setLoadError(null)
 				clearInterval(id)
-			} else if (Date.now() - startedAt > 8000) {
-				setLoadError("Preview timeline did not initialize. Try reloading or restarting the organizer server.")
+			} else if (win?.previewError) {
+				setLoadError(win.previewError)
 				clearInterval(id)
 			}
 		}, 60)
@@ -565,7 +566,7 @@ export function RewindPreviewModal({ open, year, startFrameIdx = 0, startTime, o
 									) : (
 										<div className="flex items-center gap-2">
 											<Loader2 className="h-4 w-4 animate-spin text-primary" />
-											<span>Loading {year} composition…</span>
+											<span>Preparing {year} from originals…</span>
 										</div>
 									)}
 								</div>
@@ -573,7 +574,7 @@ export function RewindPreviewModal({ open, year, startFrameIdx = 0, startTime, o
 							<iframe
 								key={iframeNonce}
 								ref={iframeRef}
-								src={`/rewind-preview/?v=${iframeNonce}`}
+								src={`/rewind-preview/?v=${iframeNonce}&version=${encodeURIComponent(version)}`}
 								title={`Rewind ${year} live preview`}
 								onLoad={() => {
 									const win = iframeRef.current?.contentWindow as RewindIframeWindow | null
@@ -581,7 +582,7 @@ export function RewindPreviewModal({ open, year, startFrameIdx = 0, startTime, o
 										setIframeReady(true)
 										setLoadError(null)
 									} else {
-										setLoadError("Preview failed to load manifest.js. Restart the organizer server and retry.")
+										setLoadError(win?.previewError ?? "Preview failed to load manifest.js. Restart the organizer server and retry.")
 									}
 								}}
 								style={{

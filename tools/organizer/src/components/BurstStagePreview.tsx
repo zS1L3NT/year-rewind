@@ -1,9 +1,11 @@
-import { AlignCenterHorizontal, Pause, Play, RotateCcw, Route, Shuffle, Sparkles } from "lucide-react"
+import { AlignCenterHorizontal, Play, RotateCcw, Route, Shuffle, Sparkles } from "lucide-react"
 import { useEffect, useRef, useState } from "react"
 import { Button } from "@/components/ui/button"
 import { Slider } from "@/components/ui/slider"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import {
+	BURST_ASPECT,
+	CLOSING_ASPECT,
 	BURST_CARD_H,
 	BURST_CARD_W,
 	BURST_CLOSING_TARGET,
@@ -17,7 +19,7 @@ import {
 	STAGE_H,
 	STAGE_W
 } from "@/lib/burst"
-import { OUTRO_BEATS, RAPID_BEATS, REWIND_TOTAL_DURATION } from "@/lib/rewindTiming"
+import { OUTRO_BEATS, RAPID_BEATS } from "@/lib/rewindTiming"
 import type { BurstPatternId, BurstPlacement, Frame, LibraryItem, NormalizedBurst } from "@/lib/types"
 import { clamp, cn, pad } from "@/lib/utils"
 import { FrameCanvas } from "./FrameCanvas"
@@ -244,6 +246,7 @@ interface BurstStageCanvasProps {
 	selection: BurstSelection | null
 	modalOverlayOpen?: boolean
 	onSelect: (sel: BurstSelection) => void
+	onPlayBurst: (startTime: number) => void
 	onInspectCard: (sel: BurstSelection) => void
 	onUpdatePlacement: (idx: number, placement: BurstPlacement | undefined, skipHistory?: boolean) => void
 }
@@ -261,16 +264,16 @@ export function BurstStageCanvas({
 	selection,
 	modalOverlayOpen = false,
 	onSelect,
+	onPlayBurst,
 	onInspectCard,
 	onUpdatePlacement
 }: BurstStageCanvasProps) {
 	const stageWrapRef = useRef<HTMLDivElement>(null)
 	const stageBoxRef = useRef<HTMLDivElement>(null)
-	const audioRef = useRef<HTMLAudioElement | null>(null)
 
 	const [stageDims, setStageDims] = useState({ w: 320, h: 568 })
 	const [step, setStep] = useState(TOTAL_STEPS - 1)
-	const [playing, setPlaying] = useState(false)
+	const playBurst = () => onPlayBurst(ALL_STEP_BEATS[step >= TOTAL_STEPS - 1 ? 0 : step])
 	const [showPath, setShowPath] = useState(false)
 	const [draggingIdx, setDraggingIdx] = useState<number | null>(null)
 	const [dragOverride, setDragOverride] = useState<{ idx: number; placement: BurstPlacement } | null>(null)
@@ -292,7 +295,7 @@ export function BurstStageCanvas({
 		return () => ro.disconnect()
 	}, [])
 
-	// K toggles playback when on the 9:16 stage (matching Main Timeline Editor)
+	// K opens composition playback when on the 9:16 stage (matching Main Timeline Editor)
 	useEffect(() => {
 		if (modalOverlayOpen) return
 		const onKeyDown = (e: KeyboardEvent) => {
@@ -301,61 +304,16 @@ export function BurstStageCanvas({
 			if (target?.closest("input, textarea, select, [contenteditable='true']")) return
 			if (e.key.toLowerCase() === "k") {
 				e.preventDefault()
-				setPlaying(p => !p)
+				playBurst()
 			}
 		}
 		window.addEventListener("keydown", onKeyDown)
 		return () => window.removeEventListener("keydown", onKeyDown)
-	}, [modalOverlayOpen])
-
-	useEffect(() => {
-		if (!playing) {
-			audioRef.current?.pause()
-			return
-		}
-		const audio = audioRef.current ?? new Audio("/rewind-assets/audio.mp3")
-		audioRef.current = audio
-		const startStep = step >= TOTAL_STEPS - 1 ? 0 : step
-		audio.currentTime = ALL_STEP_BEATS[startStep]
-		audio.play().catch(() => setPlaying(false))
-
-		let raf = 0
-		const tick = () => {
-			if (audio.paused || audio.ended || audio.currentTime >= REWIND_TOTAL_DURATION - 0.03) {
-				audio.pause()
-				setPlaying(false)
-				setStep(TOTAL_STEPS - 1)
-				return
-			}
-			const t = audio.currentTime
-			let activeIdx = 0
-			for (let i = ALL_STEP_BEATS.length - 1; i >= 0; i--) {
-				if (t >= ALL_STEP_BEATS[i] - 0.01) {
-					activeIdx = i
-					break
-				}
-			}
-			setStep(activeIdx)
-			raf = requestAnimationFrame(tick)
-		}
-		raf = requestAnimationFrame(tick)
-		return () => {
-			cancelAnimationFrame(raf)
-			audio.pause()
-		}
-	}, [playing])
-
-	useEffect(
-		() => () => {
-			audioRef.current?.pause()
-			audioRef.current = null
-		},
-		[]
-	)
+	}, [modalOverlayOpen, step, onPlayBurst])
 
 	// Reveal the selected card at its beat step when user picks a card in the left rail
 	useEffect(() => {
-		if (playing || !selection) return
+		if (!selection) return
 		if (selection.group === "main" && selection.idx < BURST_MAIN_TARGET) {
 			if (step < selection.idx || step >= BURST_MAIN_TARGET) setStep(selection.idx)
 		} else if (selection.group === "closing" && selection.idx < BURST_CLOSING_TARGET) {
@@ -378,7 +336,6 @@ export function BurstStageCanvas({
 		if (e.button !== 0 || !stageBoxRef.current) return
 		e.preventDefault()
 		e.stopPropagation()
-		if (playing) setPlaying(false)
 		onSelect({ group: "main", idx })
 
 		const rect = stageBoxRef.current.getBoundingClientRect()
@@ -466,7 +423,7 @@ export function BurstStageCanvas({
 									top: `${(spot.y * 100).toFixed(2)}%`,
 									width: `${cardWidthPct.toFixed(3)}%`,
 									height: `${cardHeightPct.toFixed(3)}%`,
-									zIndex: isSelected ? 55 : 10 + i,
+									zIndex: isSelected ? 125 : 10 + i,
 									padding: padPx,
 									borderRadius: outerRad,
 									transform: `translate(-50%, -50%) rotate(${spot.r}deg) scale(${scale})`
@@ -482,7 +439,7 @@ export function BurstStageCanvas({
 							>
 								<div style={{ borderRadius: innerRad }} className="relative h-full w-full overflow-hidden bg-black">
 									{card ? (
-										<FrameCanvas frame={burstCardAsFrame(card)} byId={byId} stillOnly aspectRatio={BURST_CARD_W / BURST_CARD_H} />
+										<FrameCanvas frame={burstCardAsFrame(card)} byId={byId} stillOnly aspectRatio={BURST_ASPECT} />
 									) : (
 										<div className="flex h-full w-full items-center justify-center bg-zinc-900 text-[10px] text-muted-foreground">
 											{pad(i + 1)}
@@ -502,7 +459,7 @@ export function BurstStageCanvas({
 					})}
 
 					{/* 2026 fades to 100% by halfway through burst, sits below Closing 4 */}
-					<div className="pointer-events-none absolute inset-0 z-[60] flex items-center justify-center" style={{ opacity: yearOpacity }}>
+					<div className="pointer-events-none absolute inset-0 z-[130] flex items-center justify-center" style={{ opacity: yearOpacity }}>
 						<span
 							style={{ fontSize: Math.max(30, Math.round(260 * stageScale)) }}
 							className="font-extrabold leading-none tracking-[-0.045em] text-white drop-shadow-[0_8px_24px_rgba(0,0,0,0.75)]"
@@ -536,7 +493,7 @@ export function BurstStageCanvas({
 									top: "50%",
 									width: `${(960 / STAGE_W) * 100}%`,
 									height: `${(1248 / STAGE_H) * 100}%`,
-									zIndex: 65 + i,
+									zIndex: 135 + i,
 									padding: padPx,
 									borderRadius: outerRad,
 									transform: `translate(-50%, -50%) rotate(${pose.rotation}deg) scale(${pose.scale})`
@@ -548,7 +505,7 @@ export function BurstStageCanvas({
 							>
 								<div style={{ borderRadius: innerRad }} className="relative h-full w-full overflow-hidden bg-black">
 									{card ? (
-										<FrameCanvas frame={burstCardAsFrame(card)} byId={byId} stillOnly aspectRatio={960 / 1248} />
+										<FrameCanvas frame={burstCardAsFrame(card)} byId={byId} stillOnly aspectRatio={CLOSING_ASPECT} />
 									) : (
 										<div className="flex h-full w-full items-center justify-center bg-zinc-900/90 text-xs font-medium text-muted-foreground">
 											Closing C{i + 1}
@@ -611,7 +568,6 @@ export function BurstStageCanvas({
 									type="button"
 									title={isClosing ? `Closing C${i - BURST_MAIN_TARGET + 1}` : `Burst #${pad(i + 1)}`}
 									onClick={() => {
-										if (playing) setPlaying(false)
 										setStep(i)
 										if (!isClosing && i < burst.frames.length) onSelect({ group: "main", idx: i })
 										else if (isClosing && i - BURST_MAIN_TARGET < burst.closing.length) {
@@ -646,13 +602,13 @@ export function BurstStageCanvas({
 					<Tooltip>
 						<TooltipTrigger asChild>
 							<Button
-								variant={playing ? "default" : "ghost"}
+								variant="ghost"
 								size="xs"
-								onClick={() => setPlaying(p => !p)}
+								onClick={playBurst}
 								className="rounded-full px-2.5"
 							>
-								{playing ? <Pause className="h-3 w-3 fill-current" /> : <Play className="h-3 w-3 fill-current" />}
-								<span>{playing ? "Pause" : "Play Burst"}</span>
+								<Play className="h-3 w-3 fill-current" />
+								<span>Play Burst</span>
 								<span className="ml-0.5 text-[10px] opacity-65">K</span>
 							</Button>
 						</TooltipTrigger>
