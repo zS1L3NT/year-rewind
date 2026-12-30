@@ -30,8 +30,8 @@
 						"y": 0.5
 					},
 					"trim": {
-						"start": 0,
-						"end": 0.69
+						"start": 0.72,
+						"end": 1.84
 					}
 				}
 			],
@@ -83,34 +83,6 @@
 			"notes": "",
 			"items": [
 				{
-					"id": "5CB2F195-B7E1-4CB2-A45C-C9D941B38D3E",
-					"focus": {
-						"x": 0.5,
-						"y": 0.466
-					}
-				},
-				{
-					"id": "F0DA740C-FF21-4DBE-A6FD-B47F084157CD",
-					"focus": {
-						"x": 0.5,
-						"y": 0.637
-					}
-				},
-				{
-					"id": "EC54A6CC-B1DA-41B4-A6EA-67C97B40EA94",
-					"focus": {
-						"x": 0.5,
-						"y": 0.741
-					}
-				}
-			],
-			"done": true
-		},
-		{
-			"title": "Games with Friends",
-			"notes": "",
-			"items": [
-				{
 					"id": "AC84E540-631D-45F4-B13D-83700E25FEC9",
 					"focus": {
 						"x": 1,
@@ -147,6 +119,34 @@
 			"done": true
 		},
 		{
+			"title": "Games with Friends",
+			"notes": "",
+			"items": [
+				{
+					"id": "5CB2F195-B7E1-4CB2-A45C-C9D941B38D3E",
+					"focus": {
+						"x": 0.5,
+						"y": 0.466
+					}
+				},
+				{
+					"id": "F0DA740C-FF21-4DBE-A6FD-B47F084157CD",
+					"focus": {
+						"x": 0.5,
+						"y": 0.637
+					}
+				},
+				{
+					"id": "EC54A6CC-B1DA-41B4-A6EA-67C97B40EA94",
+					"focus": {
+						"x": 0.5,
+						"y": 0.741
+					}
+				}
+			],
+			"done": true
+		},
+		{
 			"title": "Mahjong...?",
 			"notes": "",
 			"items": [
@@ -180,7 +180,8 @@
 						"end": 2.49
 					}
 				}
-			]
+			],
+			"done": true
 		},
 		{
 			"title": "SAF",
@@ -243,7 +244,7 @@
 						"end": 1.28
 					},
 					"focus": {
-						"x": 0.388,
+						"x": 0.407,
 						"y": 0.984
 					}
 				},
@@ -257,7 +258,8 @@
 			],
 			"layout": {
 				"kind": "h-top"
-			}
+			},
+			"done": true
 		},
 		{
 			"title": "Aquarium Day 2",
@@ -278,13 +280,14 @@
 					"id": "25E7E0A5-6040-46D9-8AD4-42CCE31A3100",
 					"focus": {
 						"x": 0,
-						"y": 0.648
+						"y": 0.578
 					},
 					"trim": {
 						"start": 0.93,
 						"end": 2.27
 					},
-					"zoom": 1.04
+					"zoom": 1.04,
+					"exposure": -0.4
 				}
 			],
 			"layout": {
@@ -293,7 +296,7 @@
 			"done": true
 		},
 		{
-			"title": "Kaideng Billiards",
+			"title": "CNY at Kaideng Billiards",
 			"notes": "",
 			"items": [
 				{
@@ -380,7 +383,8 @@
 						"size": 0.37
 					}
 				]
-			}
+			},
+			"done": true
 		},
 		{
 			"title": "Ethea and Aqid",
@@ -426,21 +430,7 @@
 			"done": true
 		},
 		{
-			"title": "Tomahawk in camp",
-			"notes": "",
-			"items": [
-				{
-					"id": "6111F342-FE22-4DB6-A68C-C5E55AD652EB",
-					"trim": {
-						"start": 1.51,
-						"end": 2.88
-					}
-				}
-			],
-			"done": true
-		},
-		{
-			"title": "Tabernacle",
+			"title": "Tabbies Dinner",
 			"notes": "",
 			"items": [
 				{
@@ -474,6 +464,20 @@
 					}
 				]
 			},
+			"done": true
+		},
+		{
+			"title": "Tomahawk in camp",
+			"notes": "",
+			"items": [
+				{
+					"id": "6111F342-FE22-4DB6-A68C-C5E55AD652EB",
+					"trim": {
+						"start": 1.51,
+						"end": 2.88
+					}
+				}
+			],
 			"done": true
 		},
 		{
@@ -515,7 +519,7 @@
 			"done": true
 		},
 		{
-			"title": "Church Friends",
+			"title": "Church",
 			"notes": "",
 			"items": [
 				{
@@ -530,7 +534,7 @@
 			"done": true
 		},
 		{
-			"title": "Home",
+			"title": "McDonalds at Home",
 			"notes": "",
 			"items": [
 				{
@@ -542,6 +546,67 @@
 					"interpolate": true
 				}
 			],
+			"done": true
+		},
+		{
+			"title": "IVE Concert",
+			"notes": "",
+			"items": [
+				{
+					"id": "CE76F515-A150-4C3D-AF8D-3BCD28F9DAA0",
+					"focus": {
+						"x": 0.5,
+						"y": 0.589
+					}
+				},
+				{
+					"id": "8B4C892D-B663-4E5A-A1A3-17C61B2D6203",
+					"still": true,
+					"focus": {
+						"x": 0.478,
+						"y": 0.5
+					}
+				},
+				{
+					"id": "1493D073-0D5E-4D7E-9FED-6F58A145609D",
+					"focus": {
+						"x": 0.5,
+						"y": 0.359
+					},
+					"still": true
+				},
+				{
+					"id": "93AA3756-EB5C-4530-822B-CA2CBDFE0D69",
+					"focus": {
+						"x": 0.5,
+						"y": 0.08
+					}
+				},
+				{
+					"id": "675E9F9D-4D1C-4A2E-A603-E9E062B47F22",
+					"trim": {
+						"start": 0.52,
+						"end": 1.87
+					},
+					"exposure": -0.25,
+					"still": true,
+					"focus": {
+						"x": 0,
+						"y": 0.665
+					},
+					"zoom": 1.04
+				}
+			],
+			"layout": {
+				"kind": "h-top-r+1b",
+				"bubbles": [
+					{
+						"size": 0.42,
+						"x": 0.5,
+						"y": 0.428
+					}
+				]
+			},
 			"done": true
 		},
 		{
@@ -567,14 +632,16 @@
 					"trim": {
 						"start": 0,
 						"end": 1.25
-					}
+					},
+					"exposure": -0.5
 				},
 				{
 					"id": "EBFC5CFB-922A-484D-BF2C-8B3A9E5C3F10",
 					"trim": {
 						"start": 0.45,
 						"end": 1.74
-					}
+					},
+					"exposure": 0.8
 				},
 				{
 					"id": "5A02B2F9-435B-4AD7-89BE-D3464CFFA6D1",
@@ -584,10 +651,39 @@
 						"y": 1
 					}
 				}
-			]
+			],
+			"done": true
 		},
 		{
-			"title": "Jewel",
+			"title": "Birthday Celebrations",
+			"notes": "",
+			"items": [
+				{
+					"id": "D9E592DA-BECB-44BB-A4DE-19D5C05AA3EA",
+					"focus": {
+						"x": 0.401,
+						"y": 0.5
+					}
+				},
+				{
+					"id": "4A6D5505-DB41-4291-99A2-6EE0738368A2"
+				},
+				{
+					"id": "875CA263-86DB-430C-88A0-472A3DE0AB40",
+					"focus": {
+						"x": 0.403,
+						"y": 0.5
+					},
+					"trim": {
+						"start": 6.13,
+						"end": 11.2
+					}
+				}
+			],
+			"done": true
+		},
+		{
+			"title": "Photoshoot",
 			"notes": "",
 			"items": [
 				{
@@ -623,35 +719,7 @@
 			"done": true
 		},
 		{
-			"title": "The Marines",
-			"notes": "",
-			"items": [
-				{
-					"id": "D9E592DA-BECB-44BB-A4DE-19D5C05AA3EA",
-					"focus": {
-						"x": 0.401,
-						"y": 0.5
-					}
-				},
-				{
-					"id": "4A6D5505-DB41-4291-99A2-6EE0738368A2"
-				},
-				{
-					"id": "875CA263-86DB-430C-88A0-472A3DE0AB40",
-					"focus": {
-						"x": 0.403,
-						"y": 0.5
-					},
-					"trim": {
-						"start": 6.13,
-						"end": 11.2
-					}
-				}
-			],
-			"done": true
-		},
-		{
-			"title": "Home",
+			"title": "Cutting Crabs",
 			"notes": "",
 			"items": [
 				{
@@ -691,27 +759,34 @@
 			"notes": "",
 			"items": [
 				{
-					"id": "591F098A-116C-4079-8D3F-0A2493DF2238",
-					"trim": {
-						"start": 0.21,
-						"end": 1.36
-					}
-				}
-			],
-			"done": true
-		},
-		{
-			"title": "Almost ORD",
-			"notes": "",
-			"items": [
-				{
 					"id": "DFF289C8-5397-4156-8599-C9FDC9FE8FA5",
 					"trim": {
 						"start": 1.06,
 						"end": 1.87
 					}
+				},
+				{
+					"id": "591F098A-116C-4079-8D3F-0A2493DF2238",
+					"trim": {
+						"start": 0.28,
+						"end": 1.44
+					},
+					"focus": {
+						"x": 0.5,
+						"y": 0.438
+					}
 				}
 			],
+			"layout": {
+				"kind": "bubble",
+				"bubbles": [
+					{
+						"size": 0.45,
+						"x": 0.719,
+						"y": 0.167
+					}
+				]
+			},
 			"done": true
 		},
 		{
@@ -774,8 +849,8 @@
 				{
 					"id": "162DFAAB-6920-4312-9E02-F679DDE1B0DA",
 					"trim": {
-						"start": 0.16,
-						"end": 2.27
+						"start": 0.2,
+						"end": 0.98
 					}
 				},
 				{
@@ -839,65 +914,7 @@
 			"done": true
 		},
 		{
-			"title": "Japan Day 2",
-			"notes": "",
-			"items": [
-				{
-					"id": "EEAD6B03-36E7-49E5-97AE-043670611A5A",
-					"trim": {
-						"start": 0,
-						"end": 1.26
-					}
-				},
-				{
-					"id": "26334F71-0552-47BC-A4BB-9C3A1D3FE71C",
-					"focus": {
-						"x": 0.716,
-						"y": 0.5
-					},
-					"trim": {
-						"start": 1.15,
-						"end": 2.87
-					}
-				},
-				{
-					"id": "C49632B3-0E35-4CC4-9D3A-DDAED1A17B17",
-					"trim": {
-						"start": 0,
-						"end": 1.26
-					}
-				},
-				{
-					"id": "D68F5953-E992-492E-8511-67B4F2D0AF55",
-					"trim": {
-						"start": 0,
-						"end": 1.24
-					}
-				}
-			],
-			"done": true
-		},
-		{
-			"title": "Japan Days 3 & 4",
-			"notes": "",
-			"items": [
-				{
-					"id": "57483595-7803-42E3-B0C8-CBE16B3018C7"
-				},
-				{
-					"id": "1E29D4BC-E3E5-453A-969B-D323BD687E5B"
-				},
-				{
-					"id": "888DB563-D1AC-46FF-9A7E-588013D8823E"
-				},
-				{
-					"id": "B1E5EE93-8C1E-43F3-8259-EF8BB5DBD6A2"
-				}
-			],
-			"done": true
-		},
-		{
-			"title": "Japan Days 3 & 4",
+			"title": "Japan Day 3",
 			"notes": "",
 			"items": [
 				{
@@ -925,6 +942,47 @@
 			"done": true
 		},
 		{
+			"title": "Japan Day 4",
+			"notes": "",
+			"items": [
+				{
+					"id": "B1E5EE93-8C1E-43F3-8259-EF8BB5DBD6A2",
+					"exposure": -0.55,
+					"focus": {
+						"x": 0,
+						"y": 0.454
+					},
+					"zoom": 1.12
+				},
+				{
+					"id": "57483595-7803-42E3-B0C8-CBE16B3018C7",
+					"focus": {
+						"x": 0.5,
+						"y": 1
+					}
+				},
+				{
+					"id": "888DB563-D1AC-46FF-9A7E-588013D8823E",
+					"focus": {
+						"x": 0.5,
+						"y": 0.732
+					}
+				},
+				{
+					"id": "1E29D4BC-E3E5-453A-969B-D323BD687E5B",
+					"focus": {
+						"x": 0.452,
+						"y": 0.5
+					}
+				}
+			],
+			"layout": {
+				"kind": "h-top-l"
+			},
+			"date": "2026-08-04",
+			"done": true
+		},
+		{
 			"title": "Japan Day 5",
 			"notes": "",
 			"items": [
@@ -933,7 +991,8 @@
 					"trim": {
 						"start": 3.92,
 						"end": 5.2
-					}
+					},
+					"exposure": -0.8
 				}
 			],
 			"done": true
@@ -1022,8 +1081,8 @@
 				{
 					"id": "38278153-32A7-41CC-BB20-B7D321393532",
 					"trim": {
-						"start": 0,
-						"end": 1.62
+						"start": 0.36,
+						"end": 1.79
 					}
 				},
 				{
@@ -1040,7 +1099,8 @@
 						"end": 2.26
 					}
 				}
-			]
+			],
+			"done": true
 		},
 		{
 			"title": "Japan Day 7",
@@ -1065,9 +1125,11 @@
 					"trim": {
 						"start": 0,
 						"end": 1.33
-					}
+					},
+					"exposure": 0.4
 				}
-			]
+			],
+			"done": true
 		},
 		{
 			"title": "Japan Day 7",
@@ -1176,7 +1238,8 @@
 						"size": 0.4
 					}
 				]
-			}
+			},
+			"done": true
 		},
 		{
 			"title": "NUS Supernova",
@@ -1251,21 +1314,6 @@
 			"notes": "",
 			"items": [
 				{
-					"id": "09F730EF-5C55-4D5B-80AA-457B79FA8111",
-					"focus": {
-						"x": 0.517,
-						"y": 0.243
-					},
-					"zoom": 1.16
-				},
-				{
-					"id": "70E000B6-BD61-49C5-B746-C4BE47668414",
-					"trim": {
-						"start": 0,
-						"end": 2.14
-					}
-				},
-				{
 					"id": "6FBBF538-57AE-45FA-BC27-466E33E965D2",
 					"trim": {
 						"start": 0.48,
@@ -1273,13 +1321,39 @@
 					}
 				},
 				{
+					"id": "70E000B6-BD61-49C5-B746-C4BE47668414",
+					"trim": {
+						"start": 0,
+						"end": 2.14
+					},
+					"focus": {
+						"x": 0.762,
+						"y": 0.5
+					}
+				},
+				{
 					"id": "ACD3DEC2-C134-444D-A74F-CECD28CB4F58",
 					"trim": {
 						"start": 0,
 						"end": 2.55
+					},
+					"focus": {
+						"x": 0.575,
+						"y": 0.5
 					}
 				}
-			]
+			],
+			"layout": {
+				"kind": "h-top+1b",
+				"bubbles": [
+					{
+						"size": 0.36,
+						"x": 0.5,
+						"y": 0.519
+					}
+				]
+			},
+			"done": true
 		},
 		{
 			"title": "NUS",
@@ -1336,13 +1410,44 @@
 			"notes": "",
 			"items": [
 				{
+					"id": "D4EB15BD-6007-432B-B1BC-FCD6A4D411F4",
+					"trim": {
+						"start": 0,
+						"end": 2.53
+					}
+				},
+				{
 					"id": "3059A874-4852-4FEC-A73B-971E8B94DFA1",
 					"focus": {
-						"x": 0.963,
-						"y": 0.5
+						"x": 1,
+						"y": 0.739
+					},
+					"zoom": 1.16
+				},
+				{
+					"id": "6AC8E9B4-D76A-4DF3-B5C5-1441400CB9E3",
+					"zoom": 1.66,
+					"focus": {
+						"x": 0.45,
+						"y": 0.516
 					}
 				}
 			],
+			"layout": {
+				"kind": "bubbles-2",
+				"bubbles": [
+					{
+						"size": 0.4,
+						"x": 0.254,
+						"y": 0.212
+					},
+					{
+						"x": 0.723,
+						"y": 0.819,
+						"size": 0.4
+					}
+				]
+			},
 			"done": true
 		},
 		{
@@ -1434,6 +1539,39 @@
 			"done": true
 		},
 		{
+			"title": "Friends",
+			"notes": "",
+			"items": [
+				{
+					"id": "44C093A7-1F81-4AF6-B2C1-045DB1B10AA5",
+					"focus": {
+						"x": 1,
+						"y": 0.493
+					},
+					"zoom": 1.04,
+					"exposure": -0.35
+				},
+				{
+					"id": "F69252A1-52A0-443E-B97F-6D8A349CFF26",
+					"focus": {
+						"x": 0.5,
+						"y": 0.367
+					},
+					"exposure": -0.35
+				},
+				{
+					"id": "46B1F070-706D-41D2-80CA-7644229755E5",
+					"focus": {
+						"x": 0.545,
+						"y": 0.5
+					},
+					"exposure": 0.35
+				}
+			],
+			"date": "2026-10-17",
+			"done": true
+		},
+		{
 			"title": "Claudelius and Solana",
 			"notes": "",
 			"items": [
@@ -1446,7 +1584,8 @@
 					"trim": {
 						"start": 0.41,
 						"end": 2.26
-					}
+					},
+					"exposure": -0.4
 				}
 			],
 			"done": true
@@ -1610,67 +1749,6 @@
 			"done": true
 		},
 		{
-			"title": "2 clowns + 1 steve",
-			"notes": "",
-			"items": [
-				{
-					"id": "33B74C47-1EF7-4E99-96FE-91E24ACA3EE7",
-					"trim": {
-						"start": 0.05,
-						"end": 0.68
-					}
-				},
-				{
-					"id": "92769629-BDBE-4405-8254-986E3538C926",
-					"focus": {
-						"x": 0.453,
-						"y": 0.5
-					},
-					"zoom": 1.5
-				}
-			],
-			"layout": {
-				"kind": "bubble",
-				"bubbles": [
-					{
-						"size": 0.45,
-						"x": 0.735,
-						"y": 0.166
-					}
-				]
-			},
-			"done": true
-		},
-		{
-			"title": "Friends",
-			"notes": "",
-			"items": [
-				{
-					"id": "F69252A1-52A0-443E-B97F-6D8A349CFF26",
-					"focus": {
-						"x": 0.5,
-						"y": 0.367
-					}
-				},
-				{
-					"id": "44C093A7-1F81-4AF6-B2C1-045DB1B10AA5",
-					"focus": {
-						"x": 1,
-						"y": 0.493
-					},
-					"zoom": 1.04
-				},
-				{
-					"id": "46B1F070-706D-41D2-80CA-7644229755E5",
-					"focus": {
-						"x": 0.545,
-						"y": 0.5
-					}
-				}
-			],
-			"done": true
-		},
-		{
 			"title": "YAM",
 			"notes": "",
 			"items": [
@@ -1678,37 +1756,44 @@
 					"id": "8D32ABE5-1593-4E8F-BC60-12DAA0ED7D1D",
 					"focus": {
 						"x": 0.5,
-						"y": 0.576
+						"y": 0.45
 					},
 					"trim": {
 						"start": 0.21,
 						"end": 1.54
-					}
+					},
+					"exposure": -0.15
 				},
 				{
 					"id": "2FD42508-2F5B-4F9F-A072-5D57977BBCFC",
 					"focus": {
-						"x": 1,
+						"x": 0.921,
 						"y": 1
 					},
 					"zoom": 1.08,
 					"trim": {
 						"start": 0.89,
 						"end": 1.9
-					}
+					},
+					"exposure": 0.5
 				},
 				{
 					"id": "42B65AEA-23EA-44D6-BE72-904576611279",
 					"focus": {
 						"x": 0.5,
-						"y": 0.18
+						"y": 0.359
 					},
 					"trim": {
 						"start": 0.99,
 						"end": 1.67
-					}
+					},
+					"exposure": 0.2
 				}
-			]
+			],
+			"layout": {
+				"kind": "sandwich"
+			},
+			"done": true
 		},
 		{
 			"title": "Pioneer",
@@ -1788,7 +1873,8 @@
 						"y": 0.5
 					}
 				}
-			]
+			],
+			"done": true
 		},
 		{
 			"title": "ECP",
@@ -1887,11 +1973,12 @@
 				{
 					"id": "6441C1B4-1CCE-4746-A0C2-DA5B6AD90965",
 					"trim": {
-						"start": 1.43,
-						"end": 2.05
+						"start": 0.63,
+						"end": 1.27
 					}
 				}
-			]
+			],
+			"done": true
 		},
 		{
 			"title": "End of Finals",
@@ -1906,7 +1993,8 @@
 					"trim": {
 						"start": 0.69,
 						"end": 2.01
-					}
+					},
+					"exposure": 0.2
 				},
 				{
 					"id": "81A6CA0F-84CB-47B9-B61C-ACB1F23DF27E",
@@ -1917,7 +2005,8 @@
 					"trim": {
 						"start": 0.08,
 						"end": 1.46
-					}
+					},
+					"exposure": 0.8
 				},
 				{
 					"id": "95535C36-2DA7-48FE-931B-920645658404",
@@ -1928,7 +2017,8 @@
 					"focus": {
 						"x": 1,
 						"y": 0.5
-					}
+					},
+					"exposure": -0.2
 				}
 			],
 			"done": true
@@ -1980,47 +2070,31 @@
 			"notes": "",
 			"items": [
 				{
-					"id": "A705E850-AE44-4AFC-9EF2-C089C6950D85",
+					"id": "99A4C7F4-ED78-4B7F-8F40-E3998669A610",
 					"focus": {
-						"x": 0.5,
-						"y": 0.703
+						"x": 0.463,
+						"y": 0.632
 					}
 				},
 				{
-					"id": "AFD4650D-A351-4DA2-80CC-D12591B47E3F"
-				},
-				{
-					"id": "AE1F7548-9DB6-4EF7-AC38-5F38923D89D6"
-				}
-			],
-			"done": true
-		},
-		{
-			"title": "JB with YAM",
-			"notes": "",
-			"items": [
-				{
-					"id": "0EBF9A7B-19DC-421D-BE4D-81894EF07C24",
-					"focus": {
-						"x": 0.5,
-						"y": 0.653
-					}
-				},
-				{
-					"id": "0C4B2C63-3B52-494D-BBA1-2DB7EAECF84A",
+					"id": "25FFF1F7-1AA8-404B-8D48-DF50F4554C23",
 					"focus": {
 						"x": 0.5,
 						"y": 1
 					}
 				},
 				{
-					"id": "99A4C7F4-ED78-4B7F-8F40-E3998669A610",
+					"id": "3B17E2A5-5165-49CA-9283-FED4794AE669",
 					"focus": {
 						"x": 0.5,
-						"y": 0.525
-					}
+						"y": 0.311
+					},
+					"still": true
 				}
 			],
+			"layout": {
+				"kind": "rows-3"
+			},
 			"done": true
 		},
 		{
@@ -2075,7 +2149,8 @@
 						"end": 1.87
 					}
 				}
-			]
+			],
+			"done": true
 		},
 		{
 			"title": "JB with Poly Clowns",
@@ -2085,7 +2160,7 @@
 					"id": "3AC14CDC-D4DD-4602-A01B-29229678795C",
 					"focus": {
 						"x": 0.5,
-						"y": 0.096
+						"y": 0.184
 					},
 					"trim": {
 						"start": 0.69,
@@ -2093,14 +2168,14 @@
 					}
 				},
 				{
-					"id": "45709799-BA85-4769-ABE7-B1D9068017EA",
+					"id": "29DD3A43-A570-48C4-A9D5-F309FAB8C2CF",
 					"focus": {
 						"x": 1,
-						"y": 0.858
+						"y": 0.395
 					},
 					"trim": {
 						"start": 0,
-						"end": 0.75
+						"end": 0.69
 					},
 					"interpolate": true
 				},
@@ -2108,12 +2183,12 @@
 					"id": "B6880FE2-8D24-426C-84BE-D124B0B905CB",
 					"focus": {
 						"x": 0.5,
-						"y": 0.355
+						"y": 0.606
 					}
 				}
 			],
 			"layout": {
-				"kind": "rows-3"
+				"kind": "sandwich"
 			},
 			"done": true
 		},
@@ -2151,6 +2226,38 @@
 			"done": true
 		},
 		{
+			"title": "2 clowns + 1 steve",
+			"notes": "",
+			"items": [
+				{
+					"id": "33B74C47-1EF7-4E99-96FE-91E24ACA3EE7",
+					"trim": {
+						"start": 0.05,
+						"end": 0.68
+					}
+				},
+				{
+					"id": "92769629-BDBE-4405-8254-986E3538C926",
+					"focus": {
+						"x": 0.453,
+						"y": 0.5
+					},
+					"zoom": 1.5
+				}
+			],
+			"layout": {
+				"kind": "bubble",
+				"bubbles": [
+					{
+						"size": 0.45,
+						"x": 0.735,
+						"y": 0.166
+					}
+				]
+			},
+			"done": true
+		},
+		{
 			"title": "NUS Hackers",
 			"notes": "",
 			"items": [
@@ -2158,8 +2265,9 @@
 					"id": "6BF3E511-C256-4795-9338-68EEC7BA1597",
 					"trim": {
 						"start": 0.92,
-						"end": 2.13
-					}
+						"end": 1.53
+					},
+					"interpolate": true
 				}
 			],
 			"done": true
@@ -2176,37 +2284,31 @@
 					}
 				},
 				{
+					"id": "1B07C4AF-A163-4BB1-87E4-1BBDFF12CF70",
+					"focus": {
+						"x": 0.5,
+						"y": 0.567
+					}
+				},
+				{
 					"id": "5FD5791C-333D-4527-8B26-624E3A991751",
 					"interpolate": true,
 					"trim": {
 						"start": 0,
 						"end": 0.71
+					},
+					"focus": {
+						"x": 0.5,
+						"y": 0.531
 					}
-				},
-				{
-					"id": "04F9669D-DF22-4D47-91C6-2063AAD6A835"
 				}
 			],
 			"done": true
 		},
 		{
-			"title": "Cycling!",
+			"title": "Cycling!!!",
 			"notes": "",
 			"items": [
-				{
-					"id": "7143F5F4-2DC1-4236-B047-40D698858382",
-					"focus": {
-						"x": 0.87,
-						"y": 0.5
-					}
-				},
-				{
-					"id": "27830DB2-5A54-47A9-8005-472F2AD1A7A0",
-					"focus": {
-						"x": 0.611,
-						"y": 0.5
-					}
-				},
 				{
 					"id": "7962CE22-ACC4-4EE8-BDCF-D7D3858EDCDB",
 					"focus": {
@@ -2216,6 +2318,21 @@
 					"trim": {
 						"start": 0,
 						"end": 1.5
+					},
+					"exposure": 0.75
+				},
+				{
+					"id": "27830DB2-5A54-47A9-8005-472F2AD1A7A0",
+					"focus": {
+						"x": 0.611,
+						"y": 0.5
+					}
+				},
+				{
+					"id": "7143F5F4-2DC1-4236-B047-40D698858382",
+					"focus": {
+						"x": 0.87,
+						"y": 0.5
 					}
 				},
 				{
@@ -2227,9 +2344,11 @@
 					"trim": {
 						"start": 0,
 						"end": 0.85
-					}
+					},
+					"exposure": 0.75
 				}
-			]
+			],
+			"done": true
 		},
 		{
 			"title": "Family Dinner",
@@ -2244,7 +2363,8 @@
 					"focus": {
 						"x": 0.377,
 						"y": 0.5
-					}
+					},
+					"exposure": 0.5
 				},
 				{
 					"id": "FADEBD60-415E-4897-8D0E-F3B65C82E401",
@@ -2255,7 +2375,8 @@
 					"trim": {
 						"start": 0.12,
 						"end": 1.21
-					}
+					},
+					"exposure": 0.05
 				}
 			],
 			"layout": {
@@ -2275,37 +2396,409 @@
 			"notes": "",
 			"items": [
 				{
-					"id": "9664EF90-84F5-4D49-ABE1-A5117ACDF5A2",
+					"id": "3BAA10E4-864E-43C4-84D7-3BB96BC5F69C",
 					"focus": {
-						"x": 0.303,
-						"y": 0.66
+						"x": 0.811,
+						"y": 0.402
 					},
-					"zoom": 1.26,
-					"trim": {
-						"start": 0.45,
-						"end": 1.2
-					},
-					"interpolate": true
+					"zoom": 1.08
 				},
 				{
-					"id": "B49715BF-4764-4C3B-BD20-EB7544EAEBA8",
+					"id": "C4D54B33-45C4-428C-B603-DAAAC25917BF",
 					"focus": {
-						"x": 0.922,
-						"y": 0.682
+						"x": 0.215,
+						"y": 0.5
+					},
+					"trim": {
+						"start": 0,
+						"end": 1.34
+					}
+				}
+			],
+			"layout": {
+				"kind": "stack-2"
+			},
+			"done": true
+		},
+		{
+			"title": "Doomsday",
+			"notes": "",
+			"items": [
+				{
+					"id": "455ED189-C7D0-40BA-8F14-780F04261EB3",
+					"focus": {
+						"x": 0.5,
+						"y": 0.927
+					},
+					"trim": {
+						"start": 0.38,
+						"end": 0.88
+					},
+					"interpolate": true,
+					"exposure": 1.05
+				},
+				{
+					"id": "83C08150-86D1-4AF4-9D27-04ADCE8B65A0",
+					"focus": {
+						"x": 0.588,
+						"y": 1
+					},
+					"zoom": 1.1,
+					"trim": {
+						"start": 0.74,
+						"end": 2.65
+					},
+					"exposure": -0.5
+				},
+				{
+					"id": "345A60A8-8D86-4068-AA5D-B018850259EE",
+					"focus": {
+						"x": 0,
+						"y": 0.514
+					},
+					"trim": {
+						"start": 0,
+						"end": 1.25
 					},
 					"zoom": 1.1
 				}
 			],
 			"layout": {
-				"kind": "bubble",
+				"kind": "stack-2+1b",
 				"bubbles": [
 					{
-						"x": 0.72,
-						"y": 0.24,
-						"size": 0.38
+						"size": 0.4,
+						"x": 0.5,
+						"y": 0.5
 					}
 				]
 			},
+			"done": true
+		},
+		{
+			"title": "Cruise",
+			"notes": "",
+			"items": [
+				{
+					"id": "B659B47F-53FD-4AA1-B953-F2B728FFB9E9",
+					"focus": {
+						"x": 0.17,
+						"y": 1
+					},
+					"trim": {
+						"start": 0.11,
+						"end": 0.78
+					},
+					"zoom": 1.28
+				},
+				{
+					"id": "970C71D5-6015-43CB-AC05-4D6E8C218014",
+					"trim": {
+						"start": 4.06,
+						"end": 5.64
+					},
+					"exposure": 0.9,
+					"focus": {
+						"x": 0.5,
+						"y": 0.699
+					}
+				},
+				{
+					"id": "342C5F7E-BA3F-4705-A401-F836ACBD24D9",
+					"trim": {
+						"start": 0,
+						"end": 1.75
+					}
+				},
+				{
+					"id": "6130CDFF-5E26-463F-9345-3F297E496257",
+					"zoom": 1.56,
+					"focus": {
+						"x": 0.519,
+						"y": 0.652
+					},
+					"trim": {
+						"start": 0,
+						"end": 1.26
+					}
+				}
+			],
+			"layout": {
+				"kind": "h-bottom+1b",
+				"bubbles": [
+					{
+						"size": 0.42,
+						"x": 0.5,
+						"y": 0.5
+					}
+				]
+			},
+			"done": true
+		},
+		{
+			"title": "Church",
+			"notes": "",
+			"items": [
+				{
+					"id": "1249A68D-C4ED-45B3-A0DD-12B8F89EE020",
+					"trim": {
+						"start": 0.65,
+						"end": 1.98
+					}
+				},
+				{
+					"id": "0341A585-B24F-407E-A02F-68EB718D544C",
+					"trim": {
+						"start": 0,
+						"end": 1.26
+					}
+				},
+				{
+					"id": "9A2B04B1-FD68-4DE6-A6CC-215DCB764584",
+					"trim": {
+						"start": 0,
+						"end": 2.6
+					}
+				},
+				{
+					"id": "CD079B33-B7BC-45D2-AD27-F1CC4D7457DE",
+					"trim": {
+						"start": 0,
+						"end": 1.26
+					}
+				}
+			],
+			"done": true
+		},
+		{
+			"title": "Starfield Coex",
+			"notes": "",
+			"items": [
+				{
+					"id": "DE085352-4710-42B0-ABE2-DBC0DF5AA9A6",
+					"trim": {
+						"start": 0,
+						"end": 1.33
+					}
+				},
+				{
+					"id": "ACD4FEDB-8CE8-4483-9162-73B718FE5112",
+					"trim": {
+						"start": 0.93,
+						"end": 2.32
+					}
+				},
+				{
+					"id": "90390167-5E02-4EEA-B424-5C4F75D05342",
+					"focus": {
+						"x": 0.5,
+						"y": 0.814
+					}
+				},
+				{
+					"id": "85396621-2A39-4C81-8E4B-1E448E948053",
+					"focus": {
+						"x": 0.437,
+						"y": 0.5
+					}
+				}
+			],
+			"layout": {
+				"kind": "h-top-l"
+			},
+			"done": true
+		},
+		{
+			"title": "Christmas Eve Dinner",
+			"notes": "",
+			"items": [
+				{
+					"id": "B01FCE4E-9030-4C3B-9B49-7E25607D155D",
+					"still": true,
+					"focus": {
+						"x": 0.638,
+						"y": 0.5
+					}
+				},
+				{
+					"id": "4194B0BF-807D-4214-A08C-32F85AE48C26",
+					"trim": {
+						"start": 0,
+						"end": 0.9
+					},
+					"still": true
+				},
+				{
+					"id": "303CD54C-9C05-47D0-B285-2291140310E9",
+					"trim": {
+						"start": 0,
+						"end": 2.68
+					},
+					"still": true
+				}
+			],
+			"layout": {
+				"kind": "bubbles-2",
+				"bubbles": [
+					{
+						"x": 0.226,
+						"y": 0.171,
+						"size": 0.4
+					},
+					{
+						"size": 0.4,
+						"x": 0.767,
+						"y": 0.868
+					}
+				]
+			},
+			"done": true
+		},
+		{
+			"title": "Eunbong Park",
+			"notes": "",
+			"items": [
+				{
+					"id": "4CC0FA2D-8A98-4B17-8336-D49860067938",
+					"exposure": 0.55,
+					"focus": {
+						"x": 0.661,
+						"y": 0.5
+					}
+				},
+				{
+					"id": "3CC16A3C-A571-4EF6-95BE-CCA608B57F39",
+					"focus": {
+						"x": 0.843,
+						"y": 0.5
+					},
+					"exposure": -0.65,
+					"interpolate": true
+				},
+				{
+					"id": "DB757D28-FCC2-4502-8FC6-991803CB6EB6",
+					"exposure": -0.3,
+					"trim": {
+						"start": 0.22,
+						"end": 1.52
+					}
+				},
+				{
+					"id": "C10ACC0E-4CA1-48B6-9CA1-F43D30CD9879",
+					"exposure": -0.45,
+					"focus": {
+						"x": 0.53,
+						"y": 0.5
+					}
+				},
+				{
+					"id": "84C722CE-C98F-49B9-A511-9E889344D356",
+					"trim": {
+						"start": 0,
+						"end": 1.29
+					},
+					"exposure": -0.45
+				}
+			],
+			"layout": {
+				"kind": "grid-2x2+1b",
+				"bubbles": [
+					{
+						"x": 0.5,
+						"y": 0.5,
+						"size": 0.36
+					}
+				]
+			},
+			"done": true
+		},
+		{
+			"title": "Snow in Korea",
+			"notes": "",
+			"items": [
+				{
+					"id": "0DAD2FBF-0997-45B6-B0A2-3BCE153164E3",
+					"focus": {
+						"x": 0.549,
+						"y": 0.5
+					}
+				},
+				{
+					"id": "1F7D22A1-4CCC-40E9-88D1-ACC50D28E9A3",
+					"trim": {
+						"start": 1.93,
+						"end": 2.9
+					},
+					"interpolate": true
+				},
+				{
+					"id": "95F03941-4567-4B51-A218-6D4557A91C40",
+					"focus": {
+						"x": 0.5,
+						"y": 1
+					},
+					"trim": {
+						"start": 0,
+						"end": 1.29
+					}
+				},
+				{
+					"id": "0BA9780D-40FE-43C9-819A-8E0BFB96D96D"
+				},
+				{
+					"id": "6584D115-E98D-4A97-B65C-F1EF2DA56344"
+				}
+			],
+			"layout": {
+				"kind": "rows-3+2b",
+				"bubbles": [
+					{
+						"size": 0.34,
+						"x": 0.804,
+						"y": 0.711
+					},
+					{
+						"x": 0.208,
+						"y": 0.317,
+						"size": 0.34
+					}
+				]
+			},
+			"done": true
+		},
+		{
+			"title": "Snow in Korea",
+			"notes": "",
+			"items": [
+				{
+					"id": "0C14554D-7867-4282-B945-7C600C390169",
+					"focus": {
+						"x": 0.812,
+						"y": 0.5
+					}
+				},
+				{
+					"id": "7C094831-CF0F-42AB-B782-AC15DEEAF4EF",
+					"focus": {
+						"x": 0.5,
+						"y": 1
+					}
+				},
+				{
+					"id": "2FE1B54F-6817-4004-BD91-FA5CD0575FEB",
+					"focus": {
+						"x": 0.5,
+						"y": 0.744
+					}
+				},
+				{
+					"id": "98B4EB46-4CC9-477F-9F3C-89FB2CC3D486",
+					"focus": {
+						"x": 0.309,
+						"y": 0.5
+					}
+				}
+			],
 			"done": true
 		},
 		{
@@ -2313,7 +2806,7 @@
 			"notes": "",
 			"items": [
 				{
-					"id": "2832BA5A-E4B9-4076-AB78-3BD6FFA2552D"
+					"id": "7624180C-54E2-4016-BD81-DA4B1F3212DF"
 				}
 			]
 		}
@@ -2331,14 +2824,16 @@
 					{
 						"id": "EC80DD5E-9FA9-45F9-981E-F622A1AC3CED"
 					}
-				]
+				],
+				"done": true
 			},
 			{
 				"items": [
 					{
 						"id": "CA899A53-E5D7-438A-A298-0415E7D338DF"
 					}
-				]
+				],
+				"done": true
 			},
 			{
 				"items": [
@@ -2349,574 +2844,647 @@
 							"y": 1
 						}
 					}
-				]
+				],
+				"done": true
 			},
 			{
 				"items": [
 					{
 						"id": "4C84688A-CD24-48A4-8269-19F63762CD8E"
 					}
-				]
+				],
+				"done": true
 			},
 			{
 				"items": [
 					{
 						"id": "C7A01E22-53B6-4A81-8B5F-BD3048656EB9"
 					}
-				]
+				],
+				"done": true
 			},
 			{
 				"items": [
 					{
 						"id": "D3CD71AA-74C9-4506-A95F-37726C795265"
 					}
-				]
+				],
+				"done": true
 			},
 			{
 				"items": [
 					{
 						"id": "92D1A906-4CBF-4008-A9B5-C7D044AA0FA7"
 					}
-				]
+				],
+				"done": true
 			},
 			{
 				"items": [
 					{
 						"id": "39D598EA-132A-4C3C-83EB-E12670CCC282"
 					}
-				]
+				],
+				"done": true
 			},
 			{
 				"items": [
 					{
 						"id": "E7798D4B-1C56-4715-B2A0-B705CC3201E7"
 					}
-				]
+				],
+				"done": true
 			},
 			{
 				"items": [
 					{
 						"id": "564381C2-4910-4FF9-9664-3036A272FBA4"
 					}
-				]
+				],
+				"done": true
 			},
 			{
 				"items": [
 					{
 						"id": "6AEA4E69-723C-4F34-9ECD-978FFF05C844"
 					}
-				]
+				],
+				"done": true
 			},
 			{
 				"items": [
 					{
-						"id": "C2E7166E-419D-4BE1-B184-E6F03E89F1A6"
+						"id": "C2E7166E-419D-4BE1-B184-E6F03E89F1A6",
+						"stillTime": 11.648
 					}
-				]
+				],
+				"done": true
 			},
 			{
 				"items": [
 					{
 						"id": "5375E149-8693-4F1A-8ABA-158D5C8F5B79"
 					}
-				]
+				],
+				"done": true
 			},
 			{
 				"items": [
 					{
 						"id": "E33DEB11-5AD4-4AFC-91CB-340DA9510515"
 					}
-				]
+				],
+				"done": true
 			},
 			{
 				"items": [
 					{
 						"id": "A1D62554-44A6-4B0D-B543-217CCF484F01"
 					}
-				]
+				],
+				"done": true
 			},
 			{
 				"items": [
 					{
 						"id": "AC459D9C-3719-4795-AB8D-E542C3DFB7BC"
 					}
-				]
+				],
+				"done": true
 			},
 			{
 				"items": [
 					{
 						"id": "8654CB44-308D-4144-A2D1-152FC5E49967"
 					}
-				]
-			},
-			{
-				"items": [
-					{
-						"id": "40E7CE4D-D0EF-4C2F-85FA-2A011E584CB7"
-					}
-				]
-			},
-			{
-				"items": [
-					{
-						"id": "EA56EA47-D7B7-4DCD-BEF0-BCF066556FC0"
-					}
-				]
+				],
+				"done": true
 			},
 			{
 				"items": [
 					{
 						"id": "51FE9596-C7F7-47A4-B02C-C9E436B4339D"
 					}
-				]
+				],
+				"done": true
 			},
 			{
 				"items": [
 					{
-						"id": "6B671D53-E8A1-4C6D-9469-881344ED199B"
+						"id": "6B671D53-E8A1-4C6D-9469-881344ED199B",
+						"focus": {
+							"x": 0.5,
+							"y": 0.451
+						},
+						"stillTime": 12.158
 					}
-				]
+				],
+				"done": true
 			},
 			{
 				"items": [
 					{
-						"id": "C7EEA877-6EE9-4A8C-8C46-8A590CA8F27B"
+						"id": "C7EEA877-6EE9-4A8C-8C46-8A590CA8F27B",
+						"focus": {
+							"x": 0.5,
+							"y": 0
+						}
 					}
-				]
+				],
+				"done": true
 			},
 			{
 				"items": [
 					{
 						"id": "E3DF3DDC-23FB-4D5C-B1FD-4BF263D35BEE"
 					}
-				]
+				],
+				"done": true
 			},
 			{
 				"items": [
 					{
 						"id": "A61C0C9C-7818-4133-8DFA-EDBE27A03449"
 					}
-				]
+				],
+				"done": true
 			},
 			{
 				"items": [
 					{
 						"id": "BFA62772-10BC-4EE0-B636-53080050DC77"
 					}
-				]
+				],
+				"done": true
 			},
 			{
 				"items": [
 					{
 						"id": "AC4B1478-A5E4-4CB2-9C27-E9232BB4E85C"
 					}
-				]
+				],
+				"done": true
 			},
 			{
 				"items": [
 					{
 						"id": "39B844D2-86C5-4D48-B7EF-E5A87A5E507E"
 					}
-				]
+				],
+				"done": true
 			},
 			{
 				"items": [
 					{
 						"id": "660674F3-1AB3-4B62-B671-C143B77A7EBF"
 					}
-				]
+				],
+				"done": true
 			},
 			{
 				"items": [
 					{
 						"id": "6108AA47-8311-428F-ACA9-47CCC87C4326"
 					}
-				]
+				],
+				"done": true
 			},
 			{
 				"items": [
 					{
 						"id": "143E1C66-39E5-48A6-93C3-812906FB51B6"
 					}
-				]
+				],
+				"done": true
 			},
 			{
 				"items": [
 					{
 						"id": "487D020C-C2CB-4EA3-8239-27DA155CECE9"
 					}
-				]
-			},
-			{
-				"items": [
-					{
-						"id": "C42C04D9-7E23-422A-8FC3-8DC2D59653F1"
-					}
-				]
+				],
+				"done": true
 			},
 			{
 				"items": [
 					{
 						"id": "E33C74E6-0A9A-4A05-95EC-AF6A0CEB63C8"
 					}
-				]
+				],
+				"done": true
 			},
 			{
 				"items": [
 					{
 						"id": "149C7684-36A1-4095-A721-023846C47A90"
 					}
-				]
+				],
+				"done": true
 			},
 			{
 				"items": [
 					{
 						"id": "9B4A12DA-3072-4687-A1D1-FCDA893CBE24"
 					}
-				]
+				],
+				"done": true
 			},
 			{
 				"items": [
 					{
 						"id": "666F104C-45EE-41F9-85DE-D2FD9E49D39F"
 					}
-				]
+				],
+				"done": true
 			},
 			{
 				"items": [
 					{
 						"id": "72E87506-C1EA-454E-A6DD-2188286BFCE4"
 					}
-				]
+				],
+				"done": true
 			},
 			{
 				"items": [
 					{
 						"id": "32099F10-24AD-40DD-9659-509E1D9D3A39"
 					}
-				]
+				],
+				"done": true
 			},
 			{
 				"items": [
 					{
 						"id": "E3DD98D8-72D7-4B8E-9288-63A4D745FB80"
 					}
-				]
+				],
+				"done": true
 			},
 			{
 				"items": [
 					{
 						"id": "6624D6DB-E395-44B6-97C0-CEE6109F523F"
 					}
-				]
+				],
+				"done": true
 			},
 			{
 				"items": [
 					{
 						"id": "0CCDB24E-1F8A-49AA-8441-1A5C32B56135"
 					}
-				]
+				],
+				"done": true
 			},
 			{
 				"items": [
 					{
 						"id": "814B8D65-95D5-4420-8CFB-58A88A390EEE"
 					}
-				]
+				],
+				"done": true
 			},
 			{
 				"items": [
 					{
 						"id": "1E29D4BC-E3E5-453A-969B-D323BD687E5B"
 					}
-				]
+				],
+				"done": true
 			},
 			{
 				"items": [
 					{
 						"id": "3163FF40-455E-4608-807C-E59B53E65DE0"
 					}
-				]
+				],
+				"done": true
 			},
 			{
 				"items": [
 					{
 						"id": "84100ACD-55C5-4F04-BCF2-0C675F66A1F0"
 					}
-				]
+				],
+				"done": true
 			},
 			{
 				"items": [
 					{
 						"id": "8BFBFF83-940A-4EF9-9F1F-8CCA8A8E1AC4"
 					}
-				]
+				],
+				"done": true
 			},
 			{
 				"items": [
 					{
-						"id": "B1E5EE93-8C1E-43F3-8259-EF8BB5DBD6A2"
+						"id": "B1E5EE93-8C1E-43F3-8259-EF8BB5DBD6A2",
+						"focus": {
+							"x": 0.5,
+							"y": 0.632
+						}
 					}
-				]
+				],
+				"done": true
 			},
 			{
 				"items": [
 					{
 						"id": "1A46886D-E8BF-4517-BE1F-91727EE4BD77"
 					}
-				]
+				],
+				"done": true
 			},
 			{
 				"items": [
 					{
 						"id": "343FF713-843A-4EB5-A8E3-AE56AD769B4C"
 					}
-				]
+				],
+				"done": true
 			},
 			{
 				"items": [
 					{
 						"id": "F948175A-A62E-4F11-B107-5395809DA3A4"
 					}
-				]
+				],
+				"done": true
 			},
 			{
 				"items": [
 					{
 						"id": "C8FE1774-9313-41C6-8ED2-D906A0976C7C"
 					}
-				]
+				],
+				"done": true
 			},
 			{
 				"items": [
 					{
 						"id": "B027D533-6F1A-48E2-A9E9-85BFE7BA7E7E"
 					}
-				]
+				],
+				"done": true
 			},
 			{
 				"items": [
 					{
 						"id": "947F3E77-046F-449E-BC1E-4F3A726D5C13"
 					}
-				]
+				],
+				"done": true
 			},
 			{
 				"items": [
 					{
 						"id": "E8C5EF6A-B191-4C1E-9D0A-5BA9925A9A3F"
 					}
-				]
+				],
+				"done": true
 			},
 			{
 				"items": [
 					{
 						"id": "D5947240-5F8F-4AA4-979A-C70D15A461C2"
 					}
-				]
+				],
+				"done": true
 			},
 			{
 				"items": [
 					{
 						"id": "7987FAA3-CACD-4FB2-9594-8C7182CC94CF"
 					}
-				]
+				],
+				"done": true
 			},
 			{
 				"items": [
 					{
 						"id": "875F96DA-AF63-4EE0-A17D-5D42C57BA8F0"
 					}
-				]
+				],
+				"done": true
 			},
 			{
 				"items": [
 					{
 						"id": "5B11483F-4F78-4DDF-881E-952108DAD00A"
 					}
-				]
+				],
+				"done": true
 			},
 			{
 				"items": [
 					{
 						"id": "C244AA05-7722-4C99-A880-AEFA59E08CBF"
 					}
-				]
+				],
+				"done": true
 			},
 			{
 				"items": [
 					{
 						"id": "BF27BE6B-4C67-4CD4-9C12-5407A96FB123"
 					}
-				]
+				],
+				"done": true
 			},
 			{
 				"items": [
 					{
 						"id": "B7C08678-068C-4DA0-8B05-A3E9482E59F3"
 					}
-				]
+				],
+				"done": true
 			},
 			{
 				"items": [
 					{
 						"id": "8DBFA47E-0D4D-4E33-A78C-1DB1CCD9A24E"
 					}
-				]
+				],
+				"done": true
 			},
 			{
 				"items": [
 					{
 						"id": "D935F4FA-ECB5-4CF2-8652-C65D4BEAFB9D"
 					}
-				]
+				],
+				"done": true
 			},
 			{
 				"items": [
 					{
 						"id": "86518CDA-C0B5-41CE-B18B-0B9640E84272"
 					}
-				]
+				],
+				"done": true
 			},
 			{
 				"items": [
 					{
 						"id": "6DDCA827-2869-41A4-AD36-175E4C8F2A57"
 					}
-				]
+				],
+				"done": true
 			},
 			{
 				"items": [
 					{
 						"id": "02EA35F0-C707-4372-849F-78042E7A83E8"
 					}
-				]
+				],
+				"done": true
 			},
 			{
 				"items": [
 					{
 						"id": "C7B80A30-9ED7-4A19-9AFC-4A9230EC25D4"
 					}
-				]
+				],
+				"done": true
 			},
 			{
 				"items": [
 					{
 						"id": "AEABB1B8-D6CE-4656-9B7A-AAAA5924CB9A"
 					}
-				]
+				],
+				"done": true
 			},
 			{
 				"items": [
 					{
 						"id": "5EF45810-02BC-45E8-A2D8-4264A892E1B5"
 					}
-				]
+				],
+				"done": true
 			},
 			{
 				"items": [
 					{
 						"id": "B7C988F2-71F1-4867-B445-3740B201F660"
 					}
-				]
+				],
+				"done": true
 			},
 			{
 				"items": [
 					{
 						"id": "F3DB2631-29F4-42FE-884E-2B9E2A08902F"
 					}
-				]
+				],
+				"done": true
 			},
 			{
 				"items": [
 					{
 						"id": "611F78B2-34C2-45CE-9FC0-5372761861C5"
 					}
-				]
+				],
+				"done": true
 			},
 			{
 				"items": [
 					{
 						"id": "A39B674A-19F6-43BC-98E2-0AFC8EC0C4E8"
 					}
-				]
+				],
+				"done": true
 			},
 			{
 				"items": [
 					{
 						"id": "C7925E72-F1EA-456D-94C7-0E049DF9C83E"
 					}
-				]
+				],
+				"done": true
 			},
 			{
 				"items": [
 					{
-						"id": "2A02DCF4-15EB-40D7-9006-3039C66A001F"
+						"id": "2A02DCF4-15EB-40D7-9006-3039C66A001F",
+						"stillTime": 3.313
 					}
-				]
+				],
+				"done": true
 			},
 			{
 				"items": [
 					{
 						"id": "1F8D4486-89DE-44EC-A6D3-8FA4125A1CB0"
 					}
-				]
+				],
+				"done": true
 			},
 			{
 				"items": [
 					{
 						"id": "155C7F9F-7831-4575-AF8F-5C298B5CECD4"
 					}
-				]
+				],
+				"done": true
 			},
 			{
 				"items": [
 					{
 						"id": "9C70212E-34EA-4E36-9B27-A3090B9D9D77"
 					}
-				]
+				],
+				"done": true
 			},
 			{
 				"items": [
 					{
 						"id": "953311B1-F92B-480B-A23F-EAB52E769D4B"
 					}
-				]
+				],
+				"done": true
 			},
 			{
 				"items": [
 					{
 						"id": "71A346D5-3257-4D33-AC7D-02B7B485A379"
 					}
-				]
+				],
+				"done": true
 			},
 			{
 				"items": [
 					{
 						"id": "1EA0071A-924E-4064-8507-F164BA2995A8"
 					}
-				]
+				],
+				"done": true
 			},
 			{
 				"items": [
 					{
 						"id": "3697BA07-B347-48EC-A785-0962E019F7E6"
 					}
-				]
+				],
+				"done": true
 			},
 			{
 				"items": [
 					{
 						"id": "CD0B3CDE-4885-4F37-A20C-32A4272679F9"
 					}
-				]
+				],
+				"done": true
 			},
 			{
 				"items": [
 					{
 						"id": "CD52F6CC-6BC7-44A0-B002-6E7D47C80422"
 					}
-				]
+				],
+				"done": true
 			},
 			{
 				"items": [
@@ -2927,91 +3495,327 @@
 							"y": 1
 						}
 					}
-				]
+				],
+				"done": true
 			},
 			{
 				"items": [
 					{
 						"id": "38FFA7E7-134A-4BA4-A7D9-297233DD97BF"
 					}
-				]
+				],
+				"done": true
 			},
 			{
 				"items": [
 					{
 						"id": "F303BEFD-E21B-4F05-8F52-4E112D29FD56"
 					}
-				]
+				],
+				"done": true
 			},
 			{
 				"items": [
 					{
 						"id": "DE8E18EA-0741-4BAF-A5C0-294D40F2F427"
 					}
-				]
+				],
+				"done": true
 			},
 			{
 				"items": [
 					{
 						"id": "3308BAED-F607-42C5-9322-32776122B41E"
 					}
-				]
+				],
+				"done": true
 			},
 			{
 				"items": [
 					{
 						"id": "465059CA-8B72-4AB9-854F-DD6C519AD9BA"
 					}
-				]
+				],
+				"done": true
 			},
 			{
 				"items": [
 					{
 						"id": "5793627F-0022-4AF9-AAA1-0CA3EB9AE521"
 					}
-				]
-			},
-			{
-				"items": [
-					{
-						"id": "DE70B286-6B51-42C6-BDFD-ECA371087487"
-					}
-				]
+				],
+				"done": true
 			},
 			{
 				"items": [
 					{
 						"id": "A7DB10A9-726B-4310-B3A3-F3EC1EBAD778"
 					}
-				]
+				],
+				"done": true
 			},
 			{
 				"items": [
 					{
 						"id": "27830DB2-5A54-47A9-8005-472F2AD1A7A0"
 					}
-				]
+				],
+				"placement": {
+					"x": 0.746,
+					"y": 0.605,
+					"r": 8,
+					"scale": 1
+				},
+				"done": true
 			},
 			{
 				"items": [
 					{
-						"id": "5699A0E4-8C8F-4D4A-8F5B-F8592AAA4242"
+						"id": "5699A0E4-8C8F-4D4A-8F5B-F8592AAA4242",
+						"zoom": 1.38,
+						"focus": {
+							"x": 0.533,
+							"y": 0.658
+						}
 					}
-				]
+				],
+				"placement": {
+					"x": 0.261,
+					"y": 0.772,
+					"r": -6,
+					"scale": 1
+				},
+				"done": true
 			},
 			{
 				"items": [
 					{
-						"id": "B49715BF-4764-4C3B-BD20-EB7544EAEBA8"
+						"id": "B49715BF-4764-4C3B-BD20-EB7544EAEBA8",
+						"focus": {
+							"x": 0.947,
+							"y": 0.806
+						}
 					}
-				]
+				],
+				"placement": {
+					"x": 0.458,
+					"y": 0.205,
+					"r": 8,
+					"scale": 1
+				},
+				"done": true
 			},
 			{
 				"items": [
 					{
 						"id": "638333DF-017C-4362-8826-43B3B510255D"
 					}
-				]
+				],
+				"placement": {
+					"x": 0.301,
+					"y": 0.438,
+					"r": -6,
+					"scale": 1
+				},
+				"done": true
+			},
+			{
+				"items": [
+					{
+						"id": "D831FCFD-ABDD-4E16-A622-8360B1C405F9"
+					}
+				],
+				"placement": {
+					"x": 0.642,
+					"y": 0.88,
+					"r": 8,
+					"scale": 1
+				},
+				"done": true
+			},
+			{
+				"items": [
+					{
+						"id": "1BC7DB23-04BD-4AB7-B6DB-ABE9B7936763",
+						"focus": {
+							"x": 0.5,
+							"y": 0
+						}
+					}
+				],
+				"placement": {
+					"x": 0.565,
+					"y": 0.358,
+					"r": -3,
+					"scale": 1
+				},
+				"done": true
+			},
+			{
+				"items": [
+					{
+						"id": "B01E1E15-9ADE-4ED1-9384-50AA5D03BA93"
+					}
+				],
+				"placement": {
+					"x": 0.315,
+					"y": 0.284,
+					"r": 5,
+					"scale": 1
+				},
+				"done": true
+			},
+			{
+				"items": [
+					{
+						"id": "929239B2-68C5-469F-8F1E-0F0D2323096E"
+					}
+				],
+				"placement": {
+					"x": 0.747,
+					"y": 0.637,
+					"r": -5,
+					"scale": 1
+				},
+				"done": true
+			},
+			{
+				"items": [
+					{
+						"id": "A9863149-8C7C-458C-9FA5-5D3F5505EC5E"
+					}
+				],
+				"placement": {
+					"x": 0.282,
+					"y": 0.526,
+					"r": 3,
+					"scale": 1
+				},
+				"done": true
+			},
+			{
+				"items": [
+					{
+						"id": "6FDD5837-5F24-48C1-8457-48F29F19F554"
+					}
+				],
+				"placement": {
+					"x": 0.5,
+					"y": 0.304,
+					"r": -8,
+					"scale": 1
+				},
+				"done": true
+			},
+			{
+				"items": [
+					{
+						"id": "84C722CE-C98F-49B9-A511-9E889344D356"
+					}
+				],
+				"placement": {
+					"x": 0.248,
+					"y": 0.79,
+					"r": 4,
+					"scale": 1
+				},
+				"done": true
+			},
+			{
+				"items": [
+					{
+						"id": "79743A6C-99AA-4F41-A75D-B70709230CFE"
+					}
+				],
+				"done": true
+			},
+			{
+				"items": [
+					{
+						"id": "B09257C0-1F70-430F-B1CB-C2A8210A7C45"
+					}
+				],
+				"done": true
+			},
+			{
+				"items": [
+					{
+						"id": "4945DDAA-A407-4CDF-AE61-1D5A71E8A337"
+					}
+				],
+				"done": true
+			},
+			{
+				"items": [
+					{
+						"id": "12ED1F90-3FC7-4C88-AC5D-6F135FCF0720"
+					}
+				],
+				"done": true
+			},
+			{
+				"items": [
+					{
+						"id": "893FB2EB-9EBD-4B07-9975-69FFB6B22365"
+					}
+				],
+				"done": true
+			},
+			{
+				"items": [
+					{
+						"id": "7958E6AB-1100-451E-9C1F-26AFD586518B"
+					}
+				],
+				"done": true
+			},
+			{
+				"items": [
+					{
+						"id": "B8CB50BA-BED0-42C3-BEA9-E59C32DC5A99"
+					}
+				],
+				"done": true
+			},
+			{
+				"items": [
+					{
+						"id": "B9AFEEEE-6CF4-456B-B532-16420FDF627A"
+					}
+				],
+				"done": true
+			},
+			{
+				"items": [
+					{
+						"id": "88E6802A-5651-4158-9638-80A23C322C30"
+					}
+				],
+				"done": true
+			},
+			{
+				"items": [
+					{
+						"id": "D90B9B12-39AC-4258-8C25-F2201DFA99D1"
+					}
+				],
+				"done": true
+			},
+			{
+				"items": [
+					{
+						"id": "DA4E3BD6-6E4C-4120-AE9F-CF2E95C6D2A2"
+					}
+				],
+				"done": true
+			},
+			{
+				"items": [
+					{
+						"id": "8A9E77CF-A5A0-4D75-9E1F-63023D7E0B78"
+					}
+				],
+				"done": true
 			}
 		],
 		"closing": [
@@ -3085,25 +3889,20 @@
 			},
 			{
 				"title": "Church",
-				"itemId": "BDC547C0-35A9-4864-9C25-DA65865F0596",
-				"zoom": 1.15,
+				"itemId": "0B715DC5-3A5C-4A59-A7C5-60678AA4B7F4",
 				"focus": {
-					"x": 0.29,
+					"x": 0.32,
 					"y": 0.5
 				}
 			},
 			{
 				"title": "Travel",
-				"itemId": "EBFCCBAC-6AA5-4DB6-9CBE-95824A6AB168"
+				"itemId": "7624180C-54E2-4016-BD81-DA4B1F3212DF"
 			}
 		],
 		"recentDays": [
 			{
-				"itemId": "0B715DC5-3A5C-4A59-A7C5-60678AA4B7F4",
-				"focus": {
-					"x": 0.35,
-					"y": 0.5
-				}
+				"itemId": "6584D115-E98D-4A97-B65C-F1EF2DA56344"
 			},
 			{
 				"itemId": "7AD191FA-920E-4B66-A13B-9BEAB0F87E2E",
@@ -3124,6 +3923,10 @@
 		],
 		"secondAlbum": {
 			"itemId": "EA5A10D9-3DF6-420D-9AC7-C300E702D315"
-		}
+		},
+		"librarySubtitle": "2,734 Items",
+		"coverSubtitle": "2734 MEMORIES",
+		"coverTitle": "2026",
+		"handle": "@zectsw"
 	}
 }
