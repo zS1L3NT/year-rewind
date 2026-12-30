@@ -18,34 +18,42 @@ import {
 	Search,
 	SlidersHorizontal,
 	Sparkles,
+	Timer,
 	Undo2,
 	Upload,
 	User,
 	X
 } from "lucide-react"
-import { useEffect, useMemo, useRef, useState } from "react"
+import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { toast } from "sonner"
+import { INTRO_SCROLL_LOOP_END, INTRO_TIMELINE_MAX, IntroScrollTimingEditor } from "@/components/IntroScrollTimingEditor"
 import { Button } from "@/components/ui/button"
 import { Slider } from "@/components/ui/slider"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import {
+	areScrollFlicksDefault,
 	DEFAULT_AVATAR_FOCUS,
 	DEFAULT_AVATAR_ZOOM,
 	formatObjectPosition,
 	getAvatarConfig,
 	getIntroCard,
 	getIntroDefaults,
+	getIntroScrollFlicks,
 	HIGHLIGHT_GRID_INDICES,
+	INTRO_CUES,
+	introScrollYAt,
+	LIB_ROW_HEIGHT,
 	RECENT_DAY_GRID_INDICES,
 	resolveIntroCardItem,
 	resolveText,
 	SECOND_ALBUM_GRID_INDEX
 } from "@/lib/intro"
 import { MAIN_BEATS } from "@/lib/rewindTiming"
-import type { IntroCardConfig, IntroConfig, LibraryItem, Plan } from "@/lib/types"
+import type { IntroCardConfig, IntroConfig, IntroScrollFlick, LibraryItem, Plan } from "@/lib/types"
 import { clamp, cn, mediaSrc, round2 } from "@/lib/utils"
 
 type PreviewScene = "collections" | "library"
+export type IntroEditorMode = "cards" | "timing"
 
 type SlotTarget =
 	| { kind: "avatar" }
@@ -71,6 +79,7 @@ interface IntroEditorProps {
 	saveStatus: string
 	canUndo: boolean
 	canRedo: boolean
+	initialMode?: IntroEditorMode
 	onBack: () => void
 	onUndo: () => void
 	onRedo: () => void
@@ -82,6 +91,7 @@ interface IntroEditorProps {
 }
 
 interface RewindIframeWindow extends Window {
+	__setIntroFlicks?: (flicks: IntroScrollFlick[]) => void
 	__timelines?: {
 		main?: {
 			seek: (t: number, suppressEvents?: boolean) => void
@@ -114,6 +124,7 @@ export function IntroEditor({
 	saveStatus,
 	canUndo,
 	canRedo,
+	initialMode = "cards",
 	onBack,
 	onUndo,
 	onRedo,
@@ -123,8 +134,9 @@ export function IntroEditor({
 	onOpenWatchIntro,
 	onOpenExport
 }: IntroEditorProps) {
+	const [mode, setMode] = useState<IntroEditorMode>(initialMode)
 	const [scene, setScene] = useState<PreviewScene>("collections")
-	const [showCover, setShowCover] = useState(false)
+	const [showCover, setShowCover] = useState(initialMode === "timing")
 	const [selectedArea, setSelectedArea] = useState<SelectedArea | null>(null)
 	const [framingSlot, setFramingSlot] = useState<string | null>(null)
 	const [pickerTarget, setPickerTarget] = useState<SlotTarget | null>(null)
@@ -134,13 +146,145 @@ export function IntroEditor({
 	const [stageScale, setStageScale] = useState(0.35)
 	const [iframeReady, setIframeReady] = useState(false)
 
+	// Scroll timing playback state (synced to /rewind-assets/audio.mp3)
+	const [playTime, setPlayTime] = useState(0)
+	const [playing, setPlaying] = useState(false)
+	const [loop, setLoop] = useState(true)
+	const [loopScope, setLoopScope] = useState<"scroll" | "full">("scroll")
+	const [muted, setMuted] = useState(false)
+
 	const stageWrapRef = useRef<HTMLDivElement>(null)
 	const iframeRef = useRef<HTMLIFrameElement>(null)
 	const fileInputRef = useRef<HTMLInputElement>(null)
+	const audioRef = useRef<HTMLAudioElement | null>(null)
+	const playTimeRef = useRef(0)
+	const loopRef = useRef(loop)
+	const loopEndRef = useRef(INTRO_SCROLL_LOOP_END)
 
 	const intro = plan.intro
 	const defaults = useMemo(() => getIntroDefaults(year, items.length), [year, items.length])
 	const avatarCfg = getAvatarConfig(intro)
+	const scrollFlicks = useMemo(() => getIntroScrollFlicks(intro), [intro])
+	const isDefaultFlicks = useMemo(() => areScrollFlicksDefault(scrollFlicks), [scrollFlicks])
+	const loopEnd = loopScope === "scroll" ? INTRO_SCROLL_LOOP_END : INTRO_TIMELINE_MAX
+
+	loopRef.current = loop
+	loopEndRef.current = loopEnd
+	playTimeRef.current = playTime
+
+	const ensureAudio = useCallback(() => {
+		if (!audioRef.current) {
+			const audio = new Audio("/rewind-assets/audio.mp3")
+			audio.preload = "auto"
+			audio.muted = muted
+			audioRef.current = audio
+		}
+		return audioRef.current
+	}, [muted])
+
+	const stopPlayback = useCallback(() => {
+		if (audioRef.current && !audioRef.current.paused) audioRef.current.pause()
+		setPlaying(false)
+	}, [])
+
+	const seekTiming = useCallback((t: number) => {
+		const clamped = clamp(t, 0, INTRO_TIMELINE_MAX)
+		playTimeRef.current = clamped
+		setPlayTime(clamped)
+		if (audioRef.current) {
+			try {
+				audioRef.current.currentTime = clamped
+			} catch {}
+		}
+		const win = iframeRef.current?.contentWindow as RewindIframeWindow | null
+		win?.__timelines?.main?.seek(clamped, false)
+	}, [])
+
+	const togglePlay = useCallback(() => {
+		const audio = ensureAudio()
+		if (playing) {
+			audio.pause()
+			setPlaying(false)
+			return
+		}
+		const startAt = playTimeRef.current >= loopEndRef.current - 0.04 ? 0 : playTimeRef.current
+		playTimeRef.current = startAt
+		setPlayTime(startAt)
+		try {
+			audio.currentTime = startAt
+		} catch {}
+		const win = iframeRef.current?.contentWindow as RewindIframeWindow | null
+		win?.__timelines?.main?.seek(startAt, false)
+		audio
+			.play()
+			.then(() => setPlaying(true))
+			.catch(() => setPlaying(false))
+	}, [ensureAudio, playing])
+
+	const restartTiming = useCallback(() => {
+		seekTiming(0)
+		if (playing) {
+			const audio = ensureAudio()
+			audio.currentTime = 0
+			audio.play().catch(() => {})
+		}
+	}, [ensureAudio, playing, seekTiming])
+
+	// Keep audio element muted state synced and clean up on unmount or leaving timing mode
+	useEffect(() => {
+		if (audioRef.current) audioRef.current.muted = muted
+	}, [muted])
+
+	useEffect(() => {
+		if (mode !== "timing") stopPlayback()
+	}, [mode, stopPlayback])
+
+	useEffect(() => {
+		return () => {
+			if (audioRef.current) {
+				audioRef.current.pause()
+				audioRef.current = null
+			}
+		}
+	}, [])
+
+	// Drive the live 1080×1920 iframe directly from audio.currentTime at 60fps during timing playback
+	useEffect(() => {
+		if (!playing || mode !== "timing") return
+		let raf = 0
+		let lastUiSync = 0
+		const tick = (nowMs: number) => {
+			const audio = audioRef.current
+			const win = iframeRef.current?.contentWindow as RewindIframeWindow | null
+			if (!audio) return
+			let cur = audio.currentTime
+			const end = loopEndRef.current
+			if (cur >= end || audio.ended) {
+				if (loopRef.current) {
+					audio.currentTime = 0
+					cur = 0
+					if (audio.paused) audio.play().catch(() => {})
+				} else {
+					audio.pause()
+					audio.currentTime = end
+					playTimeRef.current = end
+					setPlayTime(end)
+					win?.__timelines?.main?.seek(end, false)
+					setPlaying(false)
+					return
+				}
+			}
+			playTimeRef.current = cur
+			win?.__timelines?.main?.seek(cur, false)
+			if (nowMs - lastUiSync >= 32) {
+				lastUiSync = nowMs
+				setPlayTime(cur)
+			}
+			raf = requestAnimationFrame(tick)
+		}
+		raf = requestAnimationFrame(tick)
+		return () => cancelAnimationFrame(raf)
+	}, [playing, mode])
 
 	// Measure available stage space so the 1080×1920 iOS preview scales crisply to fit
 	useEffect(() => {
@@ -158,24 +302,31 @@ export function IntroEditor({
 		const ro = new ResizeObserver(update)
 		ro.observe(el)
 		return () => ro.disconnect()
-	}, [])
+	}, [mode])
 
-	// Escape goes back to board when not inside a modal or input
+	// Escape goes back to board; Space toggles intro playback in Scroll Timing mode
 	useEffect(() => {
 		const onKey = (e: KeyboardEvent) => {
 			if (pickerTarget) return
+			const target = e.target as HTMLElement | null
+			const tag = target?.tagName
 			if (e.key === "Escape") {
-				const tag = (e.target as HTMLElement | null)?.tagName
 				if (tag === "INPUT" || tag === "TEXTAREA") {
-					;(e.target as HTMLElement).blur()
+					target?.blur()
 					return
 				}
 				onBack()
+				return
+			}
+			if (e.key === " " && mode === "timing" && tag !== "INPUT" && tag !== "TEXTAREA") {
+				if (target?.closest("button, a, [role='slider']")) return
+				e.preventDefault()
+				togglePlay()
 			}
 		}
 		window.addEventListener("keydown", onKey)
 		return () => window.removeEventListener("keydown", onKey)
-	}, [pickerTarget, onBack])
+	}, [pickerTarget, mode, onBack, togglePlay])
 
 	const heroFrame = plan.frames[0]
 	const heroFirstItem = heroFrame?.items.find(x => byId.has(x.id))
@@ -249,7 +400,7 @@ export function IntroEditor({
 		return () => clearInterval(id)
 	}, [iframeReady])
 
-	// Keep the real /rewind-preview/ iframe sought to the selected scene and live-updated with every edit
+	// Keep the real /rewind-preview/ iframe sought to the active scene/time and live-updated with every edit
 	useEffect(() => {
 		if (!iframeReady) return
 		const win = iframeRef.current?.contentWindow as RewindIframeWindow | null
@@ -257,7 +408,10 @@ export function IntroEditor({
 		const tl = win?.__timelines?.main
 		if (!doc || !tl) return
 
-		tl.seek(SCENE_TIME[scene], false)
+		win.__setIntroFlicks?.(scrollFlicks)
+		if (!playing) {
+			tl.seek(mode === "timing" ? playTimeRef.current : SCENE_TIME[scene], false)
+		}
 
 		const coverEl = doc.getElementById("introCoverOverlay")
 		if (coverEl) coverEl.style.display = showCover ? "" : "none"
@@ -321,8 +475,11 @@ export function IntroEditor({
 		syncRow("recentDaysRow", recentCards)
 	}, [
 		iframeReady,
+		mode,
 		scene,
+		playing,
 		showCover,
+		scrollFlicks,
 		avatarSrc,
 		avatarPos,
 		avatarZoom,
@@ -342,6 +499,19 @@ export function IntroEditor({
 		resolvedTexts.highlightsHeading,
 		resolvedTexts.recentDaysHeading
 	])
+
+	const updateScrollFlicks = (next: IntroScrollFlick[], skipHistory = false) => {
+		onMutateIntro(draft => {
+			if (areScrollFlicksDefault(next)) delete draft.scrollFlicks
+			else draft.scrollFlicks = next
+		}, skipHistory)
+	}
+
+	const resetScrollFlicks = () => {
+		onMutateIntro(draft => {
+			delete draft.scrollFlicks
+		})
+	}
 
 	const updateTextField = (field: keyof IntroConfig, value: string) => {
 		onMutateIntro(draft => {
@@ -683,18 +853,36 @@ export function IntroEditor({
 				<div className="flex items-center gap-1.5 px-1">
 					<Sparkles className="h-3.5 w-3.5 text-violet-400" />
 					<span className="text-sm font-semibold tracking-tight">Intro Studio</span>
-					<span className="hidden font-mono text-[11px] text-muted-foreground sm:inline">0.0s – 2.6s</span>
+					<span className="hidden font-mono text-[11px] text-muted-foreground sm:inline">
+						0.0s – {MAIN_BEATS[0].toFixed(1)}s
+					</span>
 				</div>
 
-				{/* Scene Preview Switcher */}
+				{/* Scene / Timing Mode Switcher */}
 				<div className="mx-auto flex items-center gap-1.5">
 					<div className="inline-flex items-center rounded-lg border border-border bg-background p-0.5 text-xs">
 						<button
 							type="button"
-							onClick={() => setScene("library")}
+							onClick={() => setMode("timing")}
 							className={cn(
 								"inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 font-medium transition-colors cursor-pointer",
-								scene === "library" ? "bg-accent text-foreground" : "text-muted-foreground hover:text-foreground"
+								mode === "timing" ? "bg-accent text-foreground" : "text-muted-foreground hover:text-foreground"
+							)}
+						>
+							<Timer className="h-3 w-3" />
+							<span>Scroll Timing</span>
+						</button>
+						<button
+							type="button"
+							onClick={() => {
+								setMode("cards")
+								setScene("library")
+							}}
+							className={cn(
+								"inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 font-medium transition-colors cursor-pointer",
+								mode === "cards" && scene === "library"
+									? "bg-accent text-foreground"
+									: "text-muted-foreground hover:text-foreground"
 							)}
 						>
 							<LayoutGrid className="h-3 w-3" />
@@ -702,10 +890,15 @@ export function IntroEditor({
 						</button>
 						<button
 							type="button"
-							onClick={() => setScene("collections")}
+							onClick={() => {
+								setMode("cards")
+								setScene("collections")
+							}}
 							className={cn(
 								"inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 font-medium transition-colors cursor-pointer",
-								scene === "collections" ? "bg-accent text-foreground" : "text-muted-foreground hover:text-foreground"
+								mode === "cards" && scene === "collections"
+									? "bg-accent text-foreground"
+									: "text-muted-foreground hover:text-foreground"
 							)}
 						>
 							<Images className="h-3 w-3" />
@@ -793,8 +986,8 @@ export function IntroEditor({
 							</div>
 						)}
 
-						{/* Interactive 1080×1920 hotspot overlay aligned 1:1 with the real iframe */}
-						{iframeReady && (
+						{/* Interactive 1080×1920 hotspot overlay aligned 1:1 with the real iframe (cards mode only) */}
+						{iframeReady && mode === "cards" && (
 							<div
 								style={{
 									width: STAGE_W,
@@ -887,15 +1080,65 @@ export function IntroEditor({
 						)}
 					</div>
 
-					<p className="mt-3 text-[11px] text-muted-foreground">
-						Click any album, highlight, avatar, or header on the live frame to edit it
-					</p>
+					{mode === "timing" ? (
+						<div className="mt-3 flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-[11px] text-muted-foreground">
+							<span className="font-mono text-foreground tabular-nums">
+								{(() => {
+									const scrolled = Math.round(-introScrollYAt(scrollFlicks, playTime))
+									return `y: -${scrolled} px · ${(scrolled / LIB_ROW_HEIGHT).toFixed(1)} rows`
+								})()}
+							</span>
+							<span>·</span>
+							<span>
+								{playTime >= INTRO_CUES.albumZoom
+									? "Frame 1 zoom"
+									: playTime >= INTRO_CUES.tabSwitch
+										? "Collections"
+										: (() => {
+												const active = scrollFlicks
+													.map((f, i) => (playTime >= f.start && playTime <= f.start + f.duration ? i + 1 : null))
+													.filter((n): n is number => n !== null)
+												return active.length ? `Scrolling (Flick ${active.join(" + ")})` : "Library (held)"
+											})()}
+							</span>
+							<span className="hidden sm:inline">· Space to play/pause</span>
+						</div>
+					) : (
+						<p className="mt-3 text-[11px] text-muted-foreground">
+							Click any album, highlight, avatar, or header on the live frame to edit it
+						</p>
+					)}
 				</div>
 
 				{/* Right Inspector */}
-				<aside className="flex w-[420px] shrink-0 flex-col border-l border-border bg-card/75">
+				<aside
+					className={cn(
+						"flex shrink-0 flex-col border-l border-border bg-card/75",
+						mode === "timing" ? "w-[480px]" : "w-[420px]"
+					)}
+				>
 					<div className="flex-1 space-y-5 overflow-y-auto p-4">
-						{/* SECTION 1: Profile Picture */}
+						{mode === "timing" ? (
+							<IntroScrollTimingEditor
+								flicks={scrollFlicks}
+								isDefault={isDefaultFlicks}
+								playTime={playTime}
+								playing={playing}
+								loop={loop}
+								loopScope={loopScope}
+								muted={muted}
+								onTogglePlay={togglePlay}
+								onRestart={restartTiming}
+								onSeek={seekTiming}
+								onToggleLoop={() => setLoop(v => !v)}
+								onLoopScopeChange={setLoopScope}
+								onToggleMute={() => setMuted(v => !v)}
+								onChangeFlicks={updateScrollFlicks}
+								onReset={resetScrollFlicks}
+							/>
+						) : (
+							<>
+								{/* SECTION 1: Profile Picture */}
 						<section
 							onClick={() => setSelectedArea("avatar")}
 							className={cn(
@@ -1191,6 +1434,8 @@ export function IntroEditor({
 								</label>
 							</div>
 						</section>
+							</>
+						)}
 					</div>
 				</aside>
 			</div>

@@ -6,7 +6,7 @@ import { type BurstSelection } from "@/components/BurstStagePreview"
 import { ExportModal } from "@/components/ExportModal"
 import { FrameBoard } from "@/components/FrameBoard"
 import { FrameEditor } from "@/components/FrameEditor"
-import { IntroEditor } from "@/components/IntroEditor"
+import { IntroEditor, type IntroEditorMode } from "@/components/IntroEditor"
 import { type FilterMode, type KindFilter, LibraryPanel } from "@/components/LibraryPanel"
 import { LightboxViewer } from "@/components/LightboxViewer"
 import { ResizeHandle } from "@/components/ResizeHandle"
@@ -112,6 +112,7 @@ export function App() {
 	const [panes, setPanes] = useState<PaneWidths>(readStoredPanes)
 	const [activeFrame, setActiveFrame] = useState<FrameKey | null>(stored.frame ?? null)
 	const [introOpen, setIntroOpen] = useState(false)
+	const [introMode, setIntroMode] = useState<IntroEditorMode>("cards")
 	const [workspaceTab, setWorkspaceTab] = useState<"board" | "photos">("board")
 	const [pickerReloadToken, setPickerReloadToken] = useState(0)
 	const [pickerSummary, setPickerSummary] = useState<YearPickerSummary | null>(null)
@@ -1458,6 +1459,7 @@ export function App() {
 						saveStatus={saveStatus}
 						canUndo={undoCount > 0}
 						canRedo={redoCount > 0}
+						initialMode={introMode}
 						onBack={() => setIntroOpen(false)}
 						onUndo={undo}
 						onRedo={redo}
@@ -1543,6 +1545,7 @@ export function App() {
 								onOpenIntro={() => {
 									setActiveFrame(null)
 									setLibraryOpen(false)
+									setIntroMode("cards")
 									setIntroOpen(true)
 								}}
 								onSelectFrame={setActiveFrame}
@@ -1970,7 +1973,10 @@ export function App() {
 									hasCustomAvatar={hasCustomAvatar}
 									avatarVersion={avatarVersion}
 									nextEmptyFrame={nextEmptyFrame}
-									onOpenIntro={() => setIntroOpen(true)}
+									onOpenIntro={(mode = "cards") => {
+										setIntroMode(mode)
+										setIntroOpen(true)
+									}}
 									onOpenFrame={(key, burstSel) => {
 										if (burstSel) setBurstSelection(burstSel)
 										else if (key === BURST) setBurstSelection({ group: "main", idx: 0 })

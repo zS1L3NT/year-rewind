@@ -1,7 +1,25 @@
-import type { IntroAvatarConfig, IntroCardConfig, IntroConfig, LibraryItem } from "./types"
+import { MAIN_BEATS } from "./rewindTiming"
+import type { IntroAvatarConfig, IntroCardConfig, IntroConfig, IntroScrollFlick, LibraryItem } from "./types"
+import { round2 } from "./utils"
 
 export const DEFAULT_AVATAR_FOCUS = { x: 0.5, y: 0.22 }
 export const DEFAULT_AVATAR_ZOOM = 1.35
+
+export const LIB_ROW_HEIGHT = 218 // 214px cell height + 4px grid gap
+export const LIB_BASE_ROWS = 18 // 90 cells (5 cols) = 3920px height -> 2000px scroll on 1920px stage
+
+// Act 1 intro cues in video seconds (must match CUES in src/2026/index.html).
+export const INTRO_CUES = {
+	tabPress: 3.2,
+	tabSwitch: 3.27,
+	albumZoom: MAIN_BEATS[0],
+	mainBeat2: MAIN_BEATS[1]
+} as const
+
+export const DEFAULT_INTRO_FLICKS: IntroScrollFlick[] = [
+	{ start: 0.45, duration: 1.5, distance: 1320 },
+	{ start: 2.0, duration: 1.1, distance: 640 }
+]
 
 export const SECOND_ALBUM_GRID_INDEX = 4
 export const HIGHLIGHT_GRID_INDICES = [8, 15, 20] as const
@@ -65,6 +83,38 @@ export const getIntroCard = (
 }
 
 export const getAvatarConfig = (intro: IntroConfig | undefined): IntroAvatarConfig => intro?.avatar ?? {}
+
+export const getIntroScrollFlicks = (intro: IntroConfig | undefined): IntroScrollFlick[] =>
+	Array.isArray(intro?.scrollFlicks)
+		? intro.scrollFlicks.map(f => ({
+				start: Math.max(0, round2(Number(f.start) || 0)),
+				duration: Math.max(0.05, round2(Number(f.duration) || 0.5)),
+				distance: Math.max(0, Math.round(Number(f.distance) || 0))
+			}))
+		: DEFAULT_INTRO_FLICKS.map(f => ({ ...f }))
+
+export const introScrollYAt = (flicks: IntroScrollFlick[], t: number): number => {
+	let y = 0
+	for (const f of flicks) {
+		if (t <= f.start) continue
+		const p = f.duration > 0 ? Math.min(1, (t - f.start) / f.duration) : 1
+		y -= f.distance * (1 - (1 - p) ** 3)
+	}
+	return y
+}
+
+export const introScrollTotalDistance = (flicks: IntroScrollFlick[]): number =>
+	flicks.reduce((sum, f) => sum + Math.max(0, f.distance), 0)
+
+export const requiredLibraryGridRows = (flicks: IntroScrollFlick[], minRows = LIB_BASE_ROWS): number =>
+	Math.max(minRows, Math.ceil((introScrollTotalDistance(flicks) + 1920 + 4) / LIB_ROW_HEIGHT))
+
+export const areScrollFlicksDefault = (flicks: IntroScrollFlick[]): boolean =>
+	flicks.length === DEFAULT_INTRO_FLICKS.length &&
+	flicks.every((f, i) => {
+		const d = DEFAULT_INTRO_FLICKS[i]
+		return Math.abs(f.start - d.start) < 0.005 && Math.abs(f.duration - d.duration) < 0.005 && Math.round(f.distance) === d.distance
+	})
 
 /** Resolves the library item backing an intro card (explicit choice or automatic grid fallback). */
 export const resolveIntroCardItem = (

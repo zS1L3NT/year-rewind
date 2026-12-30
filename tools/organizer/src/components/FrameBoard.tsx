@@ -1,5 +1,6 @@
-import { AlertTriangle, CalendarClock, CheckCircle2, Crown, Film, MapPin, Sparkles, Trash2, User } from "lucide-react"
+import { AlertTriangle, CalendarClock, CheckCircle2, Crown, Film, MapPin, Sparkles, Timer, Trash2, User } from "lucide-react"
 import { useMemo, useState } from "react"
+import { Button } from "@/components/ui/button"
 import {
 	BURST_ASPECT,
 	CLOSING_ASPECT,
@@ -18,7 +19,9 @@ import {
 	getAvatarConfig,
 	getIntroCard,
 	getIntroDefaults,
+	getIntroScrollFlicks,
 	HIGHLIGHT_GRID_INDICES,
+	introScrollTotalDistance,
 	RECENT_DAY_GRID_INDICES,
 	resolveIntroCardItem,
 	resolveText,
@@ -39,7 +42,7 @@ interface FrameBoardProps {
 	hasCustomAvatar: boolean
 	avatarVersion: string | null
 	nextEmptyFrame: number
-	onOpenIntro: () => void
+	onOpenIntro: (mode?: "cards" | "timing") => void
 	onOpenFrame: (key: FrameKey, burstSel?: BurstSelection) => void
 	onPlace: (ids: string[], dest: FrameKey) => void
 	onInsertFrameWithItems: (ids: string[], insertAt: number) => void
@@ -134,6 +137,7 @@ export function FrameBoard({
 			avatarSrc,
 			avatarPos: formatObjectPosition(avatarCfg.focus, DEFAULT_AVATAR_FOCUS),
 			avatarZoom: avatarCfg.zoom ?? DEFAULT_AVATAR_ZOOM,
+			flicks: getIntroScrollFlicks(intro),
 			cards
 		}
 	}, [plan.intro, plan.frames, year, items, byId, hasCustomAvatar, avatarVersion])
@@ -398,7 +402,7 @@ export function FrameBoard({
 
 	return (
 		<div ref={boardRef} className="flex-1 overflow-y-auto bg-card/40 p-4 space-y-5">
-			{/* SECTION 0: Intro (Act 1 — 0.0s – 2.6s) */}
+			{/* SECTION 0: Intro (Act 1) */}
 			<section className="rounded-2xl border border-border/80 bg-card/70 p-3.5">
 				<div className="mb-3 flex flex-wrap items-center gap-2 px-1">
 					<User className="h-3.5 w-3.5 text-violet-400" />
@@ -406,17 +410,27 @@ export function FrameBoard({
 					<span className="text-xs text-muted-foreground tabular-nums">
 						{introPreview.coverTitle} · {introPreview.coverSubtitle} · {introPreview.handle}
 					</span>
-					<span className="ml-auto font-mono text-[11px] text-muted-foreground tabular-nums">0.0s – 2.6s</span>
+					<div className="ml-auto flex items-center gap-2">
+						<Button variant="secondary" size="xs" onClick={() => onOpenIntro("timing")}>
+							<Timer className="h-3 w-3 text-sky-400" />
+							<span>
+								Scroll Timing ({introPreview.flicks.length} · {introScrollTotalDistance(introPreview.flicks)}px)
+							</span>
+						</Button>
+						<span className="font-mono text-[11px] text-muted-foreground tabular-nums">
+							0.0s – {MAIN_BEATS[0].toFixed(1)}s
+						</span>
+					</div>
 				</div>
 
 				<div
 					role="button"
 					tabIndex={0}
-					onClick={onOpenIntro}
+					onClick={() => onOpenIntro("cards")}
 					onKeyDown={e => {
 						if (e.key === "Enter" || e.key === " ") {
 							e.preventDefault()
-							onOpenIntro()
+							onOpenIntro("cards")
 						}
 					}}
 					className="group flex flex-wrap items-center gap-3 rounded-xl border border-border/60 bg-background/50 p-2.5 transition-colors hover:border-violet-400/50 hover:bg-accent/40 cursor-pointer"

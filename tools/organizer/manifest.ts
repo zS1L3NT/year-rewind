@@ -18,8 +18,11 @@ import {
 	getAvatarConfig,
 	getIntroCard,
 	getIntroDefaults,
+	getIntroScrollFlicks,
 	HIGHLIGHT_GRID_INDICES,
+	LIB_BASE_ROWS,
 	RECENT_DAY_GRID_INDICES,
+	requiredLibraryGridRows,
 	resolveIntroCardItem,
 	resolveText,
 	SECOND_ALBUM_GRID_INDEX
@@ -106,19 +109,21 @@ export const buildManifest = async (
 		}
 	}
 
-	const gridItems = library.items.slice(0, 90)
+	const introCfg = plan.intro
+	const scrollFlicks = getIntroScrollFlicks(introCfg)
+	const gridCellCount = requiredLibraryGridRows(scrollFlicks, mode === "intro" ? 32 : LIB_BASE_ROWS) * 5
+	const gridItems = library.items.slice(0, gridCellCount)
 	const [mainFrames, burstFrames, closingFrames, libraryGrid] = await Promise.all([
 		Promise.all(activeFrames.map(buildFrame)),
 		stillCards(false),
 		stillCards(true),
-		Promise.all(Array.from({ length: 90 }, (_, i) => gridItems.length ? image(gridItems[i % gridItems.length], 480) : "assets/placeholders/p02.jpg"))
+		Promise.all(Array.from({ length: gridCellCount }, (_, i) => gridItems.length ? image(gridItems[i % gridItems.length], 480) : "assets/placeholders/p02.jpg"))
 	])
 	const firstFrameItem = mainFrames[0]?.items[0]
 	const heroThumb = firstFrameItem?.poster ?? firstFrameItem?.src ?? "assets/placeholders/p01.jpg"
 	const heroVideo = firstFrameItem?.kind === "video" ? firstFrameItem.src : ""
 
 	const introDefaults = getIntroDefaults(year, library.items.length)
-	const introCfg = plan.intro
 	const avatarCfg = getAvatarConfig(introCfg)
 	const avatarLibItem = avatarCfg.itemId ? byId.get(avatarCfg.itemId) : undefined
 	const handle = resolveText(introCfg?.handle, introDefaults.handle)
@@ -176,6 +181,7 @@ export const buildManifest = async (
 			secondAlbum,
 			highlights,
 			recentDays,
+			scrollFlicks,
 			libraryGrid
 		},
 		mainFrames,

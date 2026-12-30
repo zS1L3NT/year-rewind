@@ -137,6 +137,15 @@ export interface IntroAvatarConfig {
 	zoom?: number
 }
 
+export interface IntroScrollFlick {
+	/** Start time in video seconds (>= 0) */
+	start: number
+	/** Coast duration in seconds (> 0) */
+	duration: number
+	/** Scroll amount in pixels (> 0 scrolls down through the library grid) */
+	distance: number
+}
+
 export interface IntroConfig {
 	coverTitle?: string
 	coverSubtitle?: string
@@ -152,6 +161,8 @@ export interface IntroConfig {
 	recentDaysHeading?: string
 	recentDays?: IntroCardConfig[]
 	avatar?: IntroAvatarConfig
+	/** Custom library scroll flicks in Act 1 (falls back to DEFAULT_INTRO_FLICKS when omitted) */
+	scrollFlicks?: IntroScrollFlick[]
 }
 
 export interface Plan {

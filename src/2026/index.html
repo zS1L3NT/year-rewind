@@ -1183,12 +1183,21 @@
         chromeExitDur: +((RAPID_BEATS[16] ?? RAPID_BEATS[0] + 2.553) - RAPID_BEATS[0]).toFixed(3), // Chrome glides away over the first 16 burst shots
       };
 
-      // Two natural human iOS thumb flicks (fast impulse -> decelerating coast), never linear scroll:
-      // a long sweep, then a shorter second scroll.
-      const INTRO_FLICKS = [
-        { start: at(139.35), duration: 1.5, y: -1320 },
-        { start: at(140.9), duration: 1.1, y: -1960 }, // the grid bottoms out at -2000
+      // Natural human iOS thumb flicks (fast impulse -> decelerating coast, power3.out).
+      // Tunable via frames.json -> intro.scrollFlicks (emitted into manifest.js).
+      const DEFAULT_INTRO_FLICKS = [
+        { start: at(139.35), duration: 1.5, distance: 1320 },
+        { start: at(140.9), duration: 1.1, distance: 640 },
       ];
+      const normalizeIntroFlicks = (list) =>
+        list.map((f) => ({
+          start: Math.max(0, Number(f.start) || 0),
+          duration: Math.max(0.05, Number(f.duration) || 0.5),
+          distance: Math.max(0, Number(f.distance) || 0),
+        }));
+      let introFlicks = Array.isArray(window.REWIND_DATA?.intro?.scrollFlicks)
+        ? normalizeIntroFlicks(window.REWIND_DATA.intro.scrollFlicks)
+        : DEFAULT_INTRO_FLICKS;
 
       // 24 big full-screen-covering Liquid Glass burst placements for Act 3 (580x760 cards).
       const BURST_LAYOUT = [
@@ -1323,7 +1332,7 @@
       renderMiniCards("highlightsRow", DATA.intro.highlights);
       renderMiniCards("recentDaysRow", DATA.intro.recentDays);
 
-      // 3b. Library intro grid (90 cells = 18 rows x 5 cols)
+      // 3b. Library intro grid (at least 18 rows x 5 cols; grows if custom flicks scroll past 2000px)
       const libGrid = document.getElementById("libGrid");
       DATA.intro.libraryGrid.forEach((src) => {
         const cell = document.createElement("div");
@@ -1331,6 +1340,33 @@
         cell.innerHTML = `<img src="${src}" alt="" />`;
         libGrid.appendChild(cell);
       });
+
+      function ensureGridCoversScroll(flicks) {
+        let total = 0;
+        for (let i = 0; i < flicks.length; i++) total += Math.max(0, flicks[i].distance);
+        const neededCells = Math.max(18, Math.ceil((total + 1920 + 4) / 218)) * 5;
+        const base = DATA.intro.libraryGrid || [];
+        if (!base.length) return;
+        while (libGrid.children.length < neededCells) {
+          const src = base[libGrid.children.length % base.length];
+          const cell = document.createElement("div");
+          cell.className = "lib-cell";
+          cell.innerHTML = `<img src="${src}" alt="" />`;
+          libGrid.appendChild(cell);
+        }
+      }
+      ensureGridCoversScroll(introFlicks);
+
+      function introScrollYAt(now) {
+        let y = 0;
+        for (let i = 0; i < introFlicks.length; i++) {
+          const f = introFlicks[i];
+          if (now <= f.start) continue;
+          const p = f.duration > 0 ? Math.min(1, (now - f.start) / f.duration) : 1;
+          y -= f.distance * (1 - Math.pow(1 - p, 3));
+        }
+        return y;
+      }
 
       // 3c. Main timeline full-screen beat frames (Frame 1 renders directly inside #heroAlbumCard so it zooms seamlessly into Beat 1)
       function baseCellCount(base) {
@@ -1545,14 +1581,10 @@
       gsap.set("#collectionsScreen", { opacity: 0 });
       gsap.set("#heroAlbumCard", { opacity: 0, x: -169, y: -382, scale: 654 / 1080 });
       gsap.set("#railThumb", { y: slots[0].yearProgress * 166 });
-      gsap.set("#libGrid", { y: 0 });
       gsap.set("#tabLibrary", { color: "#0a84ff" });
       gsap.set("#tabCollections", { color: "rgba(255, 255, 255, 0.86)" });
 
-      // --- ACT 1: Intro (0.000s -> 3.233s) ---
-      INTRO_FLICKS.forEach(({ start, duration, y }) => {
-        tl.to("#libGrid", { y, duration, ease: "power3.out" }, start);
-      });
+      // --- ACT 1: Intro (library scroll driven deterministically in onUpdate from introFlicks) ---
 
       // Tab press & spring switch: Library -> Collections on "side" (1.76s -> 1.84s).
       tl.to("#tabCollections", { scale: 0.9, duration: 0.08, ease: "power2.in" }, CUES.tabPress);
@@ -1792,7 +1824,8 @@
         metaLoc.textContent = slots[idx].loc;
         metaDate.textContent = slots[idx].date;
 
-        // Sync GPU-only hero card un-clip, bottom filmstrip positions, and Act 3/4 burst orbital drift.
+        // Sync GPU-only library scroll, hero card un-clip, bottom filmstrip positions, and Act 3/4 burst orbital drift.
+        libGrid.style.transform = `translate3d(0, ${introScrollYAt(now).toFixed(2)}px, 0)`;
         renderHeroClip(heroZoomState.p);
         renderFilmstrip(filmstripState.focus);
         renderBurstCards(now);
@@ -1809,6 +1842,13 @@
           waveBars[b].style.opacity = (0.52 + level * 0.48).toFixed(3);
         }
       });
+
+      window.__setIntroFlicks = (flicks) => {
+        if (!Array.isArray(flicks)) return;
+        introFlicks = normalizeIntroFlicks(flicks);
+        ensureGridCoversScroll(introFlicks);
+        libGrid.style.transform = `translate3d(0, ${introScrollYAt(tl.time()).toFixed(2)}px, 0)`;
+      };
 
       window.__timelines["main"] = tl;
       tl.seek(0, false);

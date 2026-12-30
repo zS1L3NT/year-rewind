@@ -6,6 +6,7 @@ import { computeEditorFingerprint, isCurrentExport, readLastExport, verifyRender
 import { buildManifest } from "./manifest"
 import { beatFilter, sourceStamp } from "./render-media"
 import { BURST_MAIN_TARGET } from "./src/lib/burst"
+import { DEFAULT_INTRO_FLICKS, introScrollYAt } from "./src/lib/intro"
 import { MAIN_BEATS, REWIND_TOTAL_DURATION } from "./src/lib/rewindTiming"
 import type { LibraryItem, Plan } from "./src/lib/types"
 
@@ -123,4 +124,25 @@ test("a Live Photo switched to still ignores its saved motion trim", async () =>
 	still.frames[0].items[0].still = true
 	const data = await buildManifest(".", "2026", still, { items: [item] }, media, "full")
 	expect(data.mainFrames[0].items[0]).toMatchObject({ src: "live.heic/2160/still", kind: "photo" })
+})
+
+test("custom intro scroll flicks export to manifest and expand libraryGrid when scrolling past 2000px", async () => {
+	const custom = structuredClone(plan)
+	custom.intro = {
+		...custom.intro,
+		scrollFlicks: [
+			{ start: 0.3, duration: 1.0, distance: 1200 },
+			{ start: 1.4, duration: 0.8, distance: 1000 },
+			{ start: 2.3, duration: 0.7, distance: 800 }
+		]
+	}
+	const data = await buildManifest(".", "2026", custom, { items: [item] }, media, "full")
+	expect(data.intro.scrollFlicks).toEqual(custom.intro.scrollFlicks)
+	// Total scroll = 3000px -> needs ceil((3000 + 1920 + 4) / 218) = 23 rows = 115 cells
+	expect(data.intro.libraryGrid).toHaveLength(115)
+
+	// Default flicks match exact start/mid/end positions deterministically
+	expect(introScrollYAt(DEFAULT_INTRO_FLICKS, 0)).toBe(0)
+	expect(introScrollYAt(DEFAULT_INTRO_FLICKS, 1.95)).toBe(-1320)
+	expect(introScrollYAt(DEFAULT_INTRO_FLICKS, 3.2)).toBe(-1960)
 })
