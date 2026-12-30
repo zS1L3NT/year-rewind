@@ -30,6 +30,7 @@ import {
 import { clampBubble, layoutCapacity, resolveLayout } from "./src/lib/layouts"
 import { analyzeFrameTiming, MAIN_BEATS, OUTRO_BEATS, RAPID_BEATS, REWIND_TOTAL_DURATION } from "./src/lib/rewindTiming"
 import type { Frame, FrameItem, IntroCardConfig, LibraryItem, Plan } from "./src/lib/types"
+import { microThumbRel, preview720Rel, previewVideoRel } from "./src/lib/utils"
 
 const framing = (entry: FrameItem) => ({
 	position: formatObjectPosition(entry.focus),
@@ -43,11 +44,17 @@ export const buildManifest = async (
 	plan: Plan,
 	library: { items: LibraryItem[] },
 	media: ReturnType<typeof createRenderMedia>,
-	mode: "full" | "preview" | "intro"
+	mode: "full" | "preview" | "watch" | "intro"
 ) => {
 	const byId = new Map(library.items.map(item => [item.id, item]))
-	const image = async (item: LibraryItem, size: number, time?: number) =>
-		mode === "full" || time !== undefined ? media.still(item, size, time) : `media/${size <= 480 ? item.thumb : item.view}`
+	const isBrowserPreview = mode === "watch" || mode === "intro"
+	const image = async (item: LibraryItem, size: number, time?: number) => {
+		if (isBrowserPreview) {
+			if (mode === "watch" && time !== undefined) return media.still(item, 720, time)
+			return `media/${size <= 240 ? microThumbRel(item.thumb) : preview720Rel(item.thumb)}`
+		}
+		return mode === "full" || time !== undefined ? media.still(item, size, time) : `media/${size <= 480 ? item.thumb : item.view}`
+	}
 
 	const layout = (frame: Frame, aspect: number, label: string) => {
 		const { kind, bubbles } = resolveLayout(frame, byId)
@@ -68,6 +75,7 @@ export const buildManifest = async (
 	}
 	const placements = resolveAllBurstPlacements(burst)
 	const stillCards = async (closing: boolean) => {
+		if (mode === "intro") return [{ type: "full", items: [], empty: true }]
 		const cards = closing ? burst.closing : burst.frames
 		const count = closing ? BURST_CLOSING_TARGET : BURST_MAIN_TARGET
 		return Promise.all(Array.from({ length: count }, async (_, i) => {
@@ -83,7 +91,7 @@ export const buildManifest = async (
 		}))
 	}
 
-	const activeFrames = Array.from({ length: MAIN_BEATS.length }, (_, i) =>
+	const activeFrames = Array.from({ length: mode === "intro" ? 2 : MAIN_BEATS.length }, (_, i) =>
 		(i < (plan.target ?? MAIN_BEATS.length) && plan.frames[i]) || { title: "", notes: "", items: [] }
 	)
 	const buildFrame = async (frame: Frame, i: number) => {
@@ -92,12 +100,24 @@ export const buildManifest = async (
 		const items = await Promise.all(frame.items.map(async (x, slot) => {
 			const item = byId.get(x.id)!
 			const moving = item.kind !== "photo" && !x.still && mode !== "intro"
-			const cadence = timing.clips.find(c => c.slotIdx === slot)?.cadence
+			const clipTiming = timing.clips.find(c => c.slotIdx === slot)
+			const cadence = clipTiming?.cadence
 			if (moving && !cadence) throw new Error(`Frame ${i + 1}: no images in trim for ${item.filename}`)
+			const thumb = await image(item, isBrowserPreview ? 160 : 480)
+			if (moving && mode === "watch" && item.proxy) {
+				return {
+					...framing(x),
+					src: `media/${previewVideoRel(item.proxy)}`,
+					thumb,
+					kind: "video",
+					poster: `media/${preview720Rel(item.thumb)}`,
+					trimStart: x.trim?.start ?? 0,
+					speed: clipTiming?.finalBeatSpeed ?? 1
+				}
+			}
 			const src = moving && cadence
 				? await media.clip(item, x.trim?.start ?? 0, x.trim?.end ?? item.duration ?? 0, cadence.beatFrames, Boolean(cadence.interpolated))
 				: await image(item, 2160)
-			const thumb = await image(item, 480)
 			return { ...framing(x), src, thumb, kind: moving ? "video" : "photo", poster: moving ? thumb : undefined }
 		}))
 		return {
@@ -117,7 +137,7 @@ export const buildManifest = async (
 		Promise.all(activeFrames.map(buildFrame)),
 		stillCards(false),
 		stillCards(true),
-		Promise.all(Array.from({ length: gridCellCount }, (_, i) => gridItems.length ? image(gridItems[i % gridItems.length], 480) : "assets/placeholders/p02.jpg"))
+		Promise.all(Array.from({ length: gridCellCount }, (_, i) => gridItems.length ? image(gridItems[i % gridItems.length], isBrowserPreview ? 160 : 480) : "assets/placeholders/p02.jpg"))
 	])
 	const firstFrameItem = mainFrames[0]?.items[0]
 	const heroThumb = firstFrameItem?.poster ?? firstFrameItem?.src ?? "assets/placeholders/p01.jpg"
@@ -158,6 +178,7 @@ export const buildManifest = async (
 
 	return {
 		year,
+		...(isBrowserPreview ? { preview: true } : {}),
 		timing: { main: MAIN_BEATS, burst: RAPID_BEATS, closing: OUTRO_BEATS, duration: REWIND_TOTAL_DURATION },
 		yearShort: `'${year.slice(-2)}`,
 		handle,

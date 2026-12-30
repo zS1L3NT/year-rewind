@@ -6,7 +6,7 @@ import { Slider } from "@/components/ui/slider"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { allBurstItems } from "@/lib/burst"
 import { BURST, CLOSING, type FrameKey, type ItemPlacement, type LibraryItem, type MediaKind, type Plan, type UnplaceScope } from "@/lib/types"
-import { clock, cn, mediaSrc, pad } from "@/lib/utils"
+import { clock, cn, microSrc, pad, previewVideoSrc } from "@/lib/utils"
 
 export type FilterMode = "unplaced" | "all" | "placed" | "excluded"
 export type KindFilter = "all" | MediaKind
@@ -131,7 +131,7 @@ function LibraryTile({
 			)}
 		>
 			<img
-				src={mediaSrc(item.thumb)}
+				src={microSrc(item.thumb)}
 				loading="lazy"
 				draggable={false}
 				alt=""
@@ -142,7 +142,7 @@ function LibraryTile({
 			/>
 			{showHoverVideo && item.proxy && (
 				<video
-					src={mediaSrc(item.proxy)}
+					src={previewVideoSrc(item.proxy)}
 					muted
 					autoPlay
 					loop

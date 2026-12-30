@@ -50,7 +50,7 @@ import {
 } from "@/lib/intro"
 import { MAIN_BEATS } from "@/lib/rewindTiming"
 import type { IntroCardConfig, IntroConfig, IntroScrollFlick, LibraryItem, Plan } from "@/lib/types"
-import { clamp, cn, mediaSrc, round2 } from "@/lib/utils"
+import { clamp, cn, mediaSrc, microSrc, round2 } from "@/lib/utils"
 
 type PreviewScene = "collections" | "library"
 export type IntroEditorMode = "cards" | "timing"
@@ -331,11 +331,11 @@ export function IntroEditor({
 	const heroFrame = plan.frames[0]
 	const heroFirstItem = heroFrame?.items.find(x => byId.has(x.id))
 	const heroLib = heroFirstItem ? byId.get(heroFirstItem.id) : undefined
-	const heroSrc = heroLib ? mediaSrc(heroLib.view) : "/rewind-assets/placeholders/p01.jpg"
+	const heroSrc = heroLib ? mediaSrc(heroLib.thumb) : "/rewind-assets/placeholders/p01.jpg"
 
 	const avatarLibItem = avatarCfg.itemId ? byId.get(avatarCfg.itemId) : undefined
 	const avatarSrc = avatarLibItem
-		? mediaSrc(avatarLibItem.view)
+		? mediaSrc(avatarLibItem.thumb)
 		: hasCustomAvatar
 			? `/rewind-assets/avatar.jpg${avatarVersion ? `?v=${avatarVersion}` : ""}`
 			: heroSrc
@@ -345,7 +345,7 @@ export function IntroEditor({
 
 	const secondCard = getIntroCard(intro, "secondAlbum")
 	const secondItem = resolveIntroCardItem(secondCard, byId, items, SECOND_ALBUM_GRID_INDEX)
-	const secondSrc = secondItem ? mediaSrc(secondItem.view) : heroSrc
+	const secondSrc = secondItem ? mediaSrc(secondItem.thumb) : heroSrc
 
 	const highlightCards = defaults.highlightTitles.map((fallbackTitle, idx) => {
 		const card = getIntroCard(intro, "highlights", idx)
@@ -356,7 +356,7 @@ export function IntroEditor({
 			item,
 			fallbackTitle,
 			title: resolveText(card.title, fallbackTitle),
-			src: item ? mediaSrc(item.view) : heroSrc
+			src: item ? mediaSrc(item.thumb) : heroSrc
 		}
 	})
 
@@ -369,7 +369,7 @@ export function IntroEditor({
 			item,
 			fallbackTitle,
 			title: resolveText(card.title, fallbackTitle),
-			src: item ? mediaSrc(item.view) : heroSrc
+			src: item ? mediaSrc(item.thumb) : heroSrc
 		}
 	})
 
@@ -1499,7 +1499,7 @@ export function IntroEditor({
 											)}
 										>
 											<img
-												src={mediaSrc(item.thumb)}
+												src={microSrc(item.thumb)}
 												alt={item.filename}
 												loading="lazy"
 												className="h-full w-full object-cover"

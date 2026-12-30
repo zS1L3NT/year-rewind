@@ -1269,10 +1269,11 @@
           const idAttr = videoId ? ` id="${videoId}"` : "";
           const offsetAttr = item.trimStart ? ` data-src-start="${item.trimStart}" data-media-start="${item.trimStart}"` : "";
           const speedAttr = item.speed && item.speed !== 1 ? ` data-speed="${item.speed}" data-playback-rate="${item.speed}"` : "";
-          const posterImg = item.poster ? `<img class="clip-fallback" src="${item.poster}" alt=""${styleAttr} />` : "";
-          return `${posterImg}<video${idAttr} class="clip" src="${item.src}" preload="auto" playsinline muted data-start="${beatStart}" data-duration="${beatDuration.toFixed(3)}" data-track-index="${trackIndex}"${offsetAttr}${speedAttr}${styleAttr}></video>`;
+          const preloadAttr = DATA.preview ? "none" : "auto";
+          const posterImg = item.poster ? `<img class="clip-fallback" src="${item.poster}" alt="" decoding="async"${styleAttr} />` : "";
+          return `${posterImg}<video${idAttr} class="clip" src="${item.src}" preload="${preloadAttr}" playsinline muted data-start="${beatStart}" data-duration="${beatDuration.toFixed(3)}" data-track-index="${trackIndex}"${offsetAttr}${speedAttr}${styleAttr}></video>`;
         }
-        return `<img src="${item.src}" alt=""${styleAttr} />`;
+        return `<img src="${item.src}" alt="" decoding="async"${styleAttr} />`;
       }
 
       // 3a. Static text & intro cards
@@ -1337,7 +1338,7 @@
       DATA.intro.libraryGrid.forEach((src) => {
         const cell = document.createElement("div");
         cell.className = "lib-cell";
-        cell.innerHTML = `<img src="${src}" alt="" />`;
+        cell.innerHTML = `<img src="${src}" alt="" decoding="async" />`;
         libGrid.appendChild(cell);
       });
 
@@ -1351,7 +1352,7 @@
           const src = base[libGrid.children.length % base.length];
           const cell = document.createElement("div");
           cell.className = "lib-cell";
-          cell.innerHTML = `<img src="${src}" alt="" />`;
+          cell.innerHTML = `<img src="${src}" alt="" decoding="async" />`;
           libGrid.appendChild(cell);
         }
       }

@@ -30,7 +30,7 @@ import {
 import { analyzeFrameTiming, MAIN_BEATS, OUTRO_BEATS, RAPID_BEATS, REWIND_TOTAL_DURATION } from "@/lib/rewindTiming"
 import { BURST, CLOSING, type BurstCard, type FrameKey, type LibraryItem, type NormalizedBurst, type Plan } from "@/lib/types"
 import { useFlipSort } from "@/lib/useFlipSort"
-import { cn, mediaSrc, pad } from "@/lib/utils"
+import { cn, microSrc, pad } from "@/lib/utils"
 import type { BurstSelection } from "./BurstStagePreview"
 import { FrameCanvas } from "./FrameCanvas"
 
@@ -104,10 +104,10 @@ export function FrameBoard({
 		const avatarCfg = getAvatarConfig(intro)
 		const heroFirst = plan.frames[0]?.items.find(x => byId.has(x.id))
 		const heroLib = heroFirst ? byId.get(heroFirst.id) : undefined
-		const heroSrc = heroLib ? mediaSrc(heroLib.thumb) : "/rewind-assets/placeholders/p01.jpg"
+		const heroSrc = heroLib ? microSrc(heroLib.thumb) : "/rewind-assets/placeholders/p01.jpg"
 		const avatarLib = avatarCfg.itemId ? byId.get(avatarCfg.itemId) : undefined
 		const avatarSrc = avatarLib
-			? mediaSrc(avatarLib.thumb)
+			? microSrc(avatarLib.thumb)
 			: hasCustomAvatar
 				? `/rewind-assets/avatar.jpg${avatarVersion ? `?v=${avatarVersion}` : ""}`
 				: heroSrc
@@ -117,17 +117,17 @@ export function FrameBoard({
 			{ title: resolveText(intro?.heroAlbumTitle, defaults.heroAlbumTitle), src: heroSrc },
 			{
 				title: resolveText(secondCard.title, defaults.secondAlbumTitle),
-				src: secondLib ? mediaSrc(secondLib.thumb) : heroSrc
+				src: secondLib ? microSrc(secondLib.thumb) : heroSrc
 			},
 			...defaults.highlightTitles.map((t, i) => {
 				const c = getIntroCard(intro, "highlights", i)
 				const m = resolveIntroCardItem(c, byId, items, HIGHLIGHT_GRID_INDICES[i])
-				return { title: resolveText(c.title, t), src: m ? mediaSrc(m.thumb) : heroSrc }
+				return { title: resolveText(c.title, t), src: m ? microSrc(m.thumb) : heroSrc }
 			}),
 			...defaults.recentDayTitles.map((t, i) => {
 				const c = getIntroCard(intro, "recentDays", i)
 				const m = resolveIntroCardItem(c, byId, items, RECENT_DAY_GRID_INDICES[i])
-				return { title: resolveText(c.title, t), src: m ? mediaSrc(m.thumb) : heroSrc }
+				return { title: resolveText(c.title, t), src: m ? microSrc(m.thumb) : heroSrc }
 			})
 		]
 		return {

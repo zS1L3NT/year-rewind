@@ -146,3 +146,29 @@ test("custom intro scroll flicks export to manifest and expand libraryGrid when 
 	expect(introScrollYAt(DEFAULT_INTRO_FLICKS, 1.95)).toBe(-1320)
 	expect(introScrollYAt(DEFAULT_INTRO_FLICKS, 3.2)).toBe(-1960)
 })
+
+test("browser preview modes (watch and intro) use 720p previews and micro thumbs while full export stays on originals", async () => {
+	const withPreviewPaths = { ...item, thumb: "previews/live/thumb.jpg", proxy: "previews/live/motion.mp4" }
+	const watch = await buildManifest(".", "2026", plan, { items: [withPreviewPaths] }, media, "watch")
+	expect(watch.preview).toBe(true)
+	expect(watch.mainFrames[0].items[0]).toMatchObject({
+		src: "media/previews/live/preview720.mp4",
+		poster: "media/previews/live/preview720.jpg",
+		thumb: "media/previews/live/micro.jpg",
+		kind: "video",
+		trimStart: 0.1
+	})
+	expect(watch.intro.secondAlbum.src).toBe("media/previews/live/preview720.jpg")
+	expect(watch.intro.libraryGrid[0]).toBe("media/previews/live/micro.jpg")
+	expect(watch.burstFrames[1].items[0].src).toBe("live.heic/720/0.38")
+	expect(watch.closingFrames[0].items[0].src).toBe("media/previews/live/preview720.jpg")
+
+	const intro = await buildManifest(".", "2026", plan, { items: [withPreviewPaths] }, media, "intro")
+	expect(intro.preview).toBe(true)
+	expect(intro.mainFrames).toHaveLength(2)
+	expect(intro.mainFrames[0].items[0].src).toBe("media/previews/live/preview720.jpg")
+	expect(intro.mainFrames[0].items[0].thumb).toBe("media/previews/live/micro.jpg")
+	expect(intro.intro.libraryGrid[0]).toBe("media/previews/live/micro.jpg")
+	expect(intro.burstFrames).toEqual([{ type: "full", items: [], empty: true }])
+	expect(intro.closingFrames).toEqual([{ type: "full", items: [], empty: true }])
+})

@@ -4,7 +4,7 @@ import { BURST_ASPECT, burstStillUrl, CLOSING_ASPECT } from "@/lib/burst"
 import { clampBubble, computePanOverflow, layoutCapacity, resolveLayout } from "@/lib/layouts"
 import { analyzeFrameTiming } from "@/lib/rewindTiming"
 import type { BubbleConfig, Frame, FrameItem, LibraryItem } from "@/lib/types"
-import { clamp, cn, exposureFilter, mediaSrc, round3 } from "@/lib/utils"
+import { clamp, cn, exposureFilter, mediaSrc, microSrc, round3 } from "@/lib/utils"
 
 export { clampBubble }
 
@@ -61,7 +61,11 @@ function SafeMediaImage({
 	interactive: boolean
 	style: React.CSSProperties
 }) {
-	const primary = stillOnly ? burstStillUrl(item, entry, interactive) : mediaSrc(interactive ? item.view : item.thumb)
+	const primary = stillOnly
+		? burstStillUrl(item, entry, interactive)
+		: interactive
+			? mediaSrc(item.view)
+			: microSrc(item.thumb)
 	const fallback = mediaSrc(item.thumb)
 	const [srcUrl, setSrcUrl] = useState(primary)
 	const [broken, setBroken] = useState(false)

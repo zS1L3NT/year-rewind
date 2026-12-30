@@ -27,10 +27,11 @@ interface RewindIframeWindow extends Window {
 	}
 }
 
-const PRELOAD_VIDEO_LIMIT = 24
-const PRELOAD_VIDEO_CONCURRENCY = 6
-const PRELOAD_MAX_WAIT_MS = 8000
-const UPCOMING_LOOKAHEAD_SEC = 3
+const PRELOAD_VIDEO_LIMIT = 6
+const PRELOAD_VIDEO_WINDOW_SEC = 8
+const PRELOAD_VIDEO_CONCURRENCY = 4
+const PRELOAD_MAX_WAIT_MS = 4500
+const UPCOMING_LOOKAHEAD_SEC = 8
 const START_LEAD_IN_SEC = 1
 
 const waitForEvent = (target: EventTarget, events: string[], timeoutMs: number, signal: AbortSignal) =>
@@ -99,8 +100,12 @@ const preloadImage = async (img: HTMLImageElement, signal: AbortSignal) => {
 }
 
 const preloadVideo = async (video: HTMLVideoElement, initialT: number, signal: AbortSignal) => {
+	if (video.preload !== "auto") {
+		video.preload = "auto"
+		if (video.readyState === 0) video.load()
+	}
 	if (video.readyState < 1) {
-		await waitForEvent(video, ["loadedmetadata", "loadeddata", "canplay", "error"], 3000, signal)
+		await waitForEvent(video, ["loadedmetadata", "loadeddata", "canplay", "error"], 2500, signal)
 	}
 	if (signal.aborted) return
 	const start = Number(video.dataset.start) || 0
@@ -114,12 +119,35 @@ const preloadVideo = async (video: HTMLVideoElement, initialT: number, signal: A
 		const clamped = Math.max(0, Math.min(maxTime, target))
 		if (Math.abs(video.currentTime - clamped) > 0.05) {
 			video.currentTime = clamped
-			await waitForEvent(video, ["seeked", "canplay", "error"], 2000, signal)
+			await waitForEvent(video, ["seeked", "canplay", "error"], 1500, signal)
 		}
 	}
 	if (!signal.aborted && video.readyState < 2) {
-		await waitForEvent(video, ["loadeddata", "canplay", "error"], 2000, signal)
+		await waitForEvent(video, ["loadeddata", "canplay", "error"], 1500, signal)
 	}
+}
+
+const selectImmediateImages = (doc: Document | null | undefined, initialT: number): HTMLImageElement[] => {
+	if (!doc) return []
+	const from = (selector: string, limit?: number) => {
+		const all = Array.from(doc.querySelectorAll<HTMLImageElement>(selector)).filter(img => Boolean(img.getAttribute("src")))
+		return limit ? all.slice(0, limit) : all
+	}
+	if (initialT < MAIN_BEATS[0]) {
+		return [
+			...from("#libGrid img", 45),
+			...from("#collectionsScreen img"),
+			...from("#heroAlbumCard img"),
+			...from("#introHeaderActions img")
+		]
+	}
+	if (initialT < RAPID_BEATS[0]) {
+		const startIdx = Math.max(0, MAIN_BEATS.findIndex(t => t >= initialT) - 1)
+		const stageFrames = Array.from(doc.querySelectorAll<HTMLElement>("#photoStage > .beat-frame"))
+		const nearby = stageFrames.slice(Math.max(0, startIdx - 1), startIdx + 8).flatMap(el => Array.from(el.querySelectorAll<HTMLImageElement>("img")))
+		return nearby.filter(img => Boolean(img.getAttribute("src")))
+	}
+	return [...from("#burstLayer img", 24), ...from("#closingLayer img")]
 }
 
 const preloadPreviewMedia = async (
@@ -129,12 +157,14 @@ const preloadPreviewMedia = async (
 	signal: AbortSignal,
 	onProgress: (loaded: number, total: number) => void
 ) => {
-	const images = doc
-		? Array.from(doc.querySelectorAll<HTMLImageElement>("img")).filter(img => Boolean(img.getAttribute("src")))
-		: []
+	const images = selectImmediateImages(doc, initialT)
 	const videos = doc
 		? Array.from(doc.querySelectorAll<HTMLVideoElement>("video.clip"))
-				.filter(v => (Number(v.dataset.start) || 0) + (Number(v.dataset.duration) || 0.4) >= initialT - 0.1)
+				.filter(v => {
+					const start = Number(v.dataset.start) || 0
+					const dur = Number(v.dataset.duration) || 0.4
+					return start + dur >= initialT - 0.1 && start <= initialT + PRELOAD_VIDEO_WINDOW_SEC
+				})
 				.sort((a, b) => (Number(a.dataset.start) || 0) - (Number(b.dataset.start) || 0))
 				.slice(0, PRELOAD_VIDEO_LIMIT)
 		: []
@@ -264,15 +294,21 @@ export function RewindPreviewModal({ version, open, year, startFrameIdx = 0, sta
 			if (Math.abs(v.playbackRate - speed) > 0.01) v.playbackRate = speed
 			const active = t >= start && t < start + dur
 			const upcoming = t >= start - UPCOMING_LOOKAHEAD_SEC && t < start
+			if (active || upcoming) {
+				if (v.preload !== "auto") {
+					v.preload = "auto"
+					if (v.readyState === 0) v.load()
+				}
+			}
 			if (active) {
 				const target = srcStart + Math.max(0, t - start) * speed
 				if (!isPlaying) {
 					smoothSeek(v, target)
-				} else if (!v.seeking && Math.abs(v.currentTime - target) > (2 / 60) * speed) {
+				} else if (!v.seeking && Math.abs(v.currentTime - target) > Math.max(0.18, 0.12 * speed)) {
 					smoothSeek(v, target)
 				}
 				v.style.opacity = v.readyState >= 2 ? "1" : "0"
-				if (isPlaying && v.paused) v.play().catch(() => {})
+				if (isPlaying && v.paused && v.readyState >= 2) v.play().catch(() => {})
 				if (!isPlaying && !v.paused) v.pause()
 				if (!v.paused) anyPlaying = true
 			} else if (upcoming) {
@@ -323,7 +359,7 @@ export function RewindPreviewModal({ version, open, year, startFrameIdx = 0, sta
 					: 0
 		const initialT = clamp(targetT - START_LEAD_IN_SEC, 0, REWIND_TOTAL_DURATION)
 
-		const audio = new Audio(`/rewind-assets/audio.mp3?v=${iframeNonce}`)
+		const audio = new Audio("/rewind-assets/audio.mp3")
 		audio.preload = "auto"
 		audio.muted = mutedRef.current
 		audioRef.current = audio
@@ -341,24 +377,20 @@ export function RewindPreviewModal({ version, open, year, startFrameIdx = 0, sta
 			)
 			if (closed) return
 
-			// Ensure the initial frame is positioned and painted before audio starts.
+			// Ensure the initial frame is positioned and audio starts immediately as the loading overlay clears.
 			if (audio.readyState >= 1 && Math.abs(audio.currentTime - initialT) > 0.05) {
 				audio.currentTime = initialT
 			}
 			syncIframeToTime(initialT, false)
-			await waitFrames(2, closeAbort.signal)
+			await waitFrames(1, closeAbort.signal)
+			if (closed) return
+
+			const started = await audio.play().then(() => true, () => false)
 			if (closed) return
 
 			skipPreloadRef.current = null
+			setPlaying(started)
 			setReady(true)
-			audio
-				.play()
-				.then(() => {
-					if (!closed) setPlaying(true)
-				})
-				.catch(() => {
-					if (!closed) setPlaying(false)
-				})
 
 			let lastSyncedTime = -1
 			let lastIsPlaying = false
@@ -566,7 +598,7 @@ export function RewindPreviewModal({ version, open, year, startFrameIdx = 0, sta
 									) : (
 										<div className="flex items-center gap-2">
 											<Loader2 className="h-4 w-4 animate-spin text-primary" />
-											<span>Preparing {year} from originals…</span>
+											<span>Preparing {year} preview…</span>
 										</div>
 									)}
 								</div>

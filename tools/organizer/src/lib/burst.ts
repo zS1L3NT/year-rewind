@@ -1,6 +1,6 @@
 import { RAPID_BEATS } from "./rewindTiming"
 import type { BurstCard, BurstPatternId, BurstPlacement, BurstSection, Frame, FrameItem, LibraryItem, NormalizedBurst } from "./types"
-import { clamp, mediaSrc, round3 } from "./utils"
+import { clamp, mediaSrc, microSrc, round3 } from "./utils"
 
 export const BURST_MAIN_TARGET = RAPID_BEATS.length
 export const BURST_CLOSING_TARGET = 4
@@ -459,10 +459,11 @@ export const burstCardAsFrame = (card: BurstCard): Frame => {
 	return next
 }
 
-/** Image URL for a still item in the Organizer UI (uses server-cached extracted still when stillTime is set). */
+/** Image URL for a still item in the Organizer UI: full-res when main subject (`highRes`), low-res thumbnail otherwise. */
 export const burstStillUrl = (item: LibraryItem, entry: FrameItem, highRes = false): string => {
 	if (entry.stillTime !== undefined && (item.proxy || item.motion)) {
-		return `/api/still/${encodeURIComponent(item.id)}?t=${entry.stillTime.toFixed(3)}`
+		const size = highRes ? 1600 : 320
+		return `/api/still/${encodeURIComponent(item.id)}?t=${entry.stillTime.toFixed(3)}&size=${size}`
 	}
-	return mediaSrc(highRes ? item.view : item.thumb)
+	return highRes ? mediaSrc(item.view) : microSrc(item.thumb)
 }

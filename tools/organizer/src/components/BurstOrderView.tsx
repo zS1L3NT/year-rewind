@@ -882,7 +882,7 @@ export function BurstOrderView({
 													>
 														<div className="relative flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-[4px] bg-black">
 															<img
-																src={burstStillUrl(m, x, false)}
+																src={burstStillUrl(m, x)}
 																alt=""
 																className="h-full w-full object-cover shadow-sm"
 																draggable={false}

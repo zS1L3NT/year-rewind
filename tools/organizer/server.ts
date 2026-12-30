@@ -4,6 +4,7 @@ import { existsSync, mkdirSync, readFileSync, renameSync, statSync, unlinkSync, 
 import { extname, join, normalize, resolve } from "node:path"
 import { parseArgs } from "node:util"
 import { buildManifest } from "./manifest"
+import { ensureMicroThumb, ensurePreview720Image, ensurePreviewVideo } from "./preview-media"
 import { createRenderMedia } from "./render-media"
 import { computeEditorFingerprint, formatExportFilename, isCurrentExport, readLastExport } from "./export-state"
 import {
@@ -47,12 +48,12 @@ const version = () => statSync(planFile, { bigint: true }).mtimeNs.toString()
 const renderMedia = createRenderMedia(project)
 
 // Serves a file inside base, with Range support so videos can seek.
-const serve = (base: string, rel: string, req: Request) => {
+const serve = (base: string, rel: string, req: Request, cacheControl = "no-cache") => {
 	const path = normalize(join(base, decodeURIComponent(rel)))
 	if (!path.startsWith(base) || !existsSync(path) || statSync(path).isDirectory()) return new Response("Not found", { status: 404 })
 	const file = Bun.file(path)
 	const range = req.headers.get("range")?.match(/bytes=(\d*)-(\d*)/)
-	if (!range) return new Response(file, { headers: { "accept-ranges": "bytes", "cache-control": "no-cache" } })
+	if (!range) return new Response(file, { headers: { "accept-ranges": "bytes", "cache-control": cacheControl } })
 	const start = range[1] ? Number(range[1]) : file.size - Number(range[2])
 	const end = range[1] && range[2] ? Math.min(Number(range[2]), file.size - 1) : file.size - 1
 	return new Response(file.slice(start, end + 1), {
@@ -63,6 +64,31 @@ const serve = (base: string, rel: string, req: Request) => {
 			"accept-ranges": "bytes"
 		}
 	})
+}
+
+const serveMedia = async (rel: string, req: Request) => {
+	const decoded = decodeURIComponent(rel)
+	if (decoded.endsWith("/micro.jpg")) {
+		const path = await ensureMicroThumb(media, decoded)
+		if (!path) return new Response("Not found", { status: 404 })
+		return new Response(Bun.file(path), {
+			headers: { "content-type": "image/jpeg", "cache-control": "public, max-age=31536000, immutable" }
+		})
+	}
+	if (decoded.endsWith("/preview720.jpg")) {
+		const path = await ensurePreview720Image(media, decoded)
+		if (!path) return new Response("Not found", { status: 404 })
+		return new Response(Bun.file(path), {
+			headers: { "content-type": "image/jpeg", "cache-control": "public, max-age=31536000, immutable" }
+		})
+	}
+	if (decoded.endsWith("/preview720.mp4")) {
+		const path = await ensurePreviewVideo(media, decoded)
+		if (!path) return new Response("Not found", { status: 404 })
+		const targetRel = path.slice(media.length + 1)
+		return serve(media, targetRel, req, "public, max-age=31536000, immutable")
+	}
+	return serve(media, rel, req)
 }
 
 // Runs import.ts against the album and streams its log, so the page can show progress.
@@ -158,8 +184,11 @@ const getLibraryById = async () => {
 const serveStill = async (idRaw: string, req: Request) => {
 	const item = (await getLibraryById()).get(decodeURIComponent(idRaw))
 	if (!item) return new Response("Not found", { status: 404 })
-	const time = Number(new URL(req.url).searchParams.get("t")) || 0
-	return serve(project, await renderMedia.still(item, 2160, time), req)
+	const params = new URL(req.url).searchParams
+	const time = Number(params.get("t")) || 0
+	const requested = Number(params.get("size"))
+	const size = Number.isFinite(requested) ? Math.max(160, Math.min(2160, Math.round(requested))) : 720
+	return serve(project, await renderMedia.still(item, size, time), req)
 }
 
 const buildLiveManifestJs = async (url: URL) => {
@@ -168,9 +197,7 @@ const buildLiveManifestJs = async (url: URL) => {
 	const library = JSON.parse(readFileSync(join(media, "library.json"), "utf8")) as { items: LibraryItem[] }
 	const plan = JSON.parse(readFileSync(planFile, "utf8")) as Plan
 	const intro = url.searchParams.has("intro")
-	const fingerprint = intro ? undefined : computeEditorFingerprint(project)
-	const data = await buildManifest(project, year, plan, library, renderMedia, intro ? "intro" : "full")
-	if (fingerprint && fingerprint !== computeEditorFingerprint(project)) throw new Error("Inputs changed. Reopen Watch Rewind.")
+	const data = await buildManifest(project, year, plan, library, renderMedia, intro ? "intro" : "watch")
 	return `window.REWIND_DATA = ${JSON.stringify(data)};\n`
 }
 
@@ -422,6 +449,9 @@ const server = Bun.serve({
 				headers: { "content-type": "application/javascript; charset=utf-8", "cache-control": "no-store" }
 			})
 		}
+		if (pathname.startsWith("/rewind-preview/media/")) {
+			return serveMedia(pathname.slice(22), req)
+		}
 		if (pathname.startsWith("/rewind-preview/")) {
 			return serve(project, pathname.slice(16), req)
 		}
@@ -435,7 +465,7 @@ const server = Bun.serve({
 			}
 			return serve(outDir, pathname.slice(5), req)
 		}
-		if (pathname.startsWith("/media/")) return serve(media, pathname.slice(7), req)
+		if (pathname.startsWith("/media/")) return serveMedia(pathname.slice(7), req)
 		return serve(pub, pathname === "/" ? "index.html" : pathname.slice(1), req)
 	}
 })
