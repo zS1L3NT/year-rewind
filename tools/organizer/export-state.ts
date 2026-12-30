@@ -40,15 +40,17 @@ interface Stream {
 	duration?: string
 }
 
-export const verifyRender = ({ streams }: { streams: Stream[] }) => {
+export const PREVIEW_RENDER_FPS = 30
+
+export const verifyRender = ({ streams }: { streams: Stream[] }, fps = RENDER_FPS) => {
 	const video = streams.find(s => s.codec_type === "video")
 	const audio = streams.find(s => s.codec_type === "audio")
-	const expected = Math.ceil(REWIND_TOTAL_DURATION * RENDER_FPS)
+	const expected = Math.ceil(REWIND_TOTAL_DURATION * fps)
 	const [num, den] = (video?.avg_frame_rate ?? "").split("/").map(Number)
-	const validDuration = (stream?: Stream) => Math.abs(Number(stream?.duration) - REWIND_TOTAL_DURATION) <= 1 / RENDER_FPS
-	if (video?.width !== 1080 || video.height !== 1920 || num / den !== RENDER_FPS ||
+	const validDuration = (stream?: Stream) => Math.abs(Number(stream?.duration) - REWIND_TOTAL_DURATION) <= 1 / fps
+	if (video?.width !== 1080 || video.height !== 1920 || num / den !== fps ||
 		Number(video.nb_frames) !== expected || !validDuration(video) || !validDuration(audio)) {
-		throw new Error(`Expected 1080×1920, ${expected} frames at ${RENDER_FPS} fps with synchronized audio. Got ${JSON.stringify(streams)}`)
+		throw new Error(`Expected 1080×1920, ${expected} frames at ${fps} fps with synchronized audio. Got ${JSON.stringify(streams)}`)
 	}
 }
 
@@ -81,7 +83,7 @@ export const computeEditorFingerprint = (
 		add(rel, join(projectDir, rel))
 	}
 	for (const rel of [
-		"export-video.ts", "export-state.ts", "manifest.ts", "render-media.ts", "color.ts", "orientation.ts", "interpolate.py",
+		"export-video.ts", "export-state.ts", "manifest.ts", "preview-media.ts", "render-media.ts", "color.ts", "orientation.ts", "interpolate.py",
 		"src/lib/intro.ts", "src/lib/frameDates.ts", "src/lib/utils.ts", "src/lib/rewindTiming.ts", "src/lib/burst.ts", "src/lib/layouts.ts"
 	]) {
 		add(rel, join(organizerDir, rel))

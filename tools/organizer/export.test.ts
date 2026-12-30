@@ -2,7 +2,7 @@ import { expect, test } from "bun:test"
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { computeEditorFingerprint, isCurrentExport, readLastExport, verifyRender, writeLastExport } from "./export-state"
+import { computeEditorFingerprint, isCurrentExport, PREVIEW_RENDER_FPS, readLastExport, verifyRender, writeLastExport } from "./export-state"
 import { buildManifest } from "./manifest"
 import { beatFilter, sourceStamp } from "./render-media"
 import { BURST_MAIN_TARGET } from "./src/lib/burst"
@@ -40,13 +40,22 @@ const media = {
 
 test("Watch and export preserve edits, source choices, empty beats and card positions", async () => {
 	const full = await buildManifest(".", "2026", plan, { items: [item] }, media, "full")
-	const preview = await buildManifest(".", "2026", plan, { items: [item] }, media, "preview")
+	const preview = await buildManifest(".", "2026", plan, { items: [{ ...item, thumb: "previews/live/thumb.jpg", proxy: "previews/live/motion.mp4" }] }, media, "preview")
 	expect(full.mainFrames).toHaveLength(MAIN_BEATS.length)
 	expect(full.mainFrames[0]).toMatchObject({ loc: "Seoul", capturedAt: "2026-12-30" })
 	expect(full.mainFrames[0].items[0]).toMatchObject({
 		src: "motion.mov/0.1/0.4/57/true", position: "25% 70%", exposure: 1, zoom: 1.5, kind: "video"
 	})
-	expect(preview.mainFrames[0].items[0].src).toBe(full.mainFrames[0].items[0].src)
+	expect(preview.preview).toBeUndefined()
+	expect(preview.mainFrames[0].items[0]).toMatchObject({
+		src: "media/previews/live/preview720.mp4",
+		poster: "media/previews/live/preview720.jpg",
+		thumb: "media/previews/live/micro.jpg",
+		kind: "video",
+		trimStart: 0.1
+	})
+	expect(preview.intro.libraryGrid[0]).toBe("media/previews/live/micro.jpg")
+	expect(preview.burstFrames[1].items[0].src).toBe("live.heic/720/0.38")
 	expect(full.intro.secondAlbum.zoom).toBe(2)
 	expect(full.handle).toBe("@review")
 	expect(full.burstFrames).toHaveLength(BURST_MAIN_TARGET)
@@ -56,7 +65,7 @@ test("Watch and export preserve edits, source choices, empty beats and card posi
 	expect(full.burstFrames[2].items).toEqual([])
 	expect(full.closingFrames[0].items[0].src).toBe("live.heic/2160/still")
 	expect(full.closingFrames[1].items).toEqual([])
-	expect(JSON.stringify(full)).not.toMatch(/view.jpg|proxy.mp4|thumb.jpg/)
+	expect(JSON.stringify(full)).not.toMatch(/view.jpg|proxy.mp4|thumb.jpg|micro.jpg|preview720/)
 })
 
 test("missing placements fail instead of shifting another item into the slot", async () => {
@@ -81,6 +90,8 @@ test("a video must match the canvas, frame count, rate and complete audio", () =
 	const video = { codec_type: "video", width: 1080, height: 1920, nb_frames: "4907", avg_frame_rate: "60/1", duration }
 	const audio = { codec_type: "audio", duration }
 	verifyRender({ streams: [video, audio] })
+	const previewVideo = { codec_type: "video", width: 1080, height: 1920, nb_frames: String(Math.ceil(REWIND_TOTAL_DURATION * PREVIEW_RENDER_FPS)), avg_frame_rate: "30/1", duration }
+	verifyRender({ streams: [previewVideo, audio] }, PREVIEW_RENDER_FPS)
 	for (const change of [{ width: 720 }, { nb_frames: "4906" }, { avg_frame_rate: "30/1" }, { duration: "NaN" }]) {
 		expect(() => verifyRender({ streams: [{ ...video, ...change }, audio] })).toThrow()
 	}

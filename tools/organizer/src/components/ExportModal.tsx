@@ -176,7 +176,7 @@ export function ExportModal({ plan, open, year, frameCount, targetCount, onClose
 							>
 								<div className="text-xs font-semibold text-foreground">Fast Preview</div>
 								<div className="mt-1 text-[11px] text-muted-foreground">
-									Uses preview photos and the same timed clips as Full Quality. Best for checking pacing, layouts, crops, and audio sync quickly.
+									Uses 720p preview images &amp; fast-seek 720p video proxies at 30fps (draft) for a much faster MP4 render. Best for checking pacing, scroll timing, layouts, and audio sync.
 								</div>
 							</button>
 							<button

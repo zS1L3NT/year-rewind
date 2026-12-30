@@ -48,12 +48,13 @@ export const buildManifest = async (
 ) => {
 	const byId = new Map(library.items.map(item => [item.id, item]))
 	const isBrowserPreview = mode === "watch" || mode === "intro"
+	const isLowRes = mode !== "full"
 	const image = async (item: LibraryItem, size: number, time?: number) => {
-		if (isBrowserPreview) {
-			if (mode === "watch" && time !== undefined) return media.still(item, 720, time)
+		if (isLowRes) {
+			if (mode !== "intro" && time !== undefined) return media.still(item, 720, time)
 			return `media/${size <= 240 ? microThumbRel(item.thumb) : preview720Rel(item.thumb)}`
 		}
-		return mode === "full" || time !== undefined ? media.still(item, size, time) : `media/${size <= 480 ? item.thumb : item.view}`
+		return media.still(item, size, time)
 	}
 
 	const layout = (frame: Frame, aspect: number, label: string) => {
@@ -103,8 +104,10 @@ export const buildManifest = async (
 			const clipTiming = timing.clips.find(c => c.slotIdx === slot)
 			const cadence = clipTiming?.cadence
 			if (moving && !cadence) throw new Error(`Frame ${i + 1}: no images in trim for ${item.filename}`)
-			const thumb = await image(item, isBrowserPreview ? 160 : 480)
-			if (moving && mode === "watch" && item.proxy) {
+			const thumb = await image(item, isLowRes ? 160 : 480)
+			if (moving && (mode === "watch" || mode === "preview") && item.proxy) {
+				const rawSpeed = clipTiming?.finalBeatSpeed ?? 1
+				const speed = mode === "preview" ? Math.min(10, rawSpeed) : rawSpeed
 				return {
 					...framing(x),
 					src: `media/${previewVideoRel(item.proxy)}`,
@@ -112,7 +115,7 @@ export const buildManifest = async (
 					kind: "video",
 					poster: `media/${preview720Rel(item.thumb)}`,
 					trimStart: x.trim?.start ?? 0,
-					speed: clipTiming?.finalBeatSpeed ?? 1
+					speed
 				}
 			}
 			const src = moving && cadence
@@ -137,7 +140,7 @@ export const buildManifest = async (
 		Promise.all(activeFrames.map(buildFrame)),
 		stillCards(false),
 		stillCards(true),
-		Promise.all(Array.from({ length: gridCellCount }, (_, i) => gridItems.length ? image(gridItems[i % gridItems.length], isBrowserPreview ? 160 : 480) : "assets/placeholders/p02.jpg"))
+		Promise.all(Array.from({ length: gridCellCount }, (_, i) => gridItems.length ? image(gridItems[i % gridItems.length], isLowRes ? 160 : 480) : "assets/placeholders/p02.jpg"))
 	])
 	const firstFrameItem = mainFrames[0]?.items[0]
 	const heroThumb = firstFrameItem?.poster ?? firstFrameItem?.src ?? "assets/placeholders/p01.jpg"
