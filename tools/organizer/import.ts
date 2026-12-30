@@ -5,6 +5,7 @@
 import { existsSync, mkdirSync, readdirSync, rmSync } from "node:fs"
 import { join, resolve } from "node:path"
 import { parseArgs } from "node:util"
+import { planProxyAudioArgs } from "./audio"
 import { planVideoSdrFilter, sipsSrgbArgs } from "./color"
 import {
 	ffmpegTransformFilter,
@@ -170,14 +171,14 @@ const frame = async (src: string, out: string, size: number, transform?: MediaTr
 }
 // H.264 SDR BT.709 proxy preserving VFR frame sequence so browser previews match the full SDR export.
 const transcode = async (src: string, out: string, transform?: MediaTransform) => {
-	const color = await planVideoSdrFilter(src)
+	const [color, audioArgs] = await Promise.all([planVideoSdrFilter(src), planProxyAudioArgs(src)])
 	const orient = ffmpegTransformFilter(transform)
 	const vf = [color.vf, orient, "scale=1280:1280:force_original_aspect_ratio=decrease:force_divisible_by=2", "format=yuv420p"].filter(Boolean).join(",")
 	return run([
 		"ffmpeg", "-y", "-v", "error", ...color.inputArgs, "-i", src,
 		"-vf", vf, "-fps_mode", "passthrough",
 		"-c:v", "libx264", "-preset", "veryfast", "-crf", "24", "-pix_fmt", "yuv420p", ...color.outputArgs,
-		"-c:a", "aac", "-b:a", "128k", "-movflags", "+faststart", out
+		...audioArgs, "-movflags", "+faststart", out
 	])
 }
 

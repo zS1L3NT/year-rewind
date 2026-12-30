@@ -64,9 +64,13 @@ export function StillFramePicker({ item, entry, videoEl, onSetStillTime }: Still
 	useEffect(() => {
 		if (!videoEl || !usingVideoFrame || playing || scrubTime !== null) return
 		const target = clamp(savedTime, 0, Math.max(0, duration - 0.03))
-		if (videoEl.readyState >= 1 && Math.abs(videoEl.currentTime - target) > 0.015) {
-			smoothSeek(videoEl, target)
+		if (videoEl.readyState >= 1) {
+			if (Math.abs(videoEl.currentTime - target) > 0.004) smoothSeek(videoEl, target)
+			return
 		}
+		const onLoaded = () => smoothSeek(videoEl, target)
+		videoEl.addEventListener("loadedmetadata", onLoaded, { once: true })
+		return () => videoEl.removeEventListener("loadedmetadata", onLoaded)
 	}, [videoEl, usingVideoFrame, savedTime, duration, playing, scrubTime])
 
 	// While playing, mirror video currentTime into scrubTime so the playhead glides live

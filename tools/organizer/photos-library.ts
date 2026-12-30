@@ -6,6 +6,7 @@ import { Database } from "bun:sqlite"
 import { existsSync, mkdirSync, readdirSync, renameSync, rmSync, statSync } from "node:fs"
 import { homedir } from "node:os"
 import { extname, join } from "node:path"
+import { planProxyAudioArgs } from "./audio"
 import { planVideoSdrFilter, sipsSrgbArgs } from "./color"
 import { readPhotosOrientations, relativeTransform, sipsTransformArgs } from "./orientation"
 import { exportEditedAsset, findAdjustedDerivative, findRenderedFiles, readPhotosEdits } from "./photos-edits"
@@ -357,12 +358,13 @@ export const resolvePickerVideo = async (uuidRaw: string, mediaDir: string): Pro
 			}
 
 			const tmpOut = join(PICKER_MEDIA_CACHE, `${uuid}.tmp.mp4`)
+			const audioArgs = await planProxyAudioArgs(srcVideo)
 			const proc = Bun.spawn(
 				[
 					"ffmpeg", "-y", "-v", "error", "-i", srcVideo,
 					"-vf", "scale=1280:1280:force_original_aspect_ratio=decrease:force_divisible_by=2,format=yuv420p",
 					"-c:v", "libx264", "-preset", "ultrafast", "-crf", "24",
-					"-c:a", "aac", "-b:a", "128k",
+					...audioArgs,
 					"-movflags", "+faststart",
 					tmpOut
 				],
@@ -646,13 +648,13 @@ export const importSinglePhoto = async (uuidRaw: string, mediaDir: string, album
 				item.fps = await probeFps(abs(item.motion))
 				item.frameTimes = await probeFrameTimes(abs(item.motion), item.duration)
 				if (!existsSync(abs(item.proxy))) {
-					const color = await planVideoSdrFilter(abs(item.motion))
+					const [color, audioArgs] = await Promise.all([planVideoSdrFilter(abs(item.motion)), planProxyAudioArgs(abs(item.motion))])
 					const vf = [color.vf, "scale=1280:1280:force_original_aspect_ratio=decrease:force_divisible_by=2", "format=yuv420p"].filter(Boolean).join(",")
 					await runCmd([
 						"ffmpeg", "-y", "-v", "error", ...color.inputArgs, "-i", abs(item.motion),
 						"-vf", vf, "-fps_mode", "passthrough",
 						"-c:v", "libx264", "-preset", "veryfast", "-crf", "24", "-pix_fmt", "yuv420p", ...color.outputArgs,
-						"-c:a", "aac", "-b:a", "128k", "-movflags", "+faststart",
+						...audioArgs, "-movflags", "+faststart",
 						abs(item.proxy)
 					])
 				}

@@ -157,7 +157,6 @@ export function BurstOrderView({
 	useEffect(() => {
 		setSelectedSlot(0)
 		setBubblePanMode(false)
-		setScrubVideoEl(null)
 	}, [selection?.group, selection?.idx])
 
 	useEffect(() => {
