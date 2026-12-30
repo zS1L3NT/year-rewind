@@ -46,7 +46,7 @@
   1. Single-source active tab highlight: ONLY #tabSliderPill darkens the active tab. Never add a dark
      background to .tab-item or .tab-item.active, or both tabs will appear darkened at once.
   2. Z-index ladder (low -> high):
-     15 collectionsScreen · 24 libraryScreen · 26 lib-header · 28 heroAlbumCard · 29 ios-tab-bar ·
+     15 collectionsScreen · 24 libraryScreen · 26 lib-header · 27 introHeaderActions · 28 heroAlbumCard · 29 ios-tab-bar ·
      30 introCoverOverlay · 32 photoStage · 40 chromeVignette · 45..68 burstCards (cards 0..7 are 45..52,
      below the exiting chrome at 60) · 60 timeline chrome · 70 finaleYearOverlay ("2026") ·
      72..75 closingFrames (overlay on top of 2026).
@@ -165,7 +165,7 @@
         background: linear-gradient(180deg, rgba(0, 0, 0, 0.84) 0%, rgba(0, 0, 0, 0.48) 62%, transparent 100%);
         display: flex;
         justify-content: space-between;
-        align-items: center;
+        align-items: flex-start;
         z-index: 26;
       }
 
@@ -218,10 +218,19 @@
         gap: 6px;
       }
 
-      .col-actions {
+      /*
+        Persistent top-right header actions (more button + avatar) sit directly under #root at z: 27
+        so they stay completely stationary across the Library -> Collections switch, while still
+        sitting behind #heroAlbumCard (z: 28) as Frame 1 zooms full-screen.
+      */
+      .intro-header-actions {
+        position: absolute;
+        top: 97px;
+        right: 44px;
         display: flex;
         align-items: center;
         gap: 18px;
+        z-index: 27;
       }
 
       .col-more-btn {
@@ -964,16 +973,6 @@
             <div id="libTitle" class="lib-title">Library</div>
             <div id="libSub" class="lib-sub"></div>
           </div>
-          <div class="col-actions">
-            <div class="col-more-btn liquid-glass">
-              <svg width="40" height="40" viewBox="0 0 24 24" fill="white">
-                <circle cx="5.5" cy="12" r="1.7" />
-                <circle cx="12" cy="12" r="1.7" />
-                <circle cx="18.5" cy="12" r="1.7" />
-              </svg>
-            </div>
-            <div class="col-avatar"><img id="libAvatar" alt="" /></div>
-          </div>
         </div>
       </div>
 
@@ -985,16 +984,6 @@
             <div class="col-sub">
               <span id="colHandle"></span>
             </div>
-          </div>
-          <div class="col-actions">
-            <div class="col-more-btn liquid-glass">
-              <svg width="40" height="40" viewBox="0 0 24 24" fill="white">
-                <circle cx="5.5" cy="12" r="1.7" />
-                <circle cx="12" cy="12" r="1.7" />
-                <circle cx="18.5" cy="12" r="1.7" />
-              </svg>
-            </div>
-            <div class="col-avatar"><img id="colAvatar" alt="" /></div>
           </div>
         </div>
 
@@ -1058,6 +1047,18 @@
           <div id="heroAlbumScrim" class="card-scrim"></div>
           <div id="heroAlbumLabel" class="hero-album-label"></div>
         </div>
+      </div>
+
+      <!-- Persistent iOS 26 Top-Right Header Actions (z: 27) -->
+      <div id="introHeaderActions" class="intro-header-actions">
+        <div class="col-more-btn liquid-glass">
+          <svg width="40" height="40" viewBox="0 0 24 24" fill="white">
+            <circle cx="5.5" cy="12" r="1.7" />
+            <circle cx="12" cy="12" r="1.7" />
+            <circle cx="18.5" cy="12" r="1.7" />
+          </svg>
+        </div>
+        <div class="col-avatar"><img id="headerAvatar" alt="" /></div>
       </div>
 
       <!-- Persistent iOS 26 Floating Liquid Glass Bottom Tab Bar (z: 29) -->
@@ -1179,7 +1180,7 @@
         tabSwitch: at(142.17),  // Beat at 2:22.17: Collections slides active before the band stops
         albumZoom: at(143.13),  // Crash into the next line: Frame 1 zooms in to full-screen before Beat 2
         chromeReveal: at(143.23), // Timeline chrome glides in during the Frame 1 zoom
-        chromeExitDur: 1.53,    // Chrome glides away over the first 8 burst shots
+        chromeExitDur: +((RAPID_BEATS[16] ?? RAPID_BEATS[0] + 2.553) - RAPID_BEATS[0]).toFixed(3), // Chrome glides away over the first 16 burst shots
       };
 
       // Two natural human iOS thumb flicks (fast impulse -> decelerating coast), never linear scroll:
@@ -1278,15 +1279,13 @@
 
       if (DATA.intro.libraryTitle) document.getElementById("libTitle").textContent = DATA.intro.libraryTitle;
       document.getElementById("libSub").textContent = DATA.intro.librarySubtitle;
-      const libAvatar = document.getElementById("libAvatar");
-      libAvatar.src = DATA.intro.avatarSrc;
-      applyImgFraming(libAvatar, DATA.intro.avatarPosition, DATA.intro.avatarZoom);
 
       if (DATA.intro.collectionsTitle) document.getElementById("colTitle").textContent = DATA.intro.collectionsTitle;
       document.getElementById("colHandle").textContent = DATA.handle;
-      const colAvatar = document.getElementById("colAvatar");
-      colAvatar.src = DATA.intro.avatarSrc;
-      applyImgFraming(colAvatar, DATA.intro.avatarPosition, DATA.intro.avatarZoom);
+
+      const headerAvatar = document.getElementById("headerAvatar");
+      headerAvatar.src = DATA.intro.avatarSrc;
+      applyImgFraming(headerAvatar, DATA.intro.avatarPosition, DATA.intro.avatarZoom);
 
       if (DATA.intro.albumsHeading) document.getElementById("albumsHeading").textContent = DATA.intro.albumsHeading;
       if (DATA.intro.highlightsHeading) document.getElementById("highlightsHeading").textContent = DATA.intro.highlightsHeading;
@@ -1577,7 +1576,7 @@
       // Zoom Frame 1 ("2026 Rewind" card) smoothly into full-screen 1080×1920 at the start of "SAID" (2.62s),
       // landing full-screen cleanly before the first drum beat cuts to Frame 2 at 3.233s (MAIN_BEATS[1]).
       tl.to("#introCoverOverlay", { opacity: 0, scale: 1.05, duration: 0.34, ease: "power2.out" }, CUES.albumZoom);
-      tl.to("#collectionsScreen, #iosTabBar", { opacity: 0, duration: 0.28, ease: "power2.in" }, CUES.albumZoom);
+      tl.to("#collectionsScreen, #introHeaderActions, #iosTabBar", { opacity: 0, duration: 0.28, ease: "power2.in" }, CUES.albumZoom);
       tl.to("#heroAlbumLabel, #heroAlbumScrim", { opacity: 0, duration: 0.2, ease: "power2.in" }, CUES.albumZoom);
       tl.to(
         "#heroAlbumCard",
@@ -1596,7 +1595,7 @@
       tl.fromTo("#dockGroup", { opacity: 0, y: 40 }, { opacity: 1, y: 0, duration: 0.42, ease: "power3.out" }, CUES.chromeReveal);
 
       // On the first drum beat (3.233s = MAIN_BEATS[1]), hide Act 1 + Frame 1 hero card and cut straight to Frame 2 on #photoStage.
-      tl.set("#libraryScreen, #collectionsScreen, #heroAlbumCard, #iosTabBar, #introCoverOverlay", { opacity: 0 }, MAIN_BEATS[1]);
+      tl.set("#libraryScreen, #collectionsScreen, #heroAlbumCard, #introHeaderActions, #iosTabBar, #introCoverOverlay", { opacity: 0 }, MAIN_BEATS[1]);
       tl.set("#photoStage", { opacity: 1 }, MAIN_BEATS[1]);
 
       // --- ACT 2: Main Chronological Timeline (2.620s -> 33.800s, 81 beats) ---
@@ -1628,7 +1627,7 @@
       // Burst Shot #64 (beat 100.75, 68.846s) triggers the anticlockwise -> clockwise orbital spin reversal.
       const spinFlipAt = RAPID_BEATS[63];
 
-      // Glide Main Timeline chrome smoothly away across the first 8 rapid-fire frames (1.53s).
+      // Glide Main Timeline chrome smoothly away across the first 16 rapid-fire frames.
       tl.to("#topPill", { opacity: 0, y: -32, duration: CUES.chromeExitDur, ease: "power2.out" }, burstStart);
       tl.to("#monthRail", { opacity: 0, x: 32, duration: CUES.chromeExitDur, ease: "power2.out" }, burstStart);
       tl.to("#dockGroup", { opacity: 0, y: 40, duration: CUES.chromeExitDur, ease: "power2.out" }, burstStart);

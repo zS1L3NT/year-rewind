@@ -286,6 +286,7 @@ export function IntroEditor({
 		setText("introCoverYear", resolvedTexts.coverTitle)
 		setText("introCoverSub", resolvedTexts.coverSubtitle)
 
+		applyImg(doc.getElementById("headerAvatar") as HTMLImageElement | null, avatarSrc, avatarPos, avatarZoom)
 		applyImg(doc.getElementById("libAvatar") as HTMLImageElement | null, avatarSrc, avatarPos, avatarZoom)
 		applyImg(doc.getElementById("colAvatar") as HTMLImageElement | null, avatarSrc, avatarPos, avatarZoom)
 		applyImg(
