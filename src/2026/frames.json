@@ -30,8 +30,8 @@
 						"y": 0.5
 					},
 					"trim": {
-						"start": 0.72,
-						"end": 1.84
+						"start": 0.49,
+						"end": 1.41
 					}
 				}
 			],
@@ -85,7 +85,7 @@
 				{
 					"id": "AC84E540-631D-45F4-B13D-83700E25FEC9",
 					"focus": {
-						"x": 1,
+						"x": 0.907,
 						"y": 0.5
 					},
 					"trim": {
@@ -273,7 +273,7 @@
 					},
 					"focus": {
 						"x": 0.5,
-						"y": 0.454
+						"y": 0.214
 					}
 				},
 				{
@@ -296,7 +296,7 @@
 			"done": true
 		},
 		{
-			"title": "CNY at Kaideng Billiards",
+			"title": "CNY",
 			"notes": "",
 			"items": [
 				{
@@ -392,10 +392,6 @@
 			"items": [
 				{
 					"id": "04DF551C-6F6E-4104-9D8C-7BFD57845E87",
-					"focus": {
-						"x": 0.625,
-						"y": 0.5
-					},
 					"trim": {
 						"start": 0.56,
 						"end": 1.87
@@ -467,7 +463,7 @@
 			"done": true
 		},
 		{
-			"title": "Tomahawk in camp",
+			"title": "Tomahawk in Camp",
 			"notes": "",
 			"items": [
 				{
@@ -556,7 +552,7 @@
 					"id": "CE76F515-A150-4C3D-AF8D-3BCD28F9DAA0",
 					"focus": {
 						"x": 0.5,
-						"y": 0.589
+						"y": 0.45
 					}
 				},
 				{
@@ -603,14 +599,14 @@
 					{
 						"size": 0.42,
 						"x": 0.5,
-						"y": 0.428
+						"y": 0.46
 					}
 				]
 			},
 			"done": true
 		},
 		{
-			"title": "YAM Karaoke",
+			"title": "YAM",
 			"notes": "",
 			"items": [
 				{
@@ -624,7 +620,7 @@
 			"done": true
 		},
 		{
-			"title": "YAM at Chinese Gardens",
+			"title": "YAM",
 			"notes": "",
 			"items": [
 				{
@@ -661,7 +657,7 @@
 				{
 					"id": "D9E592DA-BECB-44BB-A4DE-19D5C05AA3EA",
 					"focus": {
-						"x": 0.401,
+						"x": 0.463,
 						"y": 0.5
 					}
 				},
@@ -747,8 +743,8 @@
 				"bubbles": [
 					{
 						"size": 0.38,
-						"x": 0.282,
-						"y": 0.171
+						"x": 0.251,
+						"y": 0.309
 					}
 				]
 			},
@@ -782,15 +778,15 @@
 				"bubbles": [
 					{
 						"size": 0.45,
-						"x": 0.719,
-						"y": 0.167
+						"x": 0.736,
+						"y": 0.158
 					}
 				]
 			},
 			"done": true
 		},
 		{
-			"title": "YAM Nature Walk",
+			"title": "YAM",
 			"notes": "",
 			"items": [
 				{
@@ -875,7 +871,7 @@
 			"done": true
 		},
 		{
-			"title": "Japan Day 2",
+			"title": "Nagoya",
 			"notes": "",
 			"items": [
 				{
@@ -914,7 +910,7 @@
 			"done": true
 		},
 		{
-			"title": "Japan Day 3",
+			"title": "Kyoto",
 			"notes": "",
 			"items": [
 				{
@@ -922,6 +918,10 @@
 					"trim": {
 						"start": 0.85,
 						"end": 2.05
+					},
+					"focus": {
+						"x": 0.5,
+						"y": 0.67
 					}
 				},
 				{
@@ -942,7 +942,7 @@
 			"done": true
 		},
 		{
-			"title": "Japan Day 4",
+			"title": "Kyoto",
 			"notes": "",
 			"items": [
 				{
@@ -950,7 +950,7 @@
 					"exposure": -0.55,
 					"focus": {
 						"x": 0,
-						"y": 0.454
+						"y": 0.504
 					},
 					"zoom": 1.12
 				},
@@ -983,7 +983,7 @@
 			"done": true
 		},
 		{
-			"title": "Japan Day 5",
+			"title": "Kyoto",
 			"notes": "",
 			"items": [
 				{
@@ -998,7 +998,7 @@
 			"done": true
 		},
 		{
-			"title": "Japan Day 6",
+			"title": "Kyoto",
 			"notes": "",
 			"items": [
 				{
@@ -1033,7 +1033,7 @@
 			"done": true
 		},
 		{
-			"title": "Japan Day 6",
+			"title": "Kyoto",
 			"notes": "",
 			"items": [
 				{
@@ -1061,7 +1061,7 @@
 			"done": true
 		},
 		{
-			"title": "Japan Day 6",
+			"title": "Kyoto",
 			"notes": "",
 			"items": [
 				{
@@ -1075,7 +1075,7 @@
 			"done": true
 		},
 		{
-			"title": "Japan Day 7",
+			"title": "Nara",
 			"notes": "",
 			"items": [
 				{
@@ -1103,7 +1103,7 @@
 			"done": true
 		},
 		{
-			"title": "Japan Day 7",
+			"title": "Nara",
 			"notes": "",
 			"items": [
 				{
@@ -1132,7 +1132,7 @@
 			"done": true
 		},
 		{
-			"title": "Japan Day 7",
+			"title": "Osaka",
 			"notes": "",
 			"items": [
 				{
@@ -1168,7 +1168,7 @@
 			"done": true
 		},
 		{
-			"title": "Japan Day 9",
+			"title": "Osaka",
 			"notes": "",
 			"items": [
 				{
@@ -1199,7 +1199,7 @@
 			"done": true
 		},
 		{
-			"title": "NUS Supernova",
+			"title": "Supernova",
 			"notes": "",
 			"items": [
 				{
@@ -1242,7 +1242,7 @@
 			"done": true
 		},
 		{
-			"title": "NUS Supernova",
+			"title": "Supernova",
 			"notes": "",
 			"items": [
 				{
@@ -1318,6 +1318,10 @@
 					"trim": {
 						"start": 0.48,
 						"end": 1.64
+					},
+					"focus": {
+						"x": 0.5,
+						"y": 0.584
 					}
 				},
 				{
@@ -1406,7 +1410,7 @@
 			"done": true
 		},
 		{
-			"title": "Hillsong Concert",
+			"title": "YAM",
 			"notes": "",
 			"items": [
 				{
@@ -1438,8 +1442,8 @@
 				"bubbles": [
 					{
 						"size": 0.4,
-						"x": 0.254,
-						"y": 0.212
+						"x": 0.248,
+						"y": 0.222
 					},
 					{
 						"x": 0.723,
@@ -1546,7 +1550,7 @@
 					"id": "44C093A7-1F81-4AF6-B2C1-045DB1B10AA5",
 					"focus": {
 						"x": 1,
-						"y": 0.493
+						"y": 0.05
 					},
 					"zoom": 1.04,
 					"exposure": -0.35
@@ -1624,8 +1628,8 @@
 				"bubbles": [
 					{
 						"size": 0.4,
-						"x": 0.264,
-						"y": 0.158
+						"x": 0.73,
+						"y": 0.212
 					}
 				]
 			},
@@ -1756,7 +1760,7 @@
 					"id": "8D32ABE5-1593-4E8F-BC60-12DAA0ED7D1D",
 					"focus": {
 						"x": 0.5,
-						"y": 0.45
+						"y": 0.603
 					},
 					"trim": {
 						"start": 0.21,
@@ -1967,7 +1971,7 @@
 			"done": true
 		},
 		{
-			"title": "Post Finals",
+			"title": "End of Finals",
 			"notes": "",
 			"items": [
 				{
@@ -2038,7 +2042,7 @@
 			"done": true
 		},
 		{
-			"title": "JB with YAM",
+			"title": "YAM",
 			"notes": "",
 			"items": [
 				{
@@ -2066,51 +2070,20 @@
 			"done": true
 		},
 		{
-			"title": "JB with YAM",
-			"notes": "",
-			"items": [
-				{
-					"id": "99A4C7F4-ED78-4B7F-8F40-E3998669A610",
-					"focus": {
-						"x": 0.463,
-						"y": 0.632
-					}
-				},
-				{
-					"id": "25FFF1F7-1AA8-404B-8D48-DF50F4554C23",
-					"focus": {
-						"x": 0.5,
-						"y": 1
-					}
-				},
-				{
-					"id": "3B17E2A5-5165-49CA-9283-FED4794AE669",
-					"focus": {
-						"x": 0.5,
-						"y": 0.311
-					},
-					"still": true
-				}
-			],
-			"layout": {
-				"kind": "rows-3"
-			},
-			"done": true
-		},
-		{
-			"title": "JB with YAM",
+			"title": "YAM",
 			"notes": "",
 			"items": [
 				{
 					"id": "0B715DC5-3A5C-4A59-A7C5-60678AA4B7F4",
 					"focus": {
-						"x": 0.533,
-						"y": 0.5
+						"x": 0,
+						"y": 1
 					},
 					"trim": {
 						"start": 1.62,
 						"end": 2.8
-					}
+					},
+					"zoom": 1.04
 				},
 				{
 					"id": "CBB82BE7-977A-4562-8B46-EE5C08AF65AE",
@@ -2139,7 +2112,39 @@
 			"done": true
 		},
 		{
-			"title": "Birthday",
+			"title": "YAM",
+			"notes": "",
+			"items": [
+				{
+					"id": "99A4C7F4-ED78-4B7F-8F40-E3998669A610",
+					"focus": {
+						"x": 0.463,
+						"y": 0.3
+					}
+				},
+				{
+					"id": "25FFF1F7-1AA8-404B-8D48-DF50F4554C23",
+					"focus": {
+						"x": 0.5,
+						"y": 1
+					}
+				},
+				{
+					"id": "3B17E2A5-5165-49CA-9283-FED4794AE669",
+					"focus": {
+						"x": 0.5,
+						"y": 1
+					},
+					"still": true
+				}
+			],
+			"layout": {
+				"kind": "rows-3"
+			},
+			"done": true
+		},
+		{
+			"title": "Birthday Dinner",
 			"notes": "",
 			"items": [
 				{
@@ -2153,7 +2158,7 @@
 			"done": true
 		},
 		{
-			"title": "JB with Poly Clowns",
+			"title": "Karting in JB",
 			"notes": "",
 			"items": [
 				{
@@ -2218,8 +2223,8 @@
 				"bubbles": [
 					{
 						"size": 0.46,
-						"x": 0.297,
-						"y": 0.17
+						"x": 0.279,
+						"y": 0.221
 					}
 				]
 			},
@@ -2250,8 +2255,8 @@
 				"bubbles": [
 					{
 						"size": 0.45,
-						"x": 0.735,
-						"y": 0.166
+						"x": 0.743,
+						"y": 0.144
 					}
 				]
 			},
@@ -2398,8 +2403,8 @@
 				{
 					"id": "3BAA10E4-864E-43C4-84D7-3BB96BC5F69C",
 					"focus": {
-						"x": 0.811,
-						"y": 0.402
+						"x": 0.818,
+						"y": 0
 					},
 					"zoom": 1.08
 				},
@@ -2428,7 +2433,7 @@
 					"id": "455ED189-C7D0-40BA-8F14-780F04261EB3",
 					"focus": {
 						"x": 0.5,
-						"y": 0.927
+						"y": 0.613
 					},
 					"trim": {
 						"start": 0.38,
@@ -2499,7 +2504,7 @@
 					},
 					"exposure": 0.9,
 					"focus": {
-						"x": 0.5,
+						"x": 0.576,
 						"y": 0.699
 					}
 				},
@@ -2773,9 +2778,10 @@
 				{
 					"id": "0C14554D-7867-4282-B945-7C600C390169",
 					"focus": {
-						"x": 0.812,
-						"y": 0.5
-					}
+						"x": 0.614,
+						"y": 0
+					},
+					"zoom": 1.28
 				},
 				{
 					"id": "7C094831-CF0F-42AB-B782-AC15DEEAF4EF",
@@ -2802,13 +2808,14 @@
 			"done": true
 		},
 		{
-			"title": "",
+			"title": "Hanyang Seoulight",
 			"notes": "",
 			"items": [
 				{
 					"id": "7624180C-54E2-4016-BD81-DA4B1F3212DF"
 				}
-			]
+			],
+			"done": true
 		}
 	],
 	"excluded": [
@@ -3799,6 +3806,12 @@
 						"id": "D90B9B12-39AC-4258-8C25-F2201DFA99D1"
 					}
 				],
+				"placement": {
+					"x": 0.685,
+					"y": 0.592,
+					"r": 4,
+					"scale": 1
+				},
 				"done": true
 			},
 			{
@@ -3843,12 +3856,12 @@
 			{
 				"items": [
 					{
-						"id": "2157C16E-69E8-43BB-90F0-D5FCBE45990D",
+						"id": "E0011D91-E895-4428-9F32-9FBDCDF8FB82",
 						"focus": {
-							"x": 0.233,
-							"y": 0.994
+							"x": 0.464,
+							"y": 0.528
 						},
-						"zoom": 1.26
+						"zoom": 1.3
 					}
 				],
 				"done": true
@@ -3856,12 +3869,12 @@
 			{
 				"items": [
 					{
-						"id": "E0011D91-E895-4428-9F32-9FBDCDF8FB82",
+						"id": "2157C16E-69E8-43BB-90F0-D5FCBE45990D",
 						"focus": {
-							"x": 0.464,
-							"y": 0.528
+							"x": 0.233,
+							"y": 0.994
 						},
-						"zoom": 1.3
+						"zoom": 1.26
 					}
 				],
 				"done": true
@@ -3927,6 +3940,18 @@
 		"librarySubtitle": "2,734 Items",
 		"coverSubtitle": "2734 MEMORIES",
 		"coverTitle": "2026",
-		"handle": "@zectsw"
+		"handle": "@zectsw",
+		"scrollFlicks": [
+			{
+				"start": 0.45,
+				"duration": 1.5,
+				"distance": 2500
+			},
+			{
+				"start": 2.1,
+				"duration": 1.1,
+				"distance": 1000
+			}
+		]
 	}
 }

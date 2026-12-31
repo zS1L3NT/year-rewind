@@ -268,6 +268,18 @@
         "zoom": 1.1
       }
     ],
+    "scrollFlicks": [
+      {
+        "start": 0.45,
+        "duration": 1.5,
+        "distance": 2500
+      },
+      {
+        "start": 2.1,
+        "duration": 1.1,
+        "distance": 1000
+      }
+    ],
     "libraryGrid": [
       "assets/compiled/7d879648a889dae2d1def5457b51e00c.jpg",
       "assets/compiled/3281df32f92d5f94f2008cac86016f26.jpg",
@@ -358,7 +370,42 @@
       "assets/compiled/cf403b277b480d5f719fc5ae17a8250a.jpg",
       "assets/compiled/9727c86645d783329c8566c4a668cffc.jpg",
       "assets/compiled/1c694b31b0a357eece9133a671633a5b.jpg",
-      "assets/compiled/64c27c54223e069cda6435ffd4ad7067.jpg"
+      "assets/compiled/64c27c54223e069cda6435ffd4ad7067.jpg",
+      "assets/compiled/36caad03bffe560eb8da62cc4c6aa59c.jpg",
+      "assets/compiled/3ebf2cd1b462d54f27b5408a66e68bce.jpg",
+      "assets/compiled/7a7fa98399fc5ba99d66897831310e73.jpg",
+      "assets/compiled/18b2a7595e29d1ad5e79b978586ee370.jpg",
+      "assets/compiled/d7f7b71493a8aa6669e53b582718f7e7.jpg",
+      "assets/compiled/f796518c277e8158766ce2d94c2705bb.jpg",
+      "assets/compiled/e8ba31ce5a07f35cb7fa49862676be9e.jpg",
+      "assets/compiled/9289d52798b147ce787840169cd18325.jpg",
+      "assets/compiled/2fbe0c14dabaa7e3e2581949ab3578b4.jpg",
+      "assets/compiled/d582809ca48fc4e3c8d054f254409615.jpg",
+      "assets/compiled/6012cac7352682efaca196fa1ce267f0.jpg",
+      "assets/compiled/e560da1e2a3f8cd26745a092c2423f4f.jpg",
+      "assets/compiled/f9b852348623cea52c3cfebbc4cf6385.jpg",
+      "assets/compiled/a4bd5f4583a5889aa2ca72b24a5c7154.jpg",
+      "assets/compiled/211f400c2a097c2095dcfc666d39b7b5.jpg",
+      "assets/compiled/102a09acdb2d66c4a0da0c13509fc2cd.jpg",
+      "assets/compiled/7a40749ca273992bd43fab703deeb0b0.jpg",
+      "assets/compiled/818e0a1c1dde40f1da0e74c70dffccbd.jpg",
+      "assets/compiled/96f7a7eb1df7e642315abe3336c7683c.jpg",
+      "assets/compiled/e3cfab424efeeb084ba454a4ab087690.jpg",
+      "assets/compiled/d772199c1b95c585939160dd979567fa.jpg",
+      "assets/compiled/ffd440bc9bc9a7318cb46644553ff07e.jpg",
+      "assets/compiled/f4bff09af29d48e594a4e07feb35648e.jpg",
+      "assets/compiled/f47e29e2cb713e043caa00e35a46e84a.jpg",
+      "assets/compiled/07f9cf91368b44f9cab8a0135e606d16.jpg",
+      "assets/compiled/6797b066302851e9490534ca9bce2f4f.jpg",
+      "assets/compiled/b0b57a375145924799e41e65752c5064.jpg",
+      "assets/compiled/b68006115a33e571297777d79e338209.jpg",
+      "assets/compiled/9cfc34516a133436d5ed7b0056dda845.jpg",
+      "assets/compiled/1c2bf0bd384077cc5ff02364c681daee.jpg",
+      "assets/compiled/3820dcdf2afcda2579ff398ad9e0721f.jpg",
+      "assets/compiled/0b4154c83f6a3b72f673db271537e656.jpg",
+      "assets/compiled/fbd7569db0e3173543e5a2ad781e1d25.jpg",
+      "assets/compiled/39c6b1f0418977b2dd8567686a1d2526.jpg",
+      "assets/compiled/f30e623911415b9eddff3445594911ff.jpg"
     ]
   },
   "mainFrames": [
@@ -382,7 +429,7 @@
       "items": [
         {
           "position": "52.5% 50%",
-          "src": "assets/compiled/a79611430468034297989e985180c7ea.mp4",
+          "src": "assets/compiled/7649d5f5b0efcff03d98a208d21f81a8.mp4",
           "thumb": "assets/compiled/3cba0029a0eb11b2d732d47203d5c299.jpg",
           "kind": "video",
           "poster": "assets/compiled/3cba0029a0eb11b2d732d47203d5c299.jpg"
@@ -430,7 +477,7 @@
       "type": "h-top",
       "items": [
         {
-          "position": "100% 50%",
+          "position": "90.7% 50%",
           "src": "assets/compiled/47705f3e5cd635ab54a637e18647d9ad.mp4",
           "thumb": "assets/compiled/0c0256eb2551996969f6b2255902aa77.jpg",
           "kind": "video",
@@ -584,7 +631,7 @@
       "type": "stack-2",
       "items": [
         {
-          "position": "50% 45.4%",
+          "position": "50% 21.4%",
           "src": "assets/compiled/8c3560d5a71c0cd445706f3ddb8706c9.mp4",
           "thumb": "assets/compiled/ed156526c294bfb1105373e341909199.jpg",
           "kind": "video",
@@ -616,7 +663,7 @@
           "poster": "assets/compiled/5d6131e486ec59d87e713919b4f44237.jpg"
         }
       ],
-      "loc": "CNY at Kaideng Billiards",
+      "loc": "CNY",
       "date": "Feb 16, 2026",
       "capturedAt": "2026-02-16",
       "thumb": "assets/compiled/5d6131e486ec59d87e713919b4f44237.jpg"
@@ -694,7 +741,7 @@
       "type": "h-top",
       "items": [
         {
-          "position": "62.5% 50%",
+          "position": "50% 50%",
           "src": "assets/compiled/8bc260316b68cf4529295949b4faaebb.mp4",
           "thumb": "assets/compiled/bca3973c2e316a7de9379923d5f72ae8.jpg",
           "kind": "video",
@@ -761,7 +808,7 @@
           "poster": "assets/compiled/5a0593114ecae322146544f5684e9e0b.jpg"
         }
       ],
-      "loc": "Tomahawk in camp",
+      "loc": "Tomahawk in Camp",
       "date": "Mar 27, 2026",
       "capturedAt": "2026-03-27",
       "thumb": "assets/compiled/5a0593114ecae322146544f5684e9e0b.jpg"
@@ -836,12 +883,12 @@
         {
           "size": 0.42,
           "x": 0.5,
-          "y": 0.428
+          "y": 0.46
         }
       ],
       "items": [
         {
-          "position": "50% 58.9%",
+          "position": "50% 45%",
           "src": "assets/compiled/7c46dca58e81972ed4763207b0160889.jpg",
           "thumb": "assets/compiled/3cd3840c7c7a2720a890597d92a260f0.jpg",
           "kind": "photo"
@@ -889,7 +936,7 @@
           "poster": "assets/compiled/52902cb9abec6e2b8c8557bc84725e75.jpg"
         }
       ],
-      "loc": "YAM Karaoke",
+      "loc": "YAM",
       "date": "May 20, 2026",
       "capturedAt": "2026-05-20",
       "thumb": "assets/compiled/52902cb9abec6e2b8c8557bc84725e75.jpg"
@@ -921,7 +968,7 @@
           "kind": "photo"
         }
       ],
-      "loc": "YAM at Chinese Gardens",
+      "loc": "YAM",
       "date": "May 23, 2026",
       "capturedAt": "2026-05-23",
       "thumb": "assets/compiled/faf1ba6308e8e5f8fa1e01ecc92b4b91.jpg"
@@ -930,7 +977,7 @@
       "type": "h-top",
       "items": [
         {
-          "position": "40.1% 50%",
+          "position": "46.3% 50%",
           "src": "assets/compiled/a0601d2ec8239775c9887d4efe421bb7.jpg",
           "thumb": "assets/compiled/2e23609d7f1aabf08b9d570f35c9a844.jpg",
           "kind": "photo"
@@ -988,8 +1035,8 @@
       "bubbles": [
         {
           "size": 0.38,
-          "x": 0.282,
-          "y": 0.171
+          "x": 0.251,
+          "y": 0.309
         }
       ],
       "items": [
@@ -1019,8 +1066,8 @@
       "bubbles": [
         {
           "size": 0.45,
-          "x": 0.719,
-          "y": 0.167
+          "x": 0.736,
+          "y": 0.158
         }
       ],
       "items": [
@@ -1066,7 +1113,7 @@
           "kind": "photo"
         }
       ],
-      "loc": "YAM Nature Walk",
+      "loc": "YAM",
       "date": "Jul 25, 2026",
       "capturedAt": "2026-07-25",
       "thumb": "assets/compiled/1c694b31b0a357eece9133a671633a5b.jpg"
@@ -1163,7 +1210,7 @@
           "poster": "assets/compiled/6012cac7352682efaca196fa1ce267f0.jpg"
         }
       ],
-      "loc": "Japan Day 2",
+      "loc": "Nagoya",
       "date": "Jul 31, 2026",
       "capturedAt": "2026-07-31",
       "thumb": "assets/compiled/e8ba31ce5a07f35cb7fa49862676be9e.jpg"
@@ -1172,7 +1219,7 @@
       "type": "rows-3",
       "items": [
         {
-          "position": "50% 50%",
+          "position": "50% 67%",
           "src": "assets/compiled/64e66f784cc9649abf2df1fd1d58eef7.mp4",
           "thumb": "assets/compiled/7a40749ca273992bd43fab703deeb0b0.jpg",
           "kind": "video",
@@ -1192,7 +1239,7 @@
           "kind": "photo"
         }
       ],
-      "loc": "Japan Day 3",
+      "loc": "Kyoto",
       "date": "Aug 3, 2026",
       "capturedAt": "2026-08-03",
       "thumb": "assets/compiled/7a40749ca273992bd43fab703deeb0b0.jpg"
@@ -1201,7 +1248,7 @@
       "type": "h-top-l",
       "items": [
         {
-          "position": "0% 45.4%",
+          "position": "0% 50.4%",
           "zoom": 1.12,
           "exposure": -0.55,
           "src": "assets/compiled/07fcaa3786c4e36367e06ba8872d30c4.jpg",
@@ -1227,7 +1274,7 @@
           "kind": "photo"
         }
       ],
-      "loc": "Japan Day 4",
+      "loc": "Kyoto",
       "date": "Aug 4, 2026",
       "capturedAt": "2026-08-04",
       "thumb": "assets/compiled/f47e29e2cb713e043caa00e35a46e84a.jpg"
@@ -1244,7 +1291,7 @@
           "poster": "assets/compiled/f4bff09af29d48e594a4e07feb35648e.jpg"
         }
       ],
-      "loc": "Japan Day 5",
+      "loc": "Kyoto",
       "date": "Aug 5, 2026",
       "capturedAt": "2026-08-05",
       "thumb": "assets/compiled/f4bff09af29d48e594a4e07feb35648e.jpg"
@@ -1281,7 +1328,7 @@
           "poster": "assets/compiled/b68006115a33e571297777d79e338209.jpg"
         }
       ],
-      "loc": "Japan Day 6",
+      "loc": "Kyoto",
       "date": "Aug 6, 2026",
       "capturedAt": "2026-08-06",
       "thumb": "assets/compiled/07f9cf91368b44f9cab8a0135e606d16.jpg"
@@ -1311,7 +1358,7 @@
           "poster": "assets/compiled/1c2bf0bd384077cc5ff02364c681daee.jpg"
         }
       ],
-      "loc": "Japan Day 6",
+      "loc": "Kyoto",
       "date": "Aug 6, 2026",
       "capturedAt": "2026-08-06",
       "thumb": "assets/compiled/9cfc34516a133436d5ed7b0056dda845.jpg"
@@ -1327,7 +1374,7 @@
           "poster": "assets/compiled/0b4154c83f6a3b72f673db271537e656.jpg"
         }
       ],
-      "loc": "Japan Day 6",
+      "loc": "Kyoto",
       "date": "Aug 6, 2026",
       "capturedAt": "2026-08-06",
       "thumb": "assets/compiled/0b4154c83f6a3b72f673db271537e656.jpg"
@@ -1357,7 +1404,7 @@
           "poster": "assets/compiled/ecfc36c9e290ce177ef386ccba2821ae.jpg"
         }
       ],
-      "loc": "Japan Day 7",
+      "loc": "Nara",
       "date": "Aug 7, 2026",
       "capturedAt": "2026-08-07",
       "thumb": "assets/compiled/f30e623911415b9eddff3445594911ff.jpg"
@@ -1388,7 +1435,7 @@
           "poster": "assets/compiled/fec44647ea52e13d3cfd4262268e7e53.jpg"
         }
       ],
-      "loc": "Japan Day 7",
+      "loc": "Nara",
       "date": "Aug 7, 2026",
       "capturedAt": "2026-08-07",
       "thumb": "assets/compiled/d8a0dc1d109a27c0a13379ddb4c1d1c0.jpg"
@@ -1421,7 +1468,7 @@
           "kind": "photo"
         }
       ],
-      "loc": "Japan Day 7",
+      "loc": "Osaka",
       "date": "Aug 7, 2026",
       "capturedAt": "2026-08-07",
       "thumb": "assets/compiled/7ee8b7fc8e65c123f8c59c7019d73743.jpg"
@@ -1457,7 +1504,7 @@
           "poster": "assets/compiled/3878b4b6149d3aafd221392b7559ba21.jpg"
         }
       ],
-      "loc": "Japan Day 9",
+      "loc": "Osaka",
       "date": "Aug 9, 2026",
       "capturedAt": "2026-08-09",
       "thumb": "assets/compiled/084e9f95241d0c522f46f4075613e9d3.jpg"
@@ -1499,7 +1546,7 @@
           "poster": "assets/compiled/8fa6674b75186dc1d3fa89c1342e0a9a.jpg"
         }
       ],
-      "loc": "NUS Supernova",
+      "loc": "Supernova",
       "date": "Aug 14, 2026",
       "capturedAt": "2026-08-14",
       "thumb": "assets/compiled/42aa146115d4594b8356de508feb2d35.jpg"
@@ -1532,7 +1579,7 @@
           "kind": "photo"
         }
       ],
-      "loc": "NUS Supernova",
+      "loc": "Supernova",
       "date": "Aug 14, 2026",
       "capturedAt": "2026-08-14",
       "thumb": "assets/compiled/e8f69b8695e7230f958ad3dabf2bb196.jpg"
@@ -1571,7 +1618,7 @@
       "type": "h-top",
       "items": [
         {
-          "position": "50% 50%",
+          "position": "50% 58.4%",
           "src": "assets/compiled/9a0ab24b74779ec4a919f0774f1c2eb0.mp4",
           "thumb": "assets/compiled/7787c9edea5cd012d9f82379d833a23a.jpg",
           "kind": "video",
@@ -1655,8 +1702,8 @@
       "bubbles": [
         {
           "size": 0.4,
-          "x": 0.254,
-          "y": 0.212
+          "x": 0.248,
+          "y": 0.222
         },
         {
           "size": 0.4,
@@ -1687,7 +1734,7 @@
           "kind": "photo"
         }
       ],
-      "loc": "Hillsong Concert",
+      "loc": "YAM",
       "date": "Sep 16, 2026",
       "capturedAt": "2026-09-16",
       "thumb": "assets/compiled/5ee5ca16bce476699715493ba22fdcee.jpg"
@@ -1785,7 +1832,7 @@
       "type": "rows-3",
       "items": [
         {
-          "position": "100% 49.3%",
+          "position": "100% 5%",
           "zoom": 1.04,
           "exposure": -0.35,
           "src": "assets/compiled/8bec22598a2f33047c54bd42e282b16d.jpg",
@@ -1834,8 +1881,8 @@
       "bubbles": [
         {
           "size": 0.4,
-          "x": 0.264,
-          "y": 0.158
+          "x": 0.73,
+          "y": 0.212
         }
       ],
       "items": [
@@ -1972,7 +2019,7 @@
       "type": "sandwich",
       "items": [
         {
-          "position": "50% 45%",
+          "position": "50% 60.3%",
           "exposure": -0.15,
           "src": "assets/compiled/69fcc75dcad0499ea30e862382f0cb26.mp4",
           "thumb": "assets/compiled/f3c06322cc35eb7a04ff3bb843ece013.jpg",
@@ -2164,7 +2211,7 @@
           "poster": "assets/compiled/ad38e28b7f3964882a209edd625ab348.jpg"
         }
       ],
-      "loc": "Post Finals",
+      "loc": "End of Finals",
       "date": "Nov 30, 2026",
       "capturedAt": "2026-11-30",
       "thumb": "assets/compiled/ad38e28b7f3964882a209edd625ab348.jpg"
@@ -2243,43 +2290,17 @@
           "poster": "assets/compiled/9d7977353dcc021407780e6f9b73e1a5.jpg"
         }
       ],
-      "loc": "JB with YAM",
+      "loc": "YAM",
       "date": "Dec 1, 2026",
       "capturedAt": "2026-12-01",
       "thumb": "assets/compiled/2b732f984243774ccb6c87a730d92f69.jpg"
     },
     {
-      "type": "rows-3",
-      "items": [
-        {
-          "position": "46.3% 63.2%",
-          "src": "assets/compiled/8d55e7b1515e34f68d41edde0c595dac.jpg",
-          "thumb": "assets/compiled/271114013e24557195445798e5fc2dff.jpg",
-          "kind": "photo"
-        },
-        {
-          "position": "50% 100%",
-          "src": "assets/compiled/9ad618eb8ad6be654d422f1061e582cf.jpg",
-          "thumb": "assets/compiled/f6eb832c2bb4b37d37998a1b7acd96be.jpg",
-          "kind": "photo"
-        },
-        {
-          "position": "50% 31.1%",
-          "src": "assets/compiled/3ceca5d40c98f3c88f6347dbd5232ea0.jpg",
-          "thumb": "assets/compiled/8b07c3447dbe6cc3648802ffab57fd4b.jpg",
-          "kind": "photo"
-        }
-      ],
-      "loc": "JB with YAM",
-      "date": "Dec 1, 2026",
-      "capturedAt": "2026-12-01",
-      "thumb": "assets/compiled/271114013e24557195445798e5fc2dff.jpg"
-    },
-    {
       "type": "h-top",
       "items": [
         {
-          "position": "53.3% 50%",
+          "position": "0% 100%",
+          "zoom": 1.04,
           "src": "assets/compiled/1ebf6048cc7ba3d9082c9216c594894b.mp4",
           "thumb": "assets/compiled/3a86bffced428d833d214c12f4381d10.jpg",
           "kind": "video",
@@ -2301,10 +2322,37 @@
           "poster": "assets/compiled/c303fabdea6a6eb05062d89248001fcd.jpg"
         }
       ],
-      "loc": "JB with YAM",
+      "loc": "YAM",
       "date": "Dec 1, 2026",
       "capturedAt": "2026-12-01",
       "thumb": "assets/compiled/3a86bffced428d833d214c12f4381d10.jpg"
+    },
+    {
+      "type": "rows-3",
+      "items": [
+        {
+          "position": "46.3% 30%",
+          "src": "assets/compiled/8d55e7b1515e34f68d41edde0c595dac.jpg",
+          "thumb": "assets/compiled/271114013e24557195445798e5fc2dff.jpg",
+          "kind": "photo"
+        },
+        {
+          "position": "50% 100%",
+          "src": "assets/compiled/9ad618eb8ad6be654d422f1061e582cf.jpg",
+          "thumb": "assets/compiled/f6eb832c2bb4b37d37998a1b7acd96be.jpg",
+          "kind": "photo"
+        },
+        {
+          "position": "50% 100%",
+          "src": "assets/compiled/3ceca5d40c98f3c88f6347dbd5232ea0.jpg",
+          "thumb": "assets/compiled/8b07c3447dbe6cc3648802ffab57fd4b.jpg",
+          "kind": "photo"
+        }
+      ],
+      "loc": "YAM",
+      "date": "Dec 1, 2026",
+      "capturedAt": "2026-12-01",
+      "thumb": "assets/compiled/271114013e24557195445798e5fc2dff.jpg"
     },
     {
       "type": "full",
@@ -2317,7 +2365,7 @@
           "poster": "assets/compiled/f542eead23d82c7873b6f2ed68fe0d2e.jpg"
         }
       ],
-      "loc": "Birthday",
+      "loc": "Birthday Dinner",
       "date": "Dec 2, 2026",
       "capturedAt": "2026-12-02",
       "thumb": "assets/compiled/f542eead23d82c7873b6f2ed68fe0d2e.jpg"
@@ -2346,7 +2394,7 @@
           "kind": "photo"
         }
       ],
-      "loc": "JB with Poly Clowns",
+      "loc": "Karting in JB",
       "date": "Dec 3, 2026",
       "capturedAt": "2026-12-03",
       "thumb": "assets/compiled/04df9e060ec0a3f2f07ff44bf40027f6.jpg"
@@ -2356,8 +2404,8 @@
       "bubbles": [
         {
           "size": 0.46,
-          "x": 0.297,
-          "y": 0.17
+          "x": 0.279,
+          "y": 0.221
         }
       ],
       "items": [
@@ -2386,8 +2434,8 @@
       "bubbles": [
         {
           "size": 0.45,
-          "x": 0.735,
-          "y": 0.166
+          "x": 0.743,
+          "y": 0.144
         }
       ],
       "items": [
@@ -2528,7 +2576,7 @@
       "type": "stack-2",
       "items": [
         {
-          "position": "81.1% 40.2%",
+          "position": "81.8% 0%",
           "zoom": 1.08,
           "src": "assets/compiled/1c2b930976c171e741b78ec5591497e3.jpg",
           "thumb": "assets/compiled/e0d136b787c576c09a128dba067837bb.jpg",
@@ -2558,7 +2606,7 @@
       ],
       "items": [
         {
-          "position": "50% 92.7%",
+          "position": "50% 61.3%",
           "exposure": 1.05,
           "src": "assets/compiled/a3e80a9c89d37130c1e501d8fa39fe97.mp4",
           "thumb": "assets/compiled/83eef9aa53c97818bddd21f0fd91e49d.jpg",
@@ -2607,7 +2655,7 @@
           "poster": "assets/compiled/86dd365deb31b4b88df0919a649b65bc.jpg"
         },
         {
-          "position": "50% 69.9%",
+          "position": "57.6% 69.9%",
           "exposure": 0.9,
           "src": "assets/compiled/33e0fca4c70eaf85fa32bf4461bcf778.mp4",
           "thumb": "assets/compiled/602045add65f850aaabcc61132ba8b4d.jpg",
@@ -2857,7 +2905,8 @@
       "type": "h-top-l",
       "items": [
         {
-          "position": "81.2% 50%",
+          "position": "61.4% 0%",
+          "zoom": 1.28,
           "src": "assets/compiled/19f86443ab75e8b81d3aeca60af6ae11.jpg",
           "thumb": "assets/compiled/69f0420449fc4451f29dd9e4044f6f92.jpg",
           "kind": "photo"
@@ -2896,7 +2945,7 @@
           "kind": "photo"
         }
       ],
-      "loc": "Singapore",
+      "loc": "Hanyang Seoulight",
       "date": "Dec 30, 2026",
       "capturedAt": "2026-12-30",
       "thumb": "assets/compiled/0f7f7f0de2b60dbd4a21ff5084deda35.jpg"
@@ -2906,8 +2955,8 @@
     {
       "type": "full",
       "placement": {
-        "x": 0.557,
-        "y": 0.625,
+        "x": 0.688,
+        "y": 0.454,
         "r": -4,
         "scale": 1
       },
@@ -2921,8 +2970,8 @@
     {
       "type": "full",
       "placement": {
-        "x": 0.606,
-        "y": 0.433,
+        "x": 0.384,
+        "y": 0.604,
         "r": 6,
         "scale": 1
       },
@@ -2951,8 +3000,8 @@
     {
       "type": "full",
       "placement": {
-        "x": 0.358,
-        "y": 0.496,
+        "x": 0.556,
+        "y": 0.65,
         "r": 8,
         "scale": 1
       },
@@ -2966,8 +3015,8 @@
     {
       "type": "full",
       "placement": {
-        "x": 0.618,
-        "y": 0.702,
+        "x": 0.243,
+        "y": 0.297,
         "r": -2,
         "scale": 1
       },
@@ -2981,8 +3030,8 @@
     {
       "type": "full",
       "placement": {
-        "x": 0.616,
-        "y": 0.498,
+        "x": 0.478,
+        "y": 0.463,
         "r": 2,
         "scale": 1
       },
@@ -3011,8 +3060,8 @@
     {
       "type": "full",
       "placement": {
-        "x": 0.293,
-        "y": 0.31,
+        "x": 0.604,
+        "y": 0.699,
         "r": 5,
         "scale": 1
       },
@@ -3041,8 +3090,8 @@
     {
       "type": "full",
       "placement": {
-        "x": 0.69,
-        "y": 0.502,
+        "x": 0.395,
+        "y": 0.441,
         "r": 2,
         "scale": 1
       },
@@ -3056,8 +3105,8 @@
     {
       "type": "full",
       "placement": {
-        "x": 0.366,
-        "y": 0.567,
+        "x": 0.37,
+        "y": 0.263,
         "r": -4,
         "scale": 1
       },
@@ -3086,8 +3135,8 @@
     {
       "type": "full",
       "placement": {
-        "x": 0.438,
-        "y": 0.251,
+        "x": 0.55,
+        "y": 0.607,
         "r": -2,
         "scale": 1
       },
@@ -3101,8 +3150,8 @@
     {
       "type": "full",
       "placement": {
-        "x": 0.694,
-        "y": 0.647,
+        "x": 0.608,
+        "y": 0.287,
         "r": 5,
         "scale": 1
       },
@@ -3146,8 +3195,8 @@
     {
       "type": "full",
       "placement": {
-        "x": 0.633,
-        "y": 0.353,
+        "x": 0.721,
+        "y": 0.554,
         "r": -7,
         "scale": 1
       },
@@ -3161,8 +3210,8 @@
     {
       "type": "full",
       "placement": {
-        "x": 0.604,
-        "y": 0.605,
+        "x": 0.633,
+        "y": 0.331,
         "r": 8,
         "scale": 1
       },
@@ -3206,8 +3255,8 @@
     {
       "type": "full",
       "placement": {
-        "x": 0.716,
-        "y": 0.412,
+        "x": 0.612,
+        "y": 0.613,
         "r": -8,
         "scale": 1
       },
@@ -3236,8 +3285,8 @@
     {
       "type": "full",
       "placement": {
-        "x": 0.441,
-        "y": 0.505,
+        "x": 0.396,
+        "y": 0.49,
         "r": -8,
         "scale": 1
       },
@@ -3251,8 +3300,8 @@
     {
       "type": "full",
       "placement": {
-        "x": 0.383,
-        "y": 0.205,
+        "x": 0.776,
+        "y": 0.438,
         "r": 7,
         "scale": 1
       },
@@ -3281,8 +3330,8 @@
     {
       "type": "full",
       "placement": {
-        "x": 0.282,
-        "y": 0.613,
+        "x": 0.479,
+        "y": 0.297,
         "r": 4,
         "scale": 1
       },
@@ -3311,8 +3360,8 @@
     {
       "type": "full",
       "placement": {
-        "x": 0.554,
-        "y": 0.353,
+        "x": 0.361,
+        "y": 0.658,
         "r": 4,
         "scale": 1
       },
@@ -3326,8 +3375,8 @@
     {
       "type": "full",
       "placement": {
-        "x": 0.719,
-        "y": 0.608,
+        "x": 0.272,
+        "y": 0.351,
         "r": -8,
         "scale": 1
       },
@@ -3341,8 +3390,8 @@
     {
       "type": "full",
       "placement": {
-        "x": 0.293,
-        "y": 0.398,
+        "x": 0.616,
+        "y": 0.732,
         "r": 5,
         "scale": 1
       },
@@ -3356,8 +3405,8 @@
     {
       "type": "full",
       "placement": {
-        "x": 0.479,
-        "y": 0.754,
+        "x": 0.54,
+        "y": 0.289,
         "r": -2,
         "scale": 1
       },
@@ -3371,8 +3420,8 @@
     {
       "type": "full",
       "placement": {
-        "x": 0.782,
-        "y": 0.53,
+        "x": 0.451,
+        "y": 0.591,
         "r": 2,
         "scale": 1
       },
@@ -3386,8 +3435,8 @@
     {
       "type": "full",
       "placement": {
-        "x": 0.719,
-        "y": 0.355,
+        "x": 0.706,
+        "y": 0.398,
         "r": -8,
         "scale": 1
       },
@@ -3416,8 +3465,8 @@
     {
       "type": "full",
       "placement": {
-        "x": 0.311,
-        "y": 0.601,
+        "x": 0.364,
+        "y": 0.362,
         "r": -5,
         "scale": 1
       },
@@ -3446,8 +3495,8 @@
     {
       "type": "full",
       "placement": {
-        "x": 0.439,
-        "y": 0.444,
+        "x": 0.313,
+        "y": 0.612,
         "r": -6,
         "scale": 1
       },
@@ -3461,8 +3510,8 @@
     {
       "type": "full",
       "placement": {
-        "x": 0.468,
-        "y": 0.295,
+        "x": 0.638,
+        "y": 0.511,
         "r": 3,
         "scale": 1
       },
@@ -3476,8 +3525,8 @@
     {
       "type": "full",
       "placement": {
-        "x": 0.29,
-        "y": 0.653,
+        "x": 0.274,
+        "y": 0.453,
         "r": -7,
         "scale": 1
       },
@@ -3491,8 +3540,8 @@
     {
       "type": "full",
       "placement": {
-        "x": 0.634,
-        "y": 0.688,
+        "x": 0.558,
+        "y": 0.208,
         "r": 6,
         "scale": 1
       },
@@ -3506,8 +3555,8 @@
     {
       "type": "full",
       "placement": {
-        "x": 0.53,
-        "y": 0.495,
+        "x": 0.278,
+        "y": 0.667,
         "r": -3,
         "scale": 1
       },
@@ -3521,8 +3570,8 @@
     {
       "type": "full",
       "placement": {
-        "x": 0.44,
-        "y": 0.349,
+        "x": 0.607,
+        "y": 0.547,
         "r": 5,
         "scale": 1
       },
@@ -3536,8 +3585,8 @@
     {
       "type": "full",
       "placement": {
-        "x": 0.344,
-        "y": 0.807,
+        "x": 0.7,
+        "y": 0.718,
         "r": -8,
         "scale": 1
       },
@@ -3551,8 +3600,8 @@
     {
       "type": "full",
       "placement": {
-        "x": 0.705,
-        "y": 0.654,
+        "x": 0.289,
+        "y": 0.339,
         "r": 3,
         "scale": 1
       },
@@ -3566,8 +3615,8 @@
     {
       "type": "full",
       "placement": {
-        "x": 0.628,
-        "y": 0.302,
+        "x": 0.381,
+        "y": 0.711,
         "r": -2,
         "scale": 1
       },
@@ -3581,8 +3630,8 @@
     {
       "type": "full",
       "placement": {
-        "x": 0.376,
-        "y": 0.41,
+        "x": 0.541,
+        "y": 0.256,
         "r": 7,
         "scale": 1
       },
@@ -3596,8 +3645,8 @@
     {
       "type": "full",
       "placement": {
-        "x": 0.311,
-        "y": 0.232,
+        "x": 0.63,
+        "y": 0.449,
         "r": -2,
         "scale": 1
       },
@@ -3656,8 +3705,8 @@
     {
       "type": "full",
       "placement": {
-        "x": 0.286,
-        "y": 0.495,
+        "x": 0.438,
+        "y": 0.353,
         "r": -4,
         "scale": 1
       },
@@ -3671,8 +3720,8 @@
     {
       "type": "full",
       "placement": {
-        "x": 0.605,
-        "y": 0.461,
+        "x": 0.544,
+        "y": 0.587,
         "r": 4,
         "scale": 1
       },
@@ -3686,8 +3735,8 @@
     {
       "type": "full",
       "placement": {
-        "x": 0.359,
-        "y": 0.305,
+        "x": 0.636,
+        "y": 0.459,
         "r": -7,
         "scale": 1
       },
@@ -3701,8 +3750,8 @@
     {
       "type": "full",
       "placement": {
-        "x": 0.558,
-        "y": 0.647,
+        "x": 0.276,
+        "y": 0.548,
         "r": 2,
         "scale": 1
       },
@@ -3716,8 +3765,8 @@
     {
       "type": "full",
       "placement": {
-        "x": 0.771,
-        "y": 0.492,
+        "x": 0.479,
+        "y": 0.229,
         "r": -4,
         "scale": 1
       },
@@ -3746,8 +3795,8 @@
     {
       "type": "full",
       "placement": {
-        "x": 0.472,
-        "y": 0.398,
+        "x": 0.613,
+        "y": 0.554,
         "r": -6,
         "scale": 1
       },
@@ -3776,8 +3825,8 @@
     {
       "type": "full",
       "placement": {
-        "x": 0.557,
-        "y": 0.291,
+        "x": 0.445,
+        "y": 0.296,
         "r": -5,
         "scale": 1
       },
@@ -3791,8 +3840,8 @@
     {
       "type": "full",
       "placement": {
-        "x": 0.627,
-        "y": 0.562,
+        "x": 0.302,
+        "y": 0.442,
         "r": 3,
         "scale": 1
       },
@@ -3821,8 +3870,8 @@
     {
       "type": "full",
       "placement": {
-        "x": 0.298,
-        "y": 0.401,
+        "x": 0.642,
+        "y": 0.789,
         "r": 7,
         "scale": 1
       },
@@ -3836,8 +3885,8 @@
     {
       "type": "full",
       "placement": {
-        "x": 0.477,
-        "y": 0.348,
+        "x": 0.69,
+        "y": 0.45,
         "r": -6,
         "scale": 1
       },
@@ -3851,8 +3900,8 @@
     {
       "type": "full",
       "placement": {
-        "x": 0.637,
-        "y": 0.658,
+        "x": 0.376,
+        "y": 0.247,
         "r": 3,
         "scale": 1
       },
@@ -3881,8 +3930,8 @@
     {
       "type": "full",
       "placement": {
-        "x": 0.632,
-        "y": 0.389,
+        "x": 0.389,
+        "y": 0.499,
         "r": 3,
         "scale": 1
       },
@@ -3896,8 +3945,8 @@
     {
       "type": "full",
       "placement": {
-        "x": 0.472,
-        "y": 0.237,
+        "x": 0.618,
+        "y": 0.361,
         "r": -2,
         "scale": 1
       },
@@ -4046,8 +4095,8 @@
     {
       "type": "full",
       "placement": {
-        "x": 0.447,
-        "y": 0.538,
+        "x": 0.637,
+        "y": 0.682,
         "r": -3,
         "scale": 1
       },
@@ -4061,8 +4110,8 @@
     {
       "type": "full",
       "placement": {
-        "x": 0.559,
-        "y": 0.693,
+        "x": 0.365,
+        "y": 0.694,
         "r": 2,
         "scale": 1
       },
@@ -4091,8 +4140,8 @@
     {
       "type": "full",
       "placement": {
-        "x": 0.302,
-        "y": 0.738,
+        "x": 0.465,
+        "y": 0.499,
         "r": 4,
         "scale": 1
       },
@@ -4106,8 +4155,8 @@
     {
       "type": "full",
       "placement": {
-        "x": 0.604,
-        "y": 0.412,
+        "x": 0.47,
+        "y": 0.752,
         "r": -3,
         "scale": 1
       },
@@ -4121,8 +4170,8 @@
     {
       "type": "full",
       "placement": {
-        "x": 0.275,
-        "y": 0.549,
+        "x": 0.774,
+        "y": 0.397,
         "r": 7,
         "scale": 1
       },
@@ -4136,8 +4185,8 @@
     {
       "type": "full",
       "placement": {
-        "x": 0.629,
-        "y": 0.761,
+        "x": 0.302,
+        "y": 0.487,
         "r": -3,
         "scale": 1
       },
@@ -4151,8 +4200,8 @@
     {
       "type": "full",
       "placement": {
-        "x": 0.358,
-        "y": 0.287,
+        "x": 0.553,
+        "y": 0.299,
         "r": 4,
         "scale": 1
       },
@@ -4166,8 +4215,8 @@
     {
       "type": "full",
       "placement": {
-        "x": 0.633,
-        "y": 0.457,
+        "x": 0.522,
+        "y": 0.7,
         "r": -7,
         "scale": 1
       },
@@ -4181,8 +4230,8 @@
     {
       "type": "full",
       "placement": {
-        "x": 0.56,
-        "y": 0.596,
+        "x": 0.64,
+        "y": 0.546,
         "r": 7,
         "scale": 1
       },
@@ -4196,8 +4245,8 @@
     {
       "type": "full",
       "placement": {
-        "x": 0.386,
-        "y": 0.701,
+        "x": 0.362,
+        "y": 0.378,
         "r": -4,
         "scale": 1
       },
@@ -4226,8 +4275,8 @@
     {
       "type": "full",
       "placement": {
-        "x": 0.311,
-        "y": 0.409,
+        "x": 0.445,
+        "y": 0.65,
         "r": -5,
         "scale": 1
       },
@@ -4422,8 +4471,8 @@
     {
       "type": "full",
       "placement": {
-        "x": 0.479,
-        "y": 0.743,
+        "x": 0.283,
+        "y": 0.396,
         "r": 6,
         "scale": 1
       },
@@ -4452,8 +4501,8 @@
     {
       "type": "full",
       "placement": {
-        "x": 0.392,
-        "y": 0.511,
+        "x": 0.354,
+        "y": 0.61,
         "r": 5,
         "scale": 1
       },
@@ -4497,8 +4546,8 @@
     {
       "type": "full",
       "placement": {
-        "x": 0.725,
-        "y": 0.409,
+        "x": 0.292,
+        "y": 0.751,
         "r": -8,
         "scale": 1
       },
@@ -4512,8 +4561,8 @@
     {
       "type": "full",
       "placement": {
-        "x": 0.307,
-        "y": 0.637,
+        "x": 0.474,
+        "y": 0.456,
         "r": 7,
         "scale": 1
       },
@@ -4527,8 +4576,8 @@
     {
       "type": "full",
       "placement": {
-        "x": 0.446,
-        "y": 0.408,
+        "x": 0.692,
+        "y": 0.463,
         "r": -8,
         "scale": 1
       },
@@ -4542,8 +4591,8 @@
     {
       "type": "full",
       "placement": {
-        "x": 0.523,
-        "y": 0.246,
+        "x": 0.685,
+        "y": 0.592,
         "r": 4,
         "scale": 1
       },
@@ -4557,9 +4606,9 @@
     {
       "type": "full",
       "placement": {
-        "x": 0.589,
-        "y": 0.604,
-        "r": -3,
+        "x": 0.523,
+        "y": 0.246,
+        "r": -4,
         "scale": 1
       },
       "items": [
@@ -4572,8 +4621,8 @@
     {
       "type": "full",
       "placement": {
-        "x": 0.369,
-        "y": 0.638,
+        "x": 0.365,
+        "y": 0.687,
         "r": 3,
         "scale": 1
       },
@@ -4605,9 +4654,9 @@
       "type": "full",
       "items": [
         {
-          "position": "23.3% 99.4%",
-          "zoom": 1.26,
-          "src": "assets/compiled/99cd7f1d955eca9af54cbb608e4eeb76.jpg"
+          "position": "46.4% 52.8%",
+          "zoom": 1.3,
+          "src": "assets/compiled/db9327ef325c351f2c97c3d751f41bf6.jpg"
         }
       ]
     },
@@ -4615,9 +4664,9 @@
       "type": "full",
       "items": [
         {
-          "position": "46.4% 52.8%",
-          "zoom": 1.3,
-          "src": "assets/compiled/db9327ef325c351f2c97c3d751f41bf6.jpg"
+          "position": "23.3% 99.4%",
+          "zoom": 1.26,
+          "src": "assets/compiled/99cd7f1d955eca9af54cbb608e4eeb76.jpg"
         }
       ]
     },
