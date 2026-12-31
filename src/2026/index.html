@@ -160,8 +160,8 @@
         top: 0;
         left: 0;
         right: 0;
-        height: 224px;
-        padding: 84px 44px 0 44px;
+        height: 400px;
+        padding: 260px 84px 0 84px;
         background: linear-gradient(180deg, rgba(0, 0, 0, 0.84) 0%, rgba(0, 0, 0, 0.48) 62%, transparent 100%);
         display: flex;
         justify-content: space-between;
@@ -193,9 +193,9 @@
 
       .col-header {
         position: absolute;
-        top: 84px;
-        left: 44px;
-        right: 44px;
+        top: 260px;
+        left: 84px;
+        right: 84px;
         display: flex;
         justify-content: space-between;
         align-items: center;
@@ -225,8 +225,8 @@
       */
       .intro-header-actions {
         position: absolute;
-        top: 97px;
-        right: 44px;
+        top: 273px;
+        right: 84px;
         display: flex;
         align-items: center;
         gap: 18px;
@@ -262,8 +262,8 @@
 
       .sec-hdr {
         position: absolute;
-        left: 44px;
-        right: 44px;
+        left: 84px;
+        right: 84px;
         height: 52px;
         display: flex;
         justify-content: space-between;
@@ -298,8 +298,8 @@
 
       .album-second {
         position: absolute;
-        left: 722px;
-        top: 298px;
+        left: 762px;
+        top: 474px;
         width: 460px;
         height: 560px;
         border-radius: 32px;
@@ -340,8 +340,8 @@
 
       .mini-row {
         position: absolute;
-        left: 44px;
-        right: 44px;
+        left: 84px;
+        right: 84px;
         display: grid;
         grid-template-columns: repeat(3, 1fr);
         gap: 20px;
@@ -419,8 +419,8 @@
       */
       .ios-tab-bar {
         position: absolute;
-        left: 44px;
-        right: 44px;
+        left: 78px;
+        right: 78px;
         bottom: 52px;
         display: flex;
         justify-content: space-between;
@@ -608,7 +608,7 @@
         background: linear-gradient(
           180deg,
           rgba(0, 0, 0, 0.36) 0%,
-          rgba(0, 0, 0, 0) 16%,
+          rgba(0, 0, 0, 0) 24%,
           rgba(0, 0, 0, 0) 78%,
           rgba(0, 0, 0, 0.5) 100%
         );
@@ -619,7 +619,7 @@
 
       .top-pill {
         position: absolute;
-        top: 58px;
+        top: 245px;
         left: 50%;
         margin-left: -230px;
         width: 460px;
@@ -681,7 +681,7 @@
       /* Right Year Scrubber: slim JAN -> DEC pill tracking photo capture date across the year. */
       .month-rail {
         position: absolute;
-        right: 36px;
+        right: 78px;
         top: 50%;
         margin-top: -146px;
         width: 48px;
@@ -739,8 +739,8 @@
       */
       .dock-group {
         position: absolute;
-        left: 44px;
-        right: 44px;
+        left: 78px;
+        right: 78px;
         bottom: 62px;
         height: 122px;
         z-index: 60;
@@ -987,7 +987,7 @@
           </div>
         </div>
 
-        <div class="sec-hdr" style="top: 232px;">
+        <div class="sec-hdr" style="top: 408px;">
           <div class="sec-title">
             <span id="albumsHeading">Albums</span>
             <svg class="sec-chev" viewBox="0 0 22 32" fill="none">
@@ -1007,7 +1007,7 @@
           <div id="secondAlbumTitle" class="card-label"></div>
         </div>
 
-        <div class="sec-hdr" style="top: 916px;">
+        <div class="sec-hdr" style="top: 1092px;">
           <div class="sec-title">
             <span id="highlightsHeading">Highlights</span>
             <svg class="sec-chev" viewBox="0 0 22 32" fill="none">
@@ -1021,9 +1021,9 @@
           </div>
         </div>
 
-        <div id="highlightsRow" class="mini-row" style="top: 982px;"></div>
+        <div id="highlightsRow" class="mini-row" style="top: 1158px;"></div>
 
-        <div class="sec-hdr" style="top: 1358px;">
+        <div class="sec-hdr" style="top: 1534px;">
           <div class="sec-title">
             <span id="recentDaysHeading">Recent Days</span>
             <svg class="sec-chev" viewBox="0 0 22 32" fill="none">
@@ -1037,7 +1037,7 @@
           </div>
         </div>
 
-        <div id="recentDaysRow" class="mini-row" style="top: 1424px;"></div>
+        <div id="recentDaysRow" class="mini-row" style="top: 1600px;"></div>
       </div>
 
       <!-- Hero "2026 Rewind" Album Card: IS Frame 1, zooming smoothly from the 654×620 card slot into exact 1080×1920 full-screen -->
@@ -1493,10 +1493,12 @@
       }
 
       // GPU-only filmstrip layout engine:
-      // Dock width = 992px (center 496px, edge padding 28px).
+      // Dock width = 924px (center 462px, edge padding 28px), inset 78px from each side.
       // Inactive thumb slot = 48px (44x68 visible via clip-path), active = 120px (80x86 + 20px each side).
+      const DOCK_WIDTH = 924;
+      const DOCK_CENTER = DOCK_WIDTH * 0.5;
       const totalTrackWidth = (TOTAL_THUMBS - 1) * 48 + 120;
-      const minTrackX = 992 - 28 - totalTrackWidth;
+      const minTrackX = DOCK_WIDTH - 28 - totalTrackWidth;
       const filmstripState = { focus: 0 };
 
       function renderFilmstrip(focus) {
@@ -1514,7 +1516,7 @@
           thumbEls[j].style.opacity = (0.64 + 0.36 * w).toFixed(3);
           ringEls[j].style.opacity = w.toFixed(3);
         }
-        const tx = Math.max(minTrackX, Math.min(28, 496 - (focus * 48 + 60)));
+        const tx = Math.max(minTrackX, Math.min(28, DOCK_CENTER - (focus * 48 + 60)));
         stripTrack.style.transform = `translate3d(${tx.toFixed(2)}px, 0, 0)`;
       }
 
@@ -1580,7 +1582,7 @@
       }
       renderHeroClip(0);
       gsap.set("#collectionsScreen", { opacity: 0 });
-      gsap.set("#heroAlbumCard", { opacity: 0, x: -169, y: -382, scale: 654 / 1080 });
+      gsap.set("#heroAlbumCard", { opacity: 0, x: -129, y: -206, scale: 654 / 1080 });
       gsap.set("#railThumb", { y: slots[0].yearProgress * 166 });
       gsap.set("#tabLibrary", { color: "#0a84ff" });
       gsap.set("#tabCollections", { color: "rgba(255, 255, 255, 0.86)" });
@@ -1601,8 +1603,8 @@
       tl.fromTo("#collectionsScreen", { opacity: 0, y: 24 }, { opacity: 1, y: 0, duration: 0.28, ease: "power3.out" }, CUES.tabSwitch);
       tl.fromTo(
         "#heroAlbumCard",
-        { opacity: 0, x: -169, y: -358, scale: (654 / 1080) * 0.96 },
-        { opacity: 1, x: -169, y: -382, scale: 654 / 1080, duration: 0.28, ease: "power3.out" },
+        { opacity: 0, x: -129, y: -182, scale: (654 / 1080) * 0.96 },
+        { opacity: 1, x: -129, y: -206, scale: 654 / 1080, duration: 0.28, ease: "power3.out" },
         CUES.tabSwitch
       );
 

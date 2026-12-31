@@ -16,9 +16,9 @@ interface LiquidGlassChromeProps {
 /**
  * Pixel-exact 1080×1920 replica of Act 2 chrome from src/2026/index.html,
  * scaled proportionally to fit the editor canvas via CSS transform.
- * - Top pill: centered 460×88px at top: 58px
- * - Right year rail: 48×292px at right: 36px with animated 6×30px pill thumb
- * - Bottom filmstrip dock: 992×122px at bottom: 62px with VERTICAL portrait thumbs (80×86 active, 44×68 inactive)
+ * - Top pill: centered 460×88px at top: 245px
+ * - Right year rail: 48×292px at right: 78px with animated 6×30px pill thumb
+ * - Bottom filmstrip dock: 924×122px at bottom: 62px (left/right: 78px) with VERTICAL portrait thumbs (80×86 active, 44×68 inactive)
  */
 export function LiquidGlassChrome({
 	frames,
@@ -63,13 +63,15 @@ export function LiquidGlassChrome({
 
 	// Mirror src/2026/index.html's exact GPU filmstrip geometry:
 	// 81 thumbs (0..80 = main beats, where 0 IS Frame 1 — no duplicated intro frame).
-	// Dock 992px (center 496px, edge 28px).
+	// Dock 924px (center 462px, edge 28px), inset 78px from each side.
 	// Inactive thumb slot = 48px (44×68 visible via clip-path), active = 120px (80×86 + 20px each side).
+	const DOCK_WIDTH = 924
+	const DOCK_CENTER = DOCK_WIDTH * 0.5
 	const totalThumbs = Math.min(MAIN_BEATS.length, frames.length)
 	const focus = Math.max(0, Math.min(Math.max(0, totalThumbs - 1), activeIndex))
 	const totalTrackWidth = Math.max(0, totalThumbs - 1) * 48 + 120
-	const minTrackX = 992 - 28 - totalTrackWidth
-	const trackTx = Math.max(minTrackX, Math.min(28, 496 - (focus * 48 + 60)))
+	const minTrackX = DOCK_WIDTH - 28 - totalTrackWidth
+	const trackTx = Math.max(minTrackX, Math.min(28, DOCK_CENTER - (focus * 48 + 60)))
 
 	// Only render thumbs within visible window around focus for 60fps speed while preserving exact coordinates.
 	const minIdx = Math.max(0, focus - 12)
@@ -119,7 +121,7 @@ export function LiquidGlassChrome({
 						position: "absolute",
 						inset: 0,
 						background:
-							"linear-gradient(180deg, rgba(0,0,0,0.36) 0%, rgba(0,0,0,0) 16%, rgba(0,0,0,0) 78%, rgba(0,0,0,0.5) 100%)"
+							"linear-gradient(180deg, rgba(0,0,0,0.36) 0%, rgba(0,0,0,0) 24%, rgba(0,0,0,0) 78%, rgba(0,0,0,0.5) 100%)"
 					}}
 				/>
 
@@ -128,7 +130,7 @@ export function LiquidGlassChrome({
 					style={{
 						...glassStyle,
 						position: "absolute",
-						top: 58,
+						top: 245,
 						left: "50%",
 						marginLeft: -230,
 						width: 460,
@@ -184,7 +186,7 @@ export function LiquidGlassChrome({
 					style={{
 						...glassStyle,
 						position: "absolute",
-						right: 36,
+						right: 78,
 						top: "50%",
 						marginTop: -146,
 						width: 48,
@@ -230,8 +232,8 @@ export function LiquidGlassChrome({
 					<span style={{ fontSize: 13, fontWeight: 700, letterSpacing: "0.08em", color: "rgba(255,255,255,0.9)" }}>DEC</span>
 				</div>
 
-				{/* Exact Bottom Scrolling Vertical-Thumb Filmstrip Dock (992×122px) */}
-				<div style={{ position: "absolute", left: 44, right: 44, bottom: 62, height: 122 }}>
+				{/* Exact Bottom Scrolling Vertical-Thumb Filmstrip Dock (924×122px) */}
+				<div style={{ position: "absolute", left: 78, right: 78, bottom: 62, height: 122 }}>
 					<div style={{ ...glassStyle, position: "absolute", inset: 0, borderRadius: 34 }} />
 					<div
 						style={{

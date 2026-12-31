@@ -1003,7 +1003,7 @@ export function IntroEditor({
 									aria-label="Edit header text"
 									onClick={() => setSelectedArea("text")}
 									className={cn(
-										"absolute left-[36px] top-[76px] h-[126px] w-[540px] rounded-[24px] transition-all cursor-pointer hover:ring-4 hover:ring-white/35",
+										"absolute left-[76px] top-[252px] h-[126px] w-[540px] rounded-[24px] transition-all cursor-pointer hover:ring-4 hover:ring-white/35",
 										selectedArea === "text" && "ring-[6px] ring-orange-400"
 									)}
 								/>
@@ -1014,7 +1014,7 @@ export function IntroEditor({
 									aria-label="Edit profile picture"
 									onClick={() => setSelectedArea("avatar")}
 									className={cn(
-										"absolute right-[44px] top-[84px] h-[78px] w-[78px] rounded-full transition-all cursor-pointer hover:ring-4 hover:ring-white/45",
+										"absolute right-[84px] top-[273px] h-[78px] w-[78px] rounded-full transition-all cursor-pointer hover:ring-4 hover:ring-white/45",
 										selectedArea === "avatar" && "ring-[6px] ring-orange-400"
 									)}
 								/>
@@ -1027,7 +1027,7 @@ export function IntroEditor({
 											aria-label="Edit hero album"
 											onClick={() => setSelectedArea("heroAlbum")}
 											className={cn(
-												"absolute left-[44px] top-[298px] h-[560px] w-[654px] rounded-[32px] transition-all cursor-pointer hover:ring-4 hover:ring-white/35",
+												"absolute left-[84px] top-[474px] h-[560px] w-[654px] rounded-[32px] transition-all cursor-pointer hover:ring-4 hover:ring-white/35",
 												selectedArea === "heroAlbum" && "ring-[6px] ring-orange-400"
 											)}
 										/>
@@ -1038,13 +1038,13 @@ export function IntroEditor({
 											aria-label="Edit second album"
 											onClick={() => setSelectedArea("secondAlbum")}
 											className={cn(
-												"absolute left-[722px] top-[298px] h-[560px] w-[358px] rounded-l-[32px] transition-all cursor-pointer hover:ring-4 hover:ring-white/35",
+												"absolute left-[762px] top-[474px] h-[560px] w-[318px] rounded-l-[32px] transition-all cursor-pointer hover:ring-4 hover:ring-white/35",
 												selectedArea === "secondAlbum" && "ring-[6px] ring-orange-400"
 											)}
 										/>
 
 										{/* Highlights row hotspots */}
-										<div className="absolute inset-x-[44px] top-[982px] grid grid-cols-3 gap-[20px]">
+										<div className="absolute inset-x-[84px] top-[1158px] grid grid-cols-3 gap-[20px]">
 											{highlightCards.map(hc => (
 												<button
 													key={hc.idx}
@@ -1060,7 +1060,7 @@ export function IntroEditor({
 										</div>
 
 										{/* Recent Days row hotspots */}
-										<div className="absolute inset-x-[44px] top-[1424px] grid grid-cols-3 gap-[20px]">
+										<div className="absolute inset-x-[84px] top-[1600px] grid grid-cols-3 gap-[20px]">
 											{recentCards.map(rc => (
 												<button
 													key={rc.idx}
